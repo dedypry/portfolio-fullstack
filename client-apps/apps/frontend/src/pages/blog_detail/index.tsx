@@ -154,11 +154,8 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
   createEffect(
     () => props.slug,
     (slug) => {
-      const env = (
-        import.meta as unknown as { env?: Record<string, string | undefined> }
-      ).env
-      const key = env?.VITE_PUSHER_KEY
-      const cluster = env?.VITE_PUSHER_CLUSTER
+      const key = import.meta.env.VITE_PUSHER_KEY
+      const cluster = import.meta.env.VITE_PUSHER_CLUSTER
       if (!key || !cluster) return
 
       const pusher = new Pusher(key, { cluster })

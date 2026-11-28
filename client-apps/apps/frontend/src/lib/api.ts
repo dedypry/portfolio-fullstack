@@ -96,6 +96,6 @@ export async function submitContactMessage(payload: {
 }
 
 export function getChatEndpoint(): string {
-  const base = httpClient.defaults.baseURL ?? "http://localhost:6756"
+  const base = httpClient.defaults.baseURL ?? "https://api.dedypry.site"
   return `${base.replace(/\/$/, "")}/chat`
 }
