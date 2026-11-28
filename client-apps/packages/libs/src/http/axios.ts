@@ -49,15 +49,10 @@ export function createHttpClient(options: CreateHttpClientOptions = {}): AxiosIn
   return instance
 }
 
-const meta =
-  typeof import.meta !== "undefined"
-    ? (import.meta as unknown as { env?: Record<string, string | undefined> })
-    : undefined
-
 const envBaseUrl = (
-  typeof meta?.env?.VITE_API_BASE_URL === "string" &&
-  meta.env.VITE_API_BASE_URL.trim().length > 0
-    ? meta.env.VITE_API_BASE_URL
+  typeof import.meta.env.VITE_API_BASE_URL === "string" &&
+  import.meta.env.VITE_API_BASE_URL.trim().length > 0
+    ? import.meta.env.VITE_API_BASE_URL
     : "http://localhost:6756"
 ).replace(/\/$/, "")
 
@@ -68,9 +63,9 @@ export const httpClient = createHttpClient({
 })
 
 const envOrigin = (
-  typeof meta?.env?.VITE_API_ORIGIN === "string" &&
-  meta.env.VITE_API_ORIGIN.trim().length > 0
-    ? meta.env.VITE_API_ORIGIN
+  typeof import.meta.env.VITE_API_ORIGIN === "string" &&
+  import.meta.env.VITE_API_ORIGIN.trim().length > 0
+    ? import.meta.env.VITE_API_ORIGIN
     : envBaseUrl
 ).replace(/\/$/, "")
 
