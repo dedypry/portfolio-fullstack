@@ -23,4 +23,10 @@
 - Always use components from `@repo/ui` instead of raw HTML form controls (`TextInput`, `TextArea`, `MaskInput` for numbers/currency, `SelectInput`, `Checkbox`, `Switch`, `Dropzone`, `Button`, `Card`, `Alert`, `Badge`, `Dialog`, `Tabs`, `Table`, `Skeleton`, etc.).
 - Always validate forms using `valibot` schemas with `createForm` and `valiForm` from `@repo/libs`.
 
+## Environment Files
+
+- Keep `.env` and `.env.example` at the root of `client-apps/` (alongside `apps/` and `packages/`), NOT inside individual `apps/*/`.
+- Both `apps/frontend/vite.config.ts` and `apps/admin/vite.config.ts` set `envDir: path.resolve(import.meta.dirname, "../..")` to read from `client-apps/`.
+
+
 

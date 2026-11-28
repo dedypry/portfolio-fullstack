@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite"
 import { defineConfig } from "vite"
 
 export default defineConfig({
+  envDir: path.resolve(import.meta.dirname, "../.."),
   cacheDir: "../../node_modules/.vite/admin",
   plugins: [tailwindcss(), solid()],
   resolve: {
