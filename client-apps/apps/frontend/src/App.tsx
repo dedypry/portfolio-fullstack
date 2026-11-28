@@ -21,6 +21,8 @@ function FrontendRoutes() {
   const { locale } = useFrontendI18n()
   const [commandOpen, setCommandOpen] = createSignal(false)
   const [portfolio, setPortfolio] = createSignal<PortfolioResponse | null>(null)
+  const [portfolioLoading, setPortfolioLoading] = createSignal(true)
+  const [portfolioError, setPortfolioError] = createSignal<string | null>(null)
 
   onSettled(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -38,9 +40,18 @@ function FrontendRoutes() {
   createEffect(
     () => locale(),
     (lang) => {
+      setPortfolioLoading(true)
+      setPortfolioError(null)
       fetchPortfolio(lang)
         .then((res) => setPortfolio(res))
-        .catch(() => {})
+        .catch((err) => {
+          setPortfolioError(
+            err instanceof Error ? err.message : "Failed to load portfolio"
+          )
+        })
+        .finally(() => {
+          setPortfolioLoading(false)
+        })
     }
   )
 
@@ -93,8 +104,10 @@ function FrontendRoutes() {
       >
         <Match when={isHome()}>
           <HomePage
+            portfolio={portfolio()}
+            loading={portfolioLoading()}
+            error={portfolioError()}
             onOpenCommand={() => setCommandOpen(true)}
-            onPortfolioLoaded={(data) => setPortfolio(data)}
           />
         </Match>
         <Match when={isBlogIndex()}>

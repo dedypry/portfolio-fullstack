@@ -1,4 +1,4 @@
-import { Show, createEffect, createSignal } from "solid-js"
+import { Show } from "solid-js"
 import type { PortfolioResponse } from "@repo/libs"
 import { About } from "./components/About.tsx"
 import { CaseStudy } from "./components/CaseStudy.tsx"
@@ -10,53 +10,21 @@ import { Hero } from "./components/Hero.tsx"
 import { Navigation } from "../../components/Navigation.tsx"
 import { Projects } from "./components/Projects.tsx"
 import { Skills } from "./components/Skills.tsx"
-import { useFrontendI18n } from "../../i18n/context.tsx"
-import { fetchPortfolio } from "../../lib/api.ts"
 
 interface HomePageProps {
+  portfolio: PortfolioResponse | null
+  loading?: boolean
+  error?: string | null
   onOpenCommand: () => void
-  onPortfolioLoaded?: (data: PortfolioResponse) => void
 }
 
 export function HomePage(props: HomePageProps) {
-  const { locale } = useFrontendI18n()
-  const [data, setData] = createSignal<PortfolioResponse | null>(null)
-  const [loading, setLoading] = createSignal(true)
-  const [error, setError] = createSignal<string | null>(null)
-
-  createEffect(
-    () => locale(),
-    (lang) => {
-      let cancelled = false
-      setLoading(true)
-      setError(null)
-      fetchPortfolio(lang)
-        .then((res) => {
-          if (cancelled) return
-          setData(res)
-          props.onPortfolioLoaded?.(res)
-        })
-        .catch((err) => {
-          if (cancelled) return
-          setError(
-            err instanceof Error ? err.message : "Failed to load portfolio"
-          )
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false)
-        })
-      return () => {
-        cancelled = true
-      }
-    }
-  )
-
   return (
     <div class="relative min-h-screen overflow-x-hidden">
-      <Navigation portfolio={data()} onOpenCommand={props.onOpenCommand} />
+      <Navigation portfolio={props.portfolio} onOpenCommand={props.onOpenCommand} />
 
       <Show
-        when={!loading() || data()}
+        when={!props.loading || props.portfolio}
         fallback={
           <main class="container-x flex min-h-screen items-center justify-center pt-20">
             <div class="h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent" />
@@ -64,11 +32,13 @@ export function HomePage(props: HomePageProps) {
         }
       >
         <Show
-          when={data()}
+          when={props.portfolio}
           fallback={
             <main class="container-x flex min-h-screen items-center justify-center pt-20">
               <div class="glass rounded-3xl p-8 text-center">
-                <p class="text-sm text-rose-300">{error()}</p>
+                <p class="text-sm text-rose-300">
+                  {props.error ?? "Failed to load portfolio"}
+                </p>
               </div>
             </main>
           }
