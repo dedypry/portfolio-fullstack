@@ -1,0 +1,8 @@
+/* @refresh reload */
+import { render } from "@solidjs/web"
+import "@repo/ui/assets/styles/frontend.css"
+import App from "./App.tsx"
+
+const root = document.getElementById("root")
+
+render(() => <App />, root!)

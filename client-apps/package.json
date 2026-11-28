@@ -1,0 +1,29 @@
+{
+  "name": "client-apps",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run --parallel --filter './apps/*' dev",
+    "dev:frontend": "bun run --filter @repo/frontend dev",
+    "dev:admin": "bun run --filter @repo/admin dev",
+    "build": "bun run --filter @repo/frontend build && bun run --filter @repo/admin build",
+    "build:frontend": "bun run --filter @repo/frontend build",
+    "build:admin": "bun run --filter @repo/admin build",
+    "typecheck": "bun run --filter '*' typecheck",
+    "ui:add": "bunx --bun --cwd packages/ui solidui-cli@latest add"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/aos": "^3.0.8",
+    "@types/node": "^26.6.6",
+    "tailwindcss": "^4.1.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0"
+  }
+}

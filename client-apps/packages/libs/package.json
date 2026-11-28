@@ -1,0 +1,28 @@
+{
+  "name": "@repo/libs",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./aos": "./src/aos/index.ts",
+    "./api": "./src/api/types.ts",
+    "./forms": "./src/forms/index.tsx",
+    "./http": "./src/http/index.ts",
+    "./i18n": "./src/i18n/index.ts",
+    "./router": "./src/router/index.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@solid-primitives/i18n": "^3.0.1",
+    "aos": "^2.3.4",
+    "axios": "^1.13.2",
+    "valibot": "^1.5.0"
+  },
+  "peerDependencies": {
+    "@solidjs/web": "^2.0.3",
+    "solid-js": "^2.0.3"
+  }
+}

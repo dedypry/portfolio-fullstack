@@ -1,0 +1,5 @@
+@layer ui-sdk;
+
+@import "tailwindcss";
+@source "../../src";
+@import "./solid-ui.css";

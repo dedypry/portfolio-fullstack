@@ -1,0 +1,136 @@
+import { For, Show, createMemo, createSignal } from "solid-js"
+import { resolveAssetUrl, type ProjectView } from "@repo/libs"
+import { useFrontendI18n } from "../../../i18n/context.tsx"
+import { ArrowUpRightIcon } from "../../../components/Icons.tsx"
+
+interface ProjectsProps {
+  items: ProjectView[]
+}
+
+const ACCENT_BG: Record<string, string> = {
+  violet: "from-violet-500/20 via-indigo-500/5 to-transparent",
+  cyan: "from-cyan-400/20 via-sky-500/5 to-transparent",
+  emerald: "from-emerald-400/20 via-teal-500/5 to-transparent",
+  amber: "from-amber-400/20 via-orange-500/5 to-transparent",
+  rose: "from-rose-400/20 via-pink-500/5 to-transparent",
+}
+
+const CATEGORIES = ["all", "Web", "Mobile", "Backend", "Landing"] as const
+
+export function Projects(props: ProjectsProps) {
+  const { dict } = useFrontendI18n()
+  const [filter, setFilter] = createSignal<(typeof CATEGORIES)[number]>("all")
+
+  const filtered = createMemo(() => {
+    const f = filter()
+    if (f === "all") return props.items
+    return props.items.filter((item) => item.category === f)
+  })
+
+  return (
+    <section id="projects" class="scroll-mt-24 py-20 sm:py-28">
+      <div class="container-x">
+        <div class="flex flex-wrap items-end justify-between gap-6">
+          <div class="max-w-2xl">
+            <span class="section-eyebrow">{dict().projects.eyebrow}</span>
+            <h2 class="section-title text-white">{dict().projects.title}</h2>
+            <p class="mt-4 text-base leading-relaxed text-white/70">
+              {dict().projects.description}
+            </p>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <For each={CATEGORIES}>
+              {(cat) => (
+                <button
+                  type="button"
+                  onClick={() => setFilter(cat)}
+                  class={[
+                    "rounded-full border px-4 py-1.5 text-xs font-medium transition",
+                    filter() === cat
+                      ? "border-accent bg-accent text-white shadow-glow"
+                      : "border-white/10 bg-white/[0.03] text-white/65 hover:border-white/25 hover:text-white",
+                  ]}
+                >
+                  {dict().projects.filters[cat]}
+                </button>
+              )}
+            </For>
+          </div>
+        </div>
+
+        <div class="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <For each={filtered()}>
+            {(item) => (
+              <article class="glass group relative flex flex-col overflow-hidden rounded-3xl transition hover:-translate-y-1 hover:border-white/25">
+                <div
+                  class={[
+                    "pointer-events-none absolute inset-0 bg-gradient-to-br opacity-60 transition group-hover:opacity-90",
+                    ACCENT_BG[item.accent ?? "violet"] ?? ACCENT_BG.violet,
+                  ]}
+                />
+
+                <Show when={item.coverImage}>
+                  {(img) => (
+                    <div class="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
+                      <img
+                        src={resolveAssetUrl(img())}
+                        alt={item.name}
+                        class="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                      />
+                    </div>
+                  )}
+                </Show>
+
+                <div class="relative flex flex-1 flex-col p-6">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="chip font-mono text-[11px]">
+                      {item.category}
+                    </span>
+                    <Show when={item.featured}>
+                      <span class="rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                        {dict().projects.featured}
+                      </span>
+                    </Show>
+                  </div>
+
+                  <h3 class="mt-4 font-display text-xl font-bold text-white">
+                    {item.name}
+                  </h3>
+                  <p class="mt-1 text-xs font-medium text-accent-soft">
+                    {item.tagline}
+                  </p>
+                  <p class="mt-3 flex-1 text-sm leading-relaxed text-white/70">
+                    {item.description}
+                  </p>
+
+                  <Show when={item.stack.length > 0}>
+                    <div class="mt-5 flex flex-wrap gap-1.5">
+                      <For each={item.stack}>
+                        {(tech) => <span class="chip">{tech}</span>}
+                      </For>
+                    </div>
+                  </Show>
+
+                  <Show when={item.link}>
+                    {(href) => (
+                      <a
+                        href={href()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-neon hover:underline"
+                      >
+                        {dict().projects.visitProject}
+                        <ArrowUpRightIcon size={14} />
+                      </a>
+                    )}
+                  </Show>
+                </div>
+              </article>
+            )}
+          </For>
+        </div>
+      </div>
+    </section>
+  )
+}

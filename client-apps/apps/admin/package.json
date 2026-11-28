@@ -1,0 +1,20 @@
+{
+  "name": "@repo/admin",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5174",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --port 4174",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@repo/libs": "workspace:*",
+    "@repo/ui": "workspace:*",
+    "@repo/utils": "workspace:*",
+    "@solidjs/web": "^2.0.3",
+    "solid-js": "^2.0.3",
+    "valibot": "^1.5.0"
+  }
+}

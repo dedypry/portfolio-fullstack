@@ -1,0 +1,132 @@
+import type { JSX } from "@solidjs/web"
+
+interface IconProps {
+  size?: number
+  class?: string
+}
+
+function Svg(props: IconProps & { children: JSX.Element }) {
+  const s = () => props.size ?? 16
+  return (
+    <svg
+      width={s()}
+      height={s()}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      class={props.class}
+      aria-hidden="true"
+    >
+      {props.children}
+    </svg>
+  )
+}
+
+export const DashboardIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <rect width="7" height="9" x="3" y="3" rx="1" />
+    <rect width="7" height="5" x="14" y="3" rx="1" />
+    <rect width="7" height="9" x="14" y="12" rx="1" />
+    <rect width="7" height="5" x="3" y="16" rx="1" />
+  </Svg>
+)
+
+export const InboxIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+    <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+  </Svg>
+)
+
+export const CommentIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+  </Svg>
+)
+
+export const BlogIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+  </Svg>
+)
+
+export const ProjectIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
+  </Svg>
+)
+
+export const UserIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+    <circle cx="12" cy="7" r="4" />
+  </Svg>
+)
+
+export const BriefcaseIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <rect width="20" height="14" x="2" y="7" rx="2" />
+    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+  </Svg>
+)
+
+export const GraduationIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+    <path d="M6 12v5c3 3 9 3 12 0v-5" />
+  </Svg>
+)
+
+export const SkillsIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <path d="m16 18 6-6-6-6" />
+    <path d="m8 6-6 6 6 6" />
+  </Svg>
+)
+
+export const BellIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+  </Svg>
+)
+
+export const LogoutIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+    <polyline points="16 17 21 12 16 7" />
+    <line x1="21" x2="9" y1="12" y2="12" />
+  </Svg>
+)
+
+export const PlusIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <path d="M5 12h14" />
+    <path d="M12 5v14" />
+  </Svg>
+)
+
+export const TrashIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <path d="M3 6h18" />
+    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+  </Svg>
+)
+
+export const ArrowRightIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <path d="M5 12h14" />
+    <path d="m12 5 7 7-7 7" />
+  </Svg>
+)
+
+export const SparklesIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
+  </Svg>
+)

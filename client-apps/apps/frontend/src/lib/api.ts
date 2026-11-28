@@ -1,0 +1,101 @@
+import {
+  httpClient,
+  type BlogDetail,
+  type BlogListItem,
+  type CommentNode,
+  type Language,
+  type PortfolioResponse,
+} from "@repo/libs"
+
+export async function fetchPortfolio(lang: Language): Promise<PortfolioResponse> {
+  const res = await httpClient.get<PortfolioResponse>("/portfolio", {
+    params: { lang },
+  })
+  return res.data
+}
+
+export async function fetchBlogs(lang: Language): Promise<BlogListItem[]> {
+  const res = await httpClient.get<{ posts: BlogListItem[] }>("/blogs", {
+    params: { lang },
+  })
+  return res.data.posts
+}
+
+export async function fetchBlogDetail(
+  slug: string,
+  lang: Language
+): Promise<{ post: BlogDetail; comments: CommentNode[]; isFavorited: boolean }> {
+  const res = await httpClient.get<{
+    post: BlogDetail
+    comments: CommentNode[]
+    isFavorited: boolean
+  }>(`/blogs/${encodeURIComponent(slug)}`, {
+    params: { lang },
+  })
+  return res.data
+}
+
+export async function trackBlogView(
+  slug: string
+): Promise<{ viewCount: number; counted: boolean }> {
+  const res = await httpClient.post<{ viewCount: number; counted: boolean }>(
+    `/blogs/${encodeURIComponent(slug)}/view`
+  )
+  return res.data
+}
+
+export async function toggleBlogFavorite(
+  slug: string
+): Promise<{ favoriteCount: number; isFavorited: boolean }> {
+  const res = await httpClient.post<{
+    favoriteCount: number
+    isFavorited: boolean
+  }>(`/blogs/${encodeURIComponent(slug)}/favorite`)
+  return res.data
+}
+
+export async function recordBlogShare(
+  slug: string,
+  channel: "twitter" | "facebook" | "linkedin" | "whatsapp" | "copy" | "other"
+): Promise<{ shareCount: number; channel: string }> {
+  const res = await httpClient.post<{ shareCount: number; channel: string }>(
+    `/blogs/${encodeURIComponent(slug)}/share`,
+    { channel }
+  )
+  return res.data
+}
+
+export async function submitBlogComment(
+  slug: string,
+  payload: {
+    authorName: string
+    authorEmail: string
+    authorWebsite?: string
+    body: string
+    parentId?: string
+    lang: Language
+  }
+): Promise<{ pending: boolean; id: string; message: string }> {
+  const res = await httpClient.post<{
+    pending: boolean
+    id: string
+    message: string
+  }>(`/blogs/${encodeURIComponent(slug)}/comments`, payload)
+  return res.data
+}
+
+export async function submitContactMessage(payload: {
+  name: string
+  email: string
+  subject?: string
+  body: string
+  website?: string
+}): Promise<{ ok: boolean }> {
+  const res = await httpClient.post<{ ok: boolean }>("/contact", payload)
+  return res.data
+}
+
+export function getChatEndpoint(): string {
+  const base = httpClient.defaults.baseURL ?? "http://localhost:6756"
+  return `${base.replace(/\/$/, "")}/chat`
+}

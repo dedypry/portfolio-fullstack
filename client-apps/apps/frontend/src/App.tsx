@@ -1,0 +1,136 @@
+import { Match, Switch, createEffect, createMemo, createSignal, onSettled } from "solid-js"
+import {
+  Link,
+  RouterProvider,
+  matchRoute,
+  useRouter,
+  type PortfolioResponse,
+} from "@repo/libs"
+import { CommandPalette } from "./components/CommandPalette.tsx"
+import { ScrollProgress } from "./components/ScrollProgress.tsx"
+import { ThemeProvider } from "./context/ThemeContext.tsx"
+import { FrontendI18nProvider, useFrontendI18n } from "./i18n/context.tsx"
+import { fetchPortfolio } from "./lib/api.ts"
+import { BlogDetailPage } from "./pages/blog_detail/index.tsx"
+import { BlogIndexPage } from "./pages/blog_index/index.tsx"
+import { ContactPage } from "./pages/contact/index.tsx"
+import { HomePage } from "./pages/home/index.tsx"
+
+function FrontendRoutes() {
+  const router = useRouter()
+  const { locale } = useFrontendI18n()
+  const [commandOpen, setCommandOpen] = createSignal(false)
+  const [portfolio, setPortfolio] = createSignal<PortfolioResponse | null>(null)
+
+  onSettled(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault()
+        setCommandOpen((v) => !v)
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown)
+    }
+  })
+
+  createEffect(
+    () => locale(),
+    (lang) => {
+      fetchPortfolio(lang)
+        .then((res) => setPortfolio(res))
+        .catch(() => {})
+    }
+  )
+
+  const pathname = createMemo(() => router.pathname())
+
+  const isHome = createMemo(() => {
+    const p = pathname()
+    return p === "/" || p === "/en" || p === "/id"
+  })
+
+  const isBlogIndex = createMemo(() => {
+    const p = pathname()
+    return p === "/blog" || p === "/en/blog" || p === "/id/blog"
+  })
+
+  const blogSlug = createMemo(() => {
+    const p = pathname()
+    return (
+      matchRoute("/blog/:slug", p)?.slug ??
+      matchRoute("/en/blog/:slug", p)?.slug ??
+      matchRoute("/id/blog/:slug", p)?.slug ??
+      null
+    )
+  })
+
+  const isContact = createMemo(() => {
+    const p = pathname()
+    return p === "/contact" || p === "/en/contact" || p === "/id/contact"
+  })
+
+  return (
+    <>
+      <ScrollProgress />
+      <CommandPalette
+        open={commandOpen()}
+        onClose={() => setCommandOpen(false)}
+        portfolio={portfolio()}
+      />
+
+      <Switch
+        fallback={
+          <main class="container-x flex min-h-screen flex-col items-center justify-center text-center">
+            <h1 class="font-display text-5xl font-bold text-white">404</h1>
+            <p class="mt-3 text-sm text-white/60">Page not found.</p>
+            <Link href="/" class="btn-primary mt-6">
+              Back home
+            </Link>
+          </main>
+        }
+      >
+        <Match when={isHome()}>
+          <HomePage
+            onOpenCommand={() => setCommandOpen(true)}
+            onPortfolioLoaded={(data) => setPortfolio(data)}
+          />
+        </Match>
+        <Match when={isBlogIndex()}>
+          <BlogIndexPage
+            portfolio={portfolio()}
+            onOpenCommand={() => setCommandOpen(true)}
+          />
+        </Match>
+        <Match when={blogSlug()}>
+          {(slug) => (
+            <BlogDetailPage
+              slug={slug()}
+              portfolio={portfolio()}
+              onOpenCommand={() => setCommandOpen(true)}
+            />
+          )}
+        </Match>
+        <Match when={isContact()}>
+          <ContactPage
+            portfolio={portfolio()}
+            onOpenCommand={() => setCommandOpen(true)}
+          />
+        </Match>
+      </Switch>
+    </>
+  )
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <FrontendI18nProvider>
+        <RouterProvider>
+          <FrontendRoutes />
+        </RouterProvider>
+      </FrontendI18nProvider>
+    </ThemeProvider>
+  )
+}

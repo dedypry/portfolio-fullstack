@@ -1,0 +1,606 @@
+import { For, Show, createEffect, createSignal } from "solid-js"
+import Pusher from "pusher-js"
+import * as v from "valibot"
+import {
+  Link,
+  createForm,
+  resolveAssetUrl,
+  setValue,
+  valiForm,
+  type BlogDetail,
+  type CommentNode,
+  type PortfolioResponse,
+  type SubmitHandler,
+} from "@repo/libs"
+import { Alert, AlertDescription, TextArea, TextInput } from "@repo/ui"
+import { Footer } from "../../components/Footer.tsx"
+import {
+  ArrowLeftIcon,
+  CheckIcon,
+  EyeIcon,
+  HeartIcon,
+  MessageSquareIcon,
+  ShareIcon,
+} from "../../components/Icons.tsx"
+import { Navigation } from "../../components/Navigation.tsx"
+import { useFrontendI18n } from "../../i18n/context.tsx"
+import {
+  fetchBlogDetail,
+  recordBlogShare,
+  submitBlogComment,
+  toggleBlogFavorite,
+  trackBlogView,
+} from "../../lib/api.ts"
+import { CommentBranch } from "./components/CommentBranch.tsx"
+
+interface BlogDetailPageProps {
+  slug: string
+  portfolio?: PortfolioResponse | null
+  onOpenCommand: () => void
+}
+
+const CommentSchema = v.object({
+  authorName: v.pipe(v.string(), v.trim(), v.nonEmpty("Name is required")),
+  authorEmail: v.pipe(
+    v.string(),
+    v.trim(),
+    v.nonEmpty("Email is required"),
+    v.email("Invalid email address")
+  ),
+  authorWebsite: v.pipe(
+    v.string(),
+    v.trim(),
+    v.check(
+      (val) => !val || /^https?:\/\/.+/i.test(val),
+      "Website must start with http:// or https://"
+    )
+  ),
+  body: v.pipe(v.string(), v.trim(), v.nonEmpty("Comment is required")),
+})
+
+type CommentFormValues = v.InferInput<typeof CommentSchema>
+
+function insertCommentNode(
+  tree: CommentNode[],
+  incoming: CommentNode
+): CommentNode[] {
+  const exists = (nodes: CommentNode[]): boolean =>
+    nodes.some((n) => n.id === incoming.id || exists(n.replies))
+  if (exists(tree)) return tree
+
+  if (!incoming.parentId) {
+    return [...tree, { ...incoming, replies: [] }]
+  }
+
+  const attach = (nodes: CommentNode[]): CommentNode[] =>
+    nodes.map((node) =>
+      node.id === incoming.parentId
+        ? { ...node, replies: [...node.replies, { ...incoming, replies: [] }] }
+        : { ...node, replies: attach(node.replies) }
+    )
+
+  return attach(tree)
+}
+
+export function BlogDetailPage(props: BlogDetailPageProps) {
+  const { locale, dict } = useFrontendI18n()
+  const [post, setPost] = createSignal<BlogDetail | null>(null)
+  const [comments, setComments] = createSignal<CommentNode[]>([])
+  const [isFavorited, setIsFavorited] = createSignal(false)
+  const [loading, setLoading] = createSignal(true)
+  const [notFound, setNotFound] = createSignal(false)
+  const [copied, setCopied] = createSignal(false)
+
+  // Comment form state
+  const [replyTo, setReplyTo] = createSignal<CommentNode | null>(null)
+  const [commentNotice, setCommentNotice] = createSignal<string | null>(null)
+  const [commentError, setCommentError] = createSignal<string | null>(null)
+
+  const [commentForm, { Form, Field }] = createForm<CommentFormValues>({
+    initialValues: {
+      authorName: "",
+      authorEmail: "",
+      authorWebsite: "",
+      body: "",
+    },
+    validate: valiForm(CommentSchema),
+  })
+
+  let lastTrackedSlug = ""
+
+  createEffect(
+    () => [props.slug, locale()] as const,
+    ([slug, lang]) => {
+      let cancelled = false
+      setLoading(true)
+      setNotFound(false)
+
+      fetchBlogDetail(slug, lang)
+        .then((res) => {
+          if (cancelled) return
+          setPost(res.post)
+          setComments(res.comments)
+          setIsFavorited(res.isFavorited)
+
+          if (lastTrackedSlug !== slug) {
+            lastTrackedSlug = slug
+            void trackBlogView(slug)
+              .then((viewRes) => {
+                if (cancelled) return
+                setPost((prev) =>
+                  prev ? { ...prev, viewCount: viewRes.viewCount } : prev
+                )
+              })
+              .catch(() => {})
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setPost(null)
+            setNotFound(true)
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false)
+        })
+
+      return () => {
+        cancelled = true
+      }
+    }
+  )
+
+  // Optional Pusher real-time comments subscription
+  createEffect(
+    () => props.slug,
+    (slug) => {
+      const env = (
+        import.meta as unknown as { env?: Record<string, string | undefined> }
+      ).env
+      const key = env?.VITE_PUSHER_KEY
+      const cluster = env?.VITE_PUSHER_CLUSTER
+      if (!key || !cluster) return
+
+      const pusher = new Pusher(key, { cluster })
+      const channel = pusher.subscribe(`blog-${slug}`)
+
+      channel.bind("comment:new", (payload: CommentNode) => {
+        setComments((prev) => insertCommentNode(prev, payload))
+        setPost((prev) =>
+          prev ? { ...prev, commentCount: prev.commentCount + 1 } : prev
+        )
+        setCommentNotice(null)
+      })
+
+      channel.bind("comment:rejected", (payload: { reason?: string }) => {
+        setCommentNotice(null)
+        setCommentError(
+          payload.reason ?? "Your comment did not pass moderation."
+        )
+      })
+
+      return () => {
+        channel.unbind_all()
+        pusher.unsubscribe(`blog-${slug}`)
+        pusher.disconnect()
+      }
+    }
+  )
+
+  const handleToggleFavorite = async () => {
+    const current = post()
+    if (!current) return
+    try {
+      const res = await toggleBlogFavorite(current.slug)
+      setIsFavorited(res.isFavorited)
+      setPost((prev) =>
+        prev ? { ...prev, favoriteCount: res.favoriteCount } : prev
+      )
+    } catch {
+      // ignore
+    }
+  }
+
+  const handleShare = async (
+    channel: "twitter" | "linkedin" | "whatsapp" | "copy"
+  ) => {
+    const current = post()
+    if (!current) return
+    const url = window.location.href
+
+    if (channel === "copy") {
+      await navigator.clipboard?.writeText(url)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1800)
+    } else if (channel === "twitter") {
+      window.open(
+        `https://twitter.com/intent/tweet?text=${encodeURIComponent(current.title)}&url=${encodeURIComponent(url)}`,
+        "_blank",
+        "noopener,noreferrer"
+      )
+    } else if (channel === "linkedin") {
+      window.open(
+        `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`,
+        "_blank",
+        "noopener,noreferrer"
+      )
+    } else if (channel === "whatsapp") {
+      window.open(
+        `https://wa.me/?text=${encodeURIComponent(`${current.title} ${url}`)}`,
+        "_blank",
+        "noopener,noreferrer"
+      )
+    }
+
+    try {
+      const res = await recordBlogShare(current.slug, channel)
+      setPost((prev) => (prev ? { ...prev, shareCount: res.shareCount } : prev))
+    } catch {
+      // ignore
+    }
+  }
+
+  const handleCommentSubmit: SubmitHandler<CommentFormValues> = async (
+    values
+  ) => {
+    const current = post()
+    if (!current) return
+
+    setCommentError(null)
+    setCommentNotice(null)
+
+    try {
+      const res = await submitBlogComment(current.slug, {
+        authorName: values.authorName.trim(),
+        authorEmail: values.authorEmail.trim(),
+        authorWebsite: values.authorWebsite.trim() || undefined,
+        body: values.body.trim(),
+        parentId: replyTo()?.id,
+        lang: locale(),
+      })
+      setCommentNotice(res.message)
+      setValue(commentForm, "body", "")
+      setReplyTo(null)
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { error?: string } } })?.response?.data
+          ?.error ?? "Failed to submit comment."
+      setCommentError(msg)
+    }
+  }
+
+  const formatDate = (iso: string | null) => {
+    if (!iso) return ""
+    return new Intl.DateTimeFormat(locale() === "id" ? "id-ID" : "en-US", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    }).format(new Date(iso))
+  }
+
+  return (
+    <div class="relative min-h-screen overflow-x-hidden">
+      <Navigation
+        portfolio={props.portfolio}
+        onOpenCommand={props.onOpenCommand}
+      />
+
+      <main class="container-x pt-32 pb-24 sm:pt-36">
+        <div class="mx-auto max-w-3xl">
+          <Link
+            href="/blog"
+            class="group mb-8 inline-flex items-center gap-2 text-sm text-white/60 transition hover:text-white"
+          >
+            <ArrowLeftIcon
+              size={14}
+              class="transition group-hover:-translate-x-0.5"
+            />
+            {dict().blog.backToBlog}
+          </Link>
+
+          <Show when={loading()}>
+            <div class="glass h-96 animate-pulse rounded-3xl" />
+          </Show>
+
+          <Show when={!loading() && notFound()}>
+            <div class="glass rounded-3xl p-10 text-center">
+              <h1 class="font-display text-2xl font-bold text-white">404</h1>
+              <p class="mt-2 text-sm text-white/65">Article not found.</p>
+            </div>
+          </Show>
+
+          <Show when={!loading() && post()}>
+            {(article) => (
+              <article>
+                <header>
+                  <div class="flex flex-wrap items-center gap-2 text-xs tracking-[0.18em] text-white/50 uppercase">
+                    <Show when={article().publishedAt}>
+                      <time datetime={article().publishedAt ?? undefined}>
+                        {formatDate(article().publishedAt)}
+                      </time>
+                    </Show>
+                    <Show when={article().readingTime}>
+                      <>
+                        <span>·</span>
+                        <span>
+                          {article().readingTime} {dict().blog.minRead}
+                        </span>
+                      </>
+                    </Show>
+                  </div>
+
+                  <h1 class="mt-4 font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
+                    {article().title}
+                  </h1>
+
+                  <Show when={article().excerpt}>
+                    <p class="mt-4 text-lg text-white/70">
+                      {article().excerpt}
+                    </p>
+                  </Show>
+
+                  <Show when={article().tags.length > 0}>
+                    <div class="mt-5 flex flex-wrap gap-1.5">
+                      <For each={article().tags}>
+                        {(tag) => <span class="chip">{tag}</span>}
+                      </For>
+                    </div>
+                  </Show>
+
+                  <div class="mt-6 flex flex-wrap items-center gap-5 text-xs text-white/60">
+                    <span class="inline-flex items-center gap-1.5">
+                      <EyeIcon size={14} />
+                      {article().viewCount} {dict().blog.views}
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                      <HeartIcon size={14} filled={isFavorited()} />
+                      {article().favoriteCount} {dict().blog.likes}
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                      <ShareIcon size={14} />
+                      {article().shareCount} {dict().blog.shares}
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                      <MessageSquareIcon size={14} />
+                      {article().commentCount} {dict().blog.comments}
+                    </span>
+                  </div>
+                </header>
+
+                <Show when={article().coverImage}>
+                  {(img) => (
+                    <div class="relative mt-10 aspect-[16/9] overflow-hidden rounded-3xl border border-white/10">
+                      <img
+                        src={resolveAssetUrl(img())}
+                        alt={article().title}
+                        class="h-full w-full object-cover"
+                      />
+                    </div>
+                  )}
+                </Show>
+
+                <div class="blog-prose mt-12" innerHTML={article().content} />
+
+                <div class="glass mt-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl p-4 sm:p-5">
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleFavorite()}
+                    class={[
+                      "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition",
+                      isFavorited()
+                        ? "border-rose-400/50 bg-rose-500/20 text-rose-200"
+                        : "border-white/15 bg-white/[0.04] text-white/80 hover:border-white/30",
+                    ]}
+                  >
+                    <HeartIcon size={14} filled={isFavorited()} />
+                    {isFavorited()
+                      ? dict().blog.likedAction
+                      : dict().blog.likeAction}{" "}
+                    ({article().favoriteCount})
+                  </button>
+
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs text-white/45">
+                      {dict().blog.share}:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleShare("twitter")}
+                      class="chip hover:border-white/25"
+                    >
+                      X / Twitter
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleShare("linkedin")}
+                      class="chip hover:border-white/25"
+                    >
+                      LinkedIn
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleShare("whatsapp")}
+                      class="chip hover:border-white/25"
+                    >
+                      WhatsApp
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleShare("copy")}
+                      class="chip hover:border-white/25"
+                    >
+                      <Show when={copied()}>
+                        <CheckIcon size={12} />
+                      </Show>
+                      {copied() ? dict().blog.copied : dict().blog.copyLink}
+                    </button>
+                  </div>
+                </div>
+
+                <Show when={article().authorName}>
+                  {(author) => (
+                    <footer class="mt-10 border-t border-white/10 pt-6 text-sm text-white/55">
+                      {dict().blog.writtenBy}{" "}
+                      <span class="font-medium text-white">{author()}</span>.
+                    </footer>
+                  )}
+                </Show>
+
+                <section class="mt-14 border-t border-white/10 pt-10">
+                  <h2 class="font-display text-2xl font-bold text-white">
+                    {dict().blog.discussion} ({article().commentCount})
+                  </h2>
+
+                  <Form
+                    onSubmit={handleCommentSubmit}
+                    class="glass mt-6 space-y-4 rounded-3xl p-6"
+                  >
+                    <div class="flex items-center justify-between gap-2">
+                      <h3 class="text-sm font-semibold text-white">
+                        <Show
+                          when={replyTo()}
+                          fallback={dict().blog.leaveComment}
+                        >
+                          {(target) => (
+                            <span>
+                              {dict().blog.replyTo}{" "}
+                              <span class="text-accent-soft">
+                                {target().authorName}
+                              </span>
+                            </span>
+                          )}
+                        </Show>
+                      </h3>
+                      <Show when={replyTo()}>
+                        <button
+                          type="button"
+                          onClick={() => setReplyTo(null)}
+                          class="text-xs text-white/55 hover:text-white"
+                        >
+                          {dict().blog.cancelReply}
+                        </button>
+                      </Show>
+                    </div>
+
+                    <div class="grid gap-3 sm:grid-cols-3">
+                      <Field name="authorName">
+                        {(field, fieldProps) => (
+                          <TextInput
+                            {...fieldProps}
+                            required
+                            value={field.value}
+                            isInvalid={Boolean(field.error)}
+                            errorMessage={field.error}
+                            placeholder={dict().blog.namePlaceholder}
+                            inputClass="bg-white/[0.04] border-white/10 focus:border-accent"
+                          />
+                        )}
+                      </Field>
+                      <Field name="authorEmail">
+                        {(field, fieldProps) => (
+                          <TextInput
+                            {...fieldProps}
+                            type="email"
+                            required
+                            value={field.value}
+                            isInvalid={Boolean(field.error)}
+                            errorMessage={field.error}
+                            placeholder={dict().blog.emailPlaceholder}
+                            inputClass="bg-white/[0.04] border-white/10 focus:border-accent"
+                          />
+                        )}
+                      </Field>
+                      <Field name="authorWebsite">
+                        {(field, fieldProps) => (
+                          <TextInput
+                            {...fieldProps}
+                            type="url"
+                            value={field.value}
+                            isInvalid={Boolean(field.error)}
+                            errorMessage={field.error}
+                            placeholder={dict().blog.websitePlaceholder}
+                            inputClass="bg-white/[0.04] border-white/10 focus:border-accent"
+                          />
+                        )}
+                      </Field>
+                    </div>
+
+                    <Field name="body">
+                      {(field, fieldProps) => (
+                        <TextArea
+                          {...fieldProps}
+                          required
+                          rows={4}
+                          value={field.value}
+                          isInvalid={Boolean(field.error)}
+                          errorMessage={field.error}
+                          placeholder={dict().blog.commentPlaceholder}
+                          textareaClass="bg-white/[0.04] border-white/10 focus:border-accent"
+                        />
+                      )}
+                    </Field>
+
+                    <Show when={commentNotice()}>
+                      {(msg) => (
+                        <Alert variant="success">
+                          <AlertDescription class="text-xs">
+                            {msg()}
+                          </AlertDescription>
+                        </Alert>
+                      )}
+                    </Show>
+
+                    <Show when={commentError()}>
+                      {(err) => (
+                        <Alert variant="destructive">
+                          <AlertDescription class="text-xs">
+                            {err()}
+                          </AlertDescription>
+                        </Alert>
+                      )}
+                    </Show>
+
+                    <button
+                      type="submit"
+                      disabled={commentForm.submitting}
+                      class="btn-primary disabled:opacity-60"
+                    >
+                      {commentForm.submitting
+                        ? dict().blog.posting
+                        : dict().blog.postComment}
+                    </button>
+                  </Form>
+
+                  <div class="mt-8 space-y-4">
+                    <Show
+                      when={comments().length > 0}
+                      fallback={
+                        <p class="text-sm text-white/50">
+                          {dict().blog.noComments}
+                        </p>
+                      }
+                    >
+                      <For each={comments()}>
+                        {(node) => (
+                          <CommentBranch
+                            node={node}
+                            depth={0}
+                            onReply={(target) => setReplyTo(target)}
+                            aiBadge={dict().blog.aiBadge}
+                            locale={locale()}
+                          />
+                        )}
+                      </For>
+                    </Show>
+                  </div>
+                </section>
+              </article>
+            )}
+          </Show>
+        </div>
+      </main>
+
+      <Footer name={props.portfolio?.profile.name} />
+    </div>
+  )
+}

@@ -1,0 +1,57 @@
+import { cors } from "@elysiajs/cors";
+import { Elysia } from "elysia";
+import { checkDbConnection } from "./db";
+import { aiModule } from "./modules/ai";
+import { authModule } from "./modules/auth";
+import { blogModule } from "./modules/blog";
+import { chatModule } from "./modules/chat";
+import { contactModule } from "./modules/contact";
+import { dashboardModule } from "./modules/dashboard";
+import { portfolioModule } from "./modules/portfolio";
+import { uploadModule } from "./modules/upload";
+import { jwtPlugin } from "./plugins/jwt";
+import { ServiceError } from "./utils/errors";
+
+const DEFAULT_ORIGINS = ["http://localhost:5173", "http://localhost:5174"];
+const envOrigins = (process.env.CORS_ORIGINS ?? "")
+  .split(",")
+  .map((item) => item.trim())
+  .filter(Boolean);
+const allowedOrigins = Array.from(new Set([...DEFAULT_ORIGINS, ...envOrigins]));
+
+export const app = new Elysia()
+  .onError({ as: "global" }, ({ error, set }) => {
+    if (error instanceof ServiceError) {
+      set.status = error.status;
+      return { error: error.message };
+    }
+  })
+  .use(
+    cors({
+      origin: allowedOrigins,
+      credentials: true,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization", "Accept-Language"],
+    })
+  )
+  .use(jwtPlugin)
+  .get("/", () => "dedypry API")
+  .get("/health", async ({ set }) => {
+    try {
+      await checkDbConnection();
+      return { status: "ok", database: "connected" };
+    } catch {
+      set.status = 503;
+      return { status: "error", database: "disconnected" };
+    }
+  })
+  .use(authModule)
+  .use(portfolioModule)
+  .use(blogModule)
+  .use(contactModule)
+  .use(chatModule)
+  .use(aiModule)
+  .use(uploadModule)
+  .use(dashboardModule);
+
+export type App = typeof app;

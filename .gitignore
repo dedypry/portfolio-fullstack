@@ -1,0 +1,54 @@
+# Dependencies
+node_modules/
+/.pnp
+.pnp.js
+
+# Builds & caches
+dist/
+dist-ssr/
+build/
+out/
+coverage/
+.vite/
+.turbo/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.local
+*.pem
+
+# Local uploads (keep directory structure only)
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Logs & runtime artifacts
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+**/*.trace
+**/*.bun
+
+# Archives
+**/*.zip
+**/*.tar.gz
+**/*.tgz
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
