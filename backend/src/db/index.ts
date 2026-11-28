@@ -5,7 +5,10 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "./schema";
 
-loadEnv({ path: path.resolve(import.meta.dir, "../../.env") });
+const envPath = import.meta.dir.endsWith(`${path.sep}dist`)
+  ? path.resolve(import.meta.dir, "../.env")
+  : path.resolve(import.meta.dir, "../../.env");
+loadEnv({ path: envPath });
 
 const poolConfig = process.env.DATABASE_URL
   ? { connectionString: process.env.DATABASE_URL }

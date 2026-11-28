@@ -8,7 +8,9 @@ import {
   type UploadResult,
 } from "./model";
 
-const UPLOADS_ROOT = path.resolve(import.meta.dir, "../../../uploads");
+const UPLOADS_ROOT = import.meta.dir.endsWith(`${path.sep}dist`)
+  ? path.resolve(import.meta.dir, "../uploads")
+  : path.resolve(import.meta.dir, "../../../uploads");
 
 interface CloudinaryConfig {
   cloudName: string;

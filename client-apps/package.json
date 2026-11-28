@@ -12,8 +12,11 @@
     "dev:frontend": "bun run --filter @repo/frontend dev",
     "dev:admin": "bun run --filter @repo/admin dev",
     "build": "bun run --filter @repo/frontend build && bun run --filter @repo/admin build",
+    "build:all": "bun run typecheck && bun run build",
     "build:frontend": "bun run --filter @repo/frontend build",
     "build:admin": "bun run --filter @repo/admin build",
+    "preview:frontend": "bun run --filter @repo/frontend preview",
+    "preview:admin": "bun run --filter @repo/admin preview",
     "typecheck": "bun run --filter '*' typecheck",
     "ui:add": "bunx --bun --cwd packages/ui solidui-cli@latest add"
   },

@@ -5,6 +5,10 @@ import { defineConfig } from "vite"
 
 export default defineConfig({
   envDir: path.resolve(import.meta.dirname, "../.."),
+  build: {
+    outDir: path.resolve(import.meta.dirname, "../../dist/frontend"),
+    emptyOutDir: true,
+  },
   cacheDir: "../../node_modules/.vite/frontend",
   plugins: [tailwindcss(), solid()],
   resolve: {
