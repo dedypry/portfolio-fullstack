@@ -12,7 +12,17 @@ import { uploadModule } from "./modules/upload";
 import { jwtPlugin } from "./plugins/jwt";
 import { ServiceError } from "./utils/errors";
 
-const DEFAULT_ORIGINS = ["http://localhost:5173", "http://localhost:5174"];
+const DEFAULT_ORIGINS = [
+  "http://localhost:5173",
+  "http://localhost:5174",
+  "http://localhost:3000",
+  "https://dedypry.site",
+  "http://dedypry.site",
+  "https://admin.dedypry.site",
+  "http://admin.dedypry.site",
+  "https://api.dedypry.site",
+  "https://dedypry.id",
+];
 const envOrigins = (process.env.CORS_ORIGINS ?? "")
   .split(",")
   .map((item) => item.trim())
@@ -28,7 +38,14 @@ export const app = new Elysia()
   })
   .use(
     cors({
-      origin: allowedOrigins,
+      origin: (request: Request): boolean => {
+        const origin = request.headers.get("origin");
+        if (!origin) return true;
+        if (allowedOrigins.includes(origin)) return true;
+        return /^https?:\/\/([a-z0-9-]+\.)*(dedypry\.site|dedypry\.id)(:\d+)?$/i.test(
+          origin
+        );
+      },
       credentials: true,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Authorization", "Accept-Language"],
