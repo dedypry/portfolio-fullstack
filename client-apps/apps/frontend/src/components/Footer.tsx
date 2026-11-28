@@ -9,7 +9,7 @@ export function Footer(props: FooterProps) {
   const year = new Date().getFullYear()
 
   return (
-    <footer class="border-t border-white/10 py-10">
+    <footer class="border-t border-white/10 py-10" data-aos="fade-up">
       <div class="container-x flex flex-col items-center justify-between gap-4 text-center text-xs text-white/50 sm:flex-row sm:text-left">
         <div>
           © {year} {props.name ?? "Dedy Priyatna"}. {dict().footer.crafted}

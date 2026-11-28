@@ -1,4 +1,4 @@
-import { Show } from "solid-js"
+import { Show, createEffect } from "solid-js"
 import type { PortfolioResponse } from "@repo/libs"
 import { About } from "./components/About.tsx"
 import { CaseStudy } from "./components/CaseStudy.tsx"
@@ -8,6 +8,7 @@ import { Experience } from "./components/Experience.tsx"
 import { Footer } from "../../components/Footer.tsx"
 import { Hero } from "./components/Hero.tsx"
 import { Navigation } from "../../components/Navigation.tsx"
+import { refreshAos } from "../../lib/aos.ts"
 import { Projects } from "./components/Projects.tsx"
 import { Skills } from "./components/Skills.tsx"
 
@@ -19,8 +20,17 @@ interface HomePageProps {
 }
 
 export function HomePage(props: HomePageProps) {
+  createEffect(
+    () => [props.portfolio, props.loading] as const,
+    ([portfolio, loading]) => {
+      if (portfolio && !loading) {
+        refreshAos()
+      }
+    }
+  )
+
   return (
-    <div class="relative min-h-screen overflow-x-hidden">
+    <div class="relative min-h-screen">
       <Navigation portfolio={props.portfolio} onOpenCommand={props.onOpenCommand} />
 
       <Show

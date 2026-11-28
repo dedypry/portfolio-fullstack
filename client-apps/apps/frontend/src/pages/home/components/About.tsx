@@ -12,7 +12,7 @@ export function About(props: AboutProps) {
   return (
     <section id="about" class="scroll-mt-24 py-20 sm:py-28">
       <div class="container-x">
-        <div class="max-w-3xl">
+        <div class="max-w-3xl" data-aos="fade-up">
           <span class="section-eyebrow">{dict().about.eyebrow}</span>
           <h2 class="section-title text-white">{dict().about.title}</h2>
           <p class="mt-4 text-base leading-relaxed text-white/70 sm:text-lg">
@@ -23,7 +23,11 @@ export function About(props: AboutProps) {
         <div class="mt-12 grid gap-6 md:grid-cols-3">
           <For each={dict().about.items}>
             {(item, i) => (
-              <div class="glass rounded-3xl p-6 transition hover:-translate-y-1 hover:border-white/20">
+              <div
+                data-aos="fade-up"
+                data-aos-delay={String(80 + i() * 80)}
+                class="glass rounded-3xl p-6 transition hover:-translate-y-1 hover:border-white/20"
+              >
                 <div class="font-mono text-xs font-semibold text-accent-soft">
                   0{i() + 1}
                 </div>

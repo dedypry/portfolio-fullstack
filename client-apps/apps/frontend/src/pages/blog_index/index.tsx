@@ -52,7 +52,7 @@ export function BlogIndexPage(props: BlogIndexPageProps) {
   }
 
   return (
-    <div class="relative min-h-screen overflow-x-hidden">
+    <div class="relative min-h-screen">
       <Navigation
         portfolio={props.portfolio}
         onOpenCommand={props.onOpenCommand}

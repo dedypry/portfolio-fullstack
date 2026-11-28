@@ -19,7 +19,7 @@ export function Contact(props: ContactProps) {
   return (
     <section id="contact" class="scroll-mt-24 py-20 sm:py-28">
       <div class="container-x">
-        <div class="max-w-3xl">
+        <div class="max-w-3xl" data-aos="fade-up">
           <span class="section-eyebrow">{dict().contact.eyebrow}</span>
           <h2 class="section-title text-white">{dict().contact.title}</h2>
           <p class="mt-4 text-base leading-relaxed text-white/70">
@@ -28,7 +28,11 @@ export function Contact(props: ContactProps) {
         </div>
 
         <div class="mt-10 grid gap-6 lg:grid-cols-2">
-          <div class="glass rounded-3xl p-6 sm:p-8">
+          <div
+            data-aos="fade-right"
+            data-aos-delay="80"
+            class="glass rounded-3xl p-6 sm:p-8"
+          >
             <h3 class="font-display text-xl font-bold text-white">
               {dict().contact.cardTitle}
             </h3>
@@ -74,7 +78,11 @@ export function Contact(props: ContactProps) {
             </p>
           </div>
 
-          <div class="flex flex-col justify-between gap-6">
+          <div
+            data-aos="fade-left"
+            data-aos-delay="140"
+            class="flex flex-col justify-between gap-6"
+          >
             <div class="glass rounded-3xl p-6 sm:p-8">
               <h3 class="font-display text-xl font-bold text-white">
                 {dict().contact.elsewhereTitle}

@@ -1,4 +1,5 @@
-import { For, Show, createMemo, createSignal } from "solid-js"
+import { For, Show, createEffect, createMemo, createSignal } from "solid-js"
+import { refreshAos } from "../../../lib/aos.ts"
 import { resolveAssetUrl, type ProjectView } from "@repo/libs"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
 import { ArrowUpRightIcon } from "../../../components/Icons.tsx"
@@ -27,10 +28,20 @@ export function Projects(props: ProjectsProps) {
     return props.items.filter((item) => item.category === f)
   })
 
+  createEffect(
+    () => [filter(), filtered().length] as const,
+    () => {
+      refreshAos()
+    }
+  )
+
   return (
     <section id="projects" class="scroll-mt-24 py-20 sm:py-28">
       <div class="container-x">
-        <div class="flex flex-wrap items-end justify-between gap-6">
+        <div
+          class="flex flex-wrap items-end justify-between gap-6"
+          data-aos="fade-up"
+        >
           <div class="max-w-2xl">
             <span class="section-eyebrow">{dict().projects.eyebrow}</span>
             <h2 class="section-title text-white">{dict().projects.title}</h2>
@@ -61,8 +72,12 @@ export function Projects(props: ProjectsProps) {
 
         <div class="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           <For each={filtered()}>
-            {(item) => (
-              <article class="glass group relative flex flex-col overflow-hidden rounded-3xl transition hover:-translate-y-1 hover:border-white/25">
+            {(item, i) => (
+              <article
+                data-aos="fade-up"
+                data-aos-delay={String(40 + (i() % 6) * 70)}
+                class="glass group relative flex flex-col overflow-hidden rounded-3xl transition hover:-translate-y-1 hover:border-white/25"
+              >
                 <div
                   class={[
                     "pointer-events-none absolute inset-0 bg-gradient-to-br opacity-60 transition group-hover:opacity-90",

@@ -14,12 +14,15 @@ export function Hero(props: HeroProps) {
   return (
     <section class="relative overflow-hidden pt-28 pb-20 sm:pt-36 sm:pb-28">
       <div class="pointer-events-none absolute inset-0 grid-bg opacity-45" />
-      <div class="pointer-events-none absolute -top-24 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-accent/20 blur-3xl" />
+      <div class="hero-glow-orb pointer-events-none absolute -top-24 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-accent/20 blur-3xl" />
 
       <div class="container-x relative">
         <div class="grid items-center gap-12 lg:grid-cols-[1.15fr_0.85fr]">
           <div>
-            <div class="inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3.5 py-1.5 text-xs font-medium text-emerald-300">
+            <div
+              class="page-enter inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3.5 py-1.5 text-xs font-medium text-emerald-300"
+              style={{ "--enter-delay": "80ms" }}
+            >
               <span class="relative flex h-2 w-2">
                 <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                 <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
@@ -29,23 +32,35 @@ export function Hero(props: HeroProps) {
                 : dict().hero.statusBusy}
             </div>
 
-            <p class="mt-6 text-sm font-medium text-white/65 sm:text-base">
+            <p
+              class="page-enter mt-6 text-sm font-medium text-white/65 sm:text-base"
+              style={{ "--enter-delay": "160ms" }}
+            >
               {dict().hero.greeting}{" "}
               <span class="font-semibold text-white">{props.profile.name}</span>{" "}
               <span class="text-white/40">·</span>{" "}
               <span class="text-accent-soft">{props.profile.role}</span>
             </p>
 
-            <h1 class="mt-3 font-display text-4xl font-extrabold tracking-tight text-white sm:text-6xl lg:leading-[1.06]">
+            <h1
+              class="page-enter mt-3 font-display text-4xl font-extrabold tracking-tight text-white sm:text-6xl lg:leading-[1.06]"
+              style={{ "--enter-delay": "240ms" }}
+            >
               {props.profile.headlineLine1}{" "}
               <span class="gradient-text">{props.profile.headlineHighlight}</span>
             </h1>
 
-            <p class="mt-6 max-w-2xl text-base leading-relaxed text-white/70 sm:text-lg">
+            <p
+              class="page-enter mt-6 max-w-2xl text-base leading-relaxed text-white/70 sm:text-lg"
+              style={{ "--enter-delay": "320ms" }}
+            >
               {props.profile.tagline}
             </p>
 
-            <div class="mt-8 flex flex-wrap items-center gap-3">
+            <div
+              class="page-enter mt-8 flex flex-wrap items-center gap-3"
+              style={{ "--enter-delay": "400ms" }}
+            >
               <Link href="/contact" class="btn-primary">
                 {dict().hero.primaryCta}
                 <ArrowRightIcon size={16} />
@@ -56,7 +71,10 @@ export function Hero(props: HeroProps) {
               </Link>
             </div>
 
-            <div class="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div
+              class="page-enter mt-12 grid grid-cols-2 gap-4 sm:grid-cols-4"
+              style={{ "--enter-delay": "480ms" }}
+            >
               <For each={dict().hero.stats}>
                 {(stat) => (
                   <div class="glass rounded-2xl p-4">
@@ -70,7 +88,7 @@ export function Hero(props: HeroProps) {
             </div>
           </div>
 
-          <div class="relative mx-auto w-full max-w-sm lg:max-w-md">
+          <div class="page-enter-right relative mx-auto w-full max-w-sm lg:max-w-md">
             <div class="glass relative overflow-hidden rounded-3xl p-4 shadow-glow">
               <div class="relative aspect-[4/4.3] overflow-hidden rounded-2xl bg-ink-900">
                 <img

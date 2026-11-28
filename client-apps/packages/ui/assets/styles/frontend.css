@@ -1,6 +1,51 @@
 @import "./styles.css";
 @source "../../../apps/frontend/src";
 
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes page-enter-right {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes page-enter-down {
+  from {
+    opacity: 0;
+    transform: translateY(-0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hero-glow-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translate(-50%, 0) scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1.08);
+  }
+}
+
 @theme {
   --color-ink-950: #05060a;
   --color-ink-900: #0a0c14;
@@ -26,6 +71,7 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 html,
@@ -36,6 +82,7 @@ body {
 }
 
 body {
+  overflow-x: clip;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -143,14 +190,14 @@ html.theme-light {
   color: #fff;
 }
 
-::-webkit-scrollbar {
+html::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
-::-webkit-scrollbar-track {
+html::-webkit-scrollbar-track {
   background: #0a0c14;
 }
-::-webkit-scrollbar-thumb {
+html::-webkit-scrollbar-thumb {
   background: linear-gradient(180deg, #7c5cff, #5b3df0);
   border-radius: 999px;
   border: 2px solid #0a0c14;
@@ -199,6 +246,41 @@ html.theme-light {
       linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
       linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
     background-size: 60px 60px;
+  }
+
+  .page-enter {
+    opacity: 0;
+    animation: page-enter 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--enter-delay, 0ms);
+  }
+
+  .page-enter-right {
+    opacity: 0;
+    animation: page-enter-right 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--enter-delay, 120ms);
+  }
+
+  .page-enter-nav {
+    opacity: 0;
+    animation: page-enter-down 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .hero-glow-orb {
+    animation: hero-glow-breathe 8s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .page-enter,
+    .page-enter-right,
+    .page-enter-nav {
+      opacity: 1;
+      animation: none;
+      transform: none;
+    }
+
+    .hero-glow-orb {
+      animation: none;
+    }
   }
 
   .blog-prose {

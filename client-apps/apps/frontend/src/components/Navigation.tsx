@@ -83,6 +83,7 @@ export function Navigation(props: NavigationProps) {
     <header
       class={[
         "fixed top-0 left-0 right-0 z-40 transition-all duration-300",
+        isHome() && "page-enter-nav",
         scrolled()
           ? "border-b border-white/10 bg-ink-950/80 backdrop-blur-xl"
           : "bg-transparent",

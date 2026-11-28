@@ -13,7 +13,7 @@ export function Skills(props: SkillsProps) {
   return (
     <section id="skills" class="scroll-mt-24 py-20 sm:py-28">
       <div class="container-x">
-        <div class="max-w-3xl">
+        <div class="max-w-3xl" data-aos="fade-up">
           <span class="section-eyebrow">{dict().skills.eyebrow}</span>
           <h2 class="section-title text-white">{dict().skills.title}</h2>
           <p class="mt-4 text-base leading-relaxed text-white/70">
@@ -23,8 +23,12 @@ export function Skills(props: SkillsProps) {
 
         <div class="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           <For each={props.groups}>
-            {(group) => (
-              <div class="glass rounded-3xl p-6">
+            {(group, i) => (
+              <div
+                data-aos="fade-up"
+                data-aos-delay={String(50 + i() * 70)}
+                class="glass rounded-3xl p-6"
+              >
                 <h3 class="font-display text-base font-semibold text-white">
                   {group.title}
                 </h3>
@@ -39,12 +43,16 @@ export function Skills(props: SkillsProps) {
         </div>
 
         <Show when={props.education.length > 0}>
-          <div class="mt-12">
+          <div class="mt-12" data-aos="fade-up" data-aos-delay="120">
             <span class="section-eyebrow">{dict().skills.educationEyebrow}</span>
             <div class="mt-3 grid gap-6 md:grid-cols-2">
               <For each={props.education}>
-                {(edu) => (
-                  <div class="glass rounded-3xl p-6">
+                {(edu, i) => (
+                  <div
+                    data-aos="fade-up"
+                    data-aos-delay={String(150 + i() * 90)}
+                    class="glass rounded-3xl p-6"
+                  >
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <h3 class="font-display text-lg font-bold text-white">
                         {edu.degree}

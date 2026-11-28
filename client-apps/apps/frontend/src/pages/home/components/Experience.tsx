@@ -12,7 +12,7 @@ export function Experience(props: ExperienceProps) {
   return (
     <section id="experience" class="scroll-mt-24 py-20 sm:py-28">
       <div class="container-x">
-        <div class="max-w-3xl">
+        <div class="max-w-3xl" data-aos="fade-up">
           <span class="section-eyebrow">{dict().experience.eyebrow}</span>
           <h2 class="section-title text-white">{dict().experience.title}</h2>
           <p class="mt-4 text-base leading-relaxed text-white/70">
@@ -22,8 +22,12 @@ export function Experience(props: ExperienceProps) {
 
         <div class="relative mt-12 space-y-6 before:absolute before:top-2 before:bottom-2 before:left-3 before:hidden before:w-px before:bg-white/10 md:pl-10 md:before:block">
           <For each={props.items}>
-            {(item) => (
-              <article class="glass relative rounded-3xl p-6 transition hover:border-white/20 sm:p-8">
+            {(item, i) => (
+              <article
+                data-aos="fade-up"
+                data-aos-delay={String(60 + i() * 100)}
+                class="glass relative rounded-3xl p-6 transition hover:border-white/20 sm:p-8"
+              >
                 <span class="absolute top-9 -left-[34px] hidden h-3 w-3 rounded-full border-2 border-ink-950 bg-accent shadow-glow md:block" />
 
                 <div class="flex flex-wrap items-start justify-between gap-4">

@@ -7,7 +7,10 @@ export function CaseStudy() {
   return (
     <section class="py-20 sm:py-28">
       <div class="container-x">
-        <div class="glass relative overflow-hidden rounded-3xl p-6 sm:p-10">
+        <div
+          class="glass relative overflow-hidden rounded-3xl p-6 sm:p-10"
+          data-aos="zoom-in"
+        >
           <div class="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-cyan-neon/10 blur-3xl" />
 
           <div class="relative">
@@ -21,8 +24,12 @@ export function CaseStudy() {
 
             <div class="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
               <For each={dict().caseStudy.metrics}>
-                {(metric) => (
-                  <div class="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                {(metric, i) => (
+                  <div
+                    data-aos="fade-up"
+                    data-aos-delay={String(100 + i() * 80)}
+                    class="rounded-2xl border border-white/10 bg-white/[0.03] p-4"
+                  >
                     <div class="font-display text-2xl font-bold text-cyan-neon">
                       {metric.value}
                     </div>
