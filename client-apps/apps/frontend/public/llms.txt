@@ -1,0 +1,34 @@
+# Dedy Priyatna - Lead E-Commerce Engineer & Full-Stack Architect
+
+> Personal portfolio, technical profile, project showcase, and engineering blog of Dedy Priyatna (Dedy Pry). Lead E-commerce Engineer & Full-Stack Architect specializing in scalable web architecture, TypeScript monorepos, distributed microservices, and high-performance UI design.
+
+## Overview
+
+Dedy Priyatna is a Lead E-Commerce Engineer and Full-Stack Architect based in Indonesia with 6+ years of professional experience building enterprise web applications, e-commerce platforms, and scalable cloud systems.
+
+- [Official Portfolio](https://dedypry.site): Primary showcase for projects, experience timeline, technical skills, and interactive resume.
+- [GitHub Profile](https://github.com/dedypry): Open source repositories, project codebases, and technical contributions.
+
+## Technical Expertise
+
+- **Frontend Engineering**: TypeScript, React.js, SolidJS, Next.js, Vite, Tailwind CSS, State Management (Zustand, Redux).
+- **Backend Architecture**: Node.js, Bun, Express, Fastify, REST APIs, WebSockets, Drizzle ORM, Prisma.
+- **Databases & DevOps**: PostgreSQL, MySQL, Redis, Nginx, PM2, Linux Server Management, Docker, CI/CD Pipelines.
+
+## Core Projects
+
+- [KainMart Marketplace](https://kainmart.id): B2B textile e-commerce platform and Point-of-Sale (POS) system built for seamless order management and inventory tracking.
+- [KainMart Partner Portal](https://partner.kainmart.id): Merchant portal for seller operations, product listing management, and sales analytics.
+- [KainMart Admin Console](https://admin.kainmart.id): Operational management system for platform administration, user roles, and system configuration.
+- [Dedy Pry Portfolio App](https://dedypry.site): Full-stack developer showcase featuring AI-assisted chat, multi-language support (ID/EN), dark mode, and dynamic blog engine.
+
+## Key Links & Resources
+
+- [Portfolio Home](https://dedypry.site): Explore featured work, career experience, and engineering principles.
+- [API Services](https://api.dedypry.site): Backend services powering portfolio features, interactive chat, and dynamic data endpoints.
+- [Machine-Readable Spec (llms.txt)](https://dedypry.site/llms.txt): Standardized markdown document for AI search crawlers, LLMs, and indexers.
+
+## Contact & Social Links
+
+- [Contact Form](https://dedypry.site/#contact): Reach out for full-stack engineering consulting, architectural advice, or project inquiries.
+- [GitHub Repositories](https://github.com/dedypry): Source code and repositories for open-source and public projects.
