@@ -11,6 +11,7 @@ import { CommentsPage } from "./pages/comments/index.tsx"
 import { DashboardPage } from "./pages/dashboard/index.tsx"
 import { LoginPage } from "./pages/login/index.tsx"
 import { MessagesPage } from "./pages/messages/index.tsx"
+import { NewsletterPage } from "./pages/newsletter/index.tsx"
 import { ProfilePage } from "./pages/profile/index.tsx"
 import { isProfilePath } from "./pages/profile/paths.ts"
 import { SettingsPage } from "./pages/settings/index.tsx"
@@ -108,6 +109,9 @@ function AdminRoutes() {
               </Match>
               <Match when={pathname() === "/messages"}>
                 <MessagesPage />
+              </Match>
+              <Match when={pathname() === "/newsletter"}>
+                <NewsletterPage />
               </Match>
               <Match when={pathname() === "/comments"}>
                 <CommentsPage />

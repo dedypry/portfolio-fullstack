@@ -110,9 +110,19 @@ export interface PortfolioResponse {
   skillGroups: SkillGroupView[]
 }
 
+export interface PublicBlogCategory {
+  id: string
+  slug: string
+  name: string
+  parentId: string | null
+}
+
 export interface BlogListItem {
   id: string
   slug: string
+  categoryId?: string | null
+  categorySlug?: string | null
+  categoryName?: string | null
   publishedAt: string | null
   readingTime: number | null
   coverImage: string | null
@@ -307,6 +317,18 @@ export interface AdminMessage {
   createdAt: string
   updatedAt: string
   readAt: string | null
+}
+
+export type NewsletterSubscriberStatus = "ACTIVE" | "UNSUBSCRIBED"
+
+export interface AdminNewsletterSubscriber {
+  id: string
+  email: string
+  status: NewsletterSubscriberStatus
+  locale: string | null
+  subscribedAt: string
+  unsubscribedAt: string | null
+  createdAt: string
 }
 
 export type AiFieldType =

@@ -70,7 +70,7 @@ export function HomePage(props: HomePageProps) {
                 />
                 <Contact profile={portfolio().profile} />
               </main>
-              <Footer name={portfolio().profile.name} />
+              <Footer profile={portfolio().profile} />
               <ChatWidget profile={portfolio().profile} />
             </>
           )}

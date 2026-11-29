@@ -76,9 +76,19 @@ export const blogStatusUpdateSchema = z.object({
   status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]),
 })
 
+export interface PublicBlogCategory {
+  id: string
+  slug: string
+  name: string
+  parentId: string | null
+}
+
 export interface BlogListItem {
   id: string
   slug: string
+  categoryId: string | null
+  categorySlug: string | null
+  categoryName: string | null
   publishedAt: string | null
   readingTime: number | null
   coverImage: string | null

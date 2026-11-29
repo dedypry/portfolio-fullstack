@@ -19,6 +19,7 @@ import type {
   BlogListItem,
   CommentNode,
   CommentSubmitInput,
+  PublicBlogCategory,
 } from "./model"
 
 function slugifyCategory(name: string): string {
@@ -42,6 +43,60 @@ function serializeBlogCategory(
     order: row.order,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+  }
+}
+
+function serializePublicBlogCategory(
+  row: typeof blogCategories.$inferSelect
+): PublicBlogCategory {
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    parentId: row.parentId,
+  }
+}
+
+function mapPublishedRowToListItem(
+  row: {
+    id: string
+    slug: string
+    categoryId: string | null
+    publishedAt: Date | null
+    readingTime: number | null
+    coverImage: string | null
+    tags: string[]
+    viewCount: number
+    favoriteCount: number
+    shareCount: number
+    translations: { en: BlogTx; id: BlogTx }
+    categorySlug: string | null
+    categoryName: string | null
+  },
+  lang: Language,
+  commentCount: number
+): BlogListItem {
+  const tx = pickT<BlogTx>(row.translations, lang, {
+    title: "",
+    excerpt: "",
+    content: "",
+  })
+  return {
+    id: row.id,
+    slug: row.slug,
+    categoryId: row.categoryId,
+    categorySlug: row.categorySlug,
+    categoryName: row.categoryName,
+    publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+    readingTime: row.readingTime,
+    coverImage: row.coverImage,
+    tags: row.tags,
+    title: tx.title,
+    excerpt: tx.excerpt,
+    viewCount: row.viewCount,
+    favoriteCount: row.favoriteCount,
+    shareCount: row.shareCount,
+    commentCount,
   }
 }
 
@@ -120,8 +175,23 @@ export abstract class BlogService {
     try {
       const now = new Date()
       const rows = await db
-        .select()
+        .select({
+          id: blogs.id,
+          slug: blogs.slug,
+          categoryId: blogs.categoryId,
+          publishedAt: blogs.publishedAt,
+          readingTime: blogs.readingTime,
+          coverImage: blogs.coverImage,
+          tags: blogs.tags,
+          viewCount: blogs.viewCount,
+          favoriteCount: blogs.favoriteCount,
+          shareCount: blogs.shareCount,
+          translations: blogs.translations,
+          categorySlug: blogCategories.slug,
+          categoryName: blogCategories.name,
+        })
         .from(blogs)
+        .leftJoin(blogCategories, eq(blogs.categoryId, blogCategories.id))
         .where(and(eq(blogs.status, "PUBLISHED"), lte(blogs.publishedAt, now)))
         .orderBy(desc(blogs.publishedAt))
 
@@ -140,27 +210,17 @@ export abstract class BlogService {
         approvedCounts.map((r) => [r.blogId, Number(r.total)])
       )
 
-      return rows.map((b) => {
-        const tx = pickT<BlogTx>(b.translations, lang, {
-          title: "",
-          excerpt: "",
-          content: "",
-        })
-        return {
-          id: b.id,
-          slug: b.slug,
-          publishedAt: b.publishedAt ? b.publishedAt.toISOString() : null,
-          readingTime: b.readingTime,
-          coverImage: b.coverImage,
-          tags: b.tags,
-          title: tx.title,
-          excerpt: tx.excerpt,
-          viewCount: b.viewCount,
-          favoriteCount: b.favoriteCount,
-          shareCount: b.shareCount,
-          commentCount: countMap.get(b.id) ?? 0,
-        }
-      })
+      return rows.map((b) =>
+        mapPublishedRowToListItem(
+          {
+            ...b,
+            categorySlug: b.categorySlug ?? null,
+            categoryName: b.categoryName ?? null,
+          },
+          lang,
+          countMap.get(b.id) ?? 0
+        )
+      )
     } catch (err) {
       if (process.env.NODE_ENV !== "production") {
         console.warn("[blog.getPublishedBlogs] DB query failed:", err)
@@ -177,6 +237,7 @@ export abstract class BlogService {
       .select({
         id: blogs.id,
         slug: blogs.slug,
+        categoryId: blogs.categoryId,
         status: blogs.status,
         publishedAt: blogs.publishedAt,
         readingTime: blogs.readingTime,
@@ -187,9 +248,12 @@ export abstract class BlogService {
         shareCount: blogs.shareCount,
         translations: blogs.translations,
         authorName: users.name,
+        categorySlug: blogCategories.slug,
+        categoryName: blogCategories.name,
       })
       .from(blogs)
       .leftJoin(users, eq(blogs.authorId, users.id))
+      .leftJoin(blogCategories, eq(blogs.categoryId, blogCategories.id))
       .where(eq(blogs.slug, slug))
       .limit(1)
 
@@ -210,6 +274,9 @@ export abstract class BlogService {
     return {
       id: blog.id,
       slug: blog.slug,
+      categoryId: blog.categoryId,
+      categorySlug: blog.categorySlug ?? null,
+      categoryName: blog.categoryName ?? null,
       publishedAt: blog.publishedAt ? blog.publishedAt.toISOString() : null,
       readingTime: blog.readingTime,
       coverImage: blog.coverImage,
@@ -223,6 +290,145 @@ export abstract class BlogService {
       shareCount: blog.shareCount,
       commentCount: Number(commentAgg?.total ?? 0),
     }
+  }
+
+  static async getPublicBlogCategories(): Promise<PublicBlogCategory[]> {
+    const rows = await db
+      .select()
+      .from(blogCategories)
+      .orderBy(asc(blogCategories.order), asc(blogCategories.name))
+    return rows.map(serializePublicBlogCategory)
+  }
+
+  static async getTrendingPublishedBlogs(
+    lang: Language,
+    limit = 5,
+    excludeSlug?: string
+  ): Promise<BlogListItem[]> {
+    const now = new Date()
+    const cap = Math.min(10, Math.max(1, limit))
+
+    const rows = await db
+      .select({
+        id: blogs.id,
+        slug: blogs.slug,
+        categoryId: blogs.categoryId,
+        publishedAt: blogs.publishedAt,
+        readingTime: blogs.readingTime,
+        coverImage: blogs.coverImage,
+        tags: blogs.tags,
+        viewCount: blogs.viewCount,
+        favoriteCount: blogs.favoriteCount,
+        shareCount: blogs.shareCount,
+        translations: blogs.translations,
+        categorySlug: blogCategories.slug,
+        categoryName: blogCategories.name,
+      })
+      .from(blogs)
+      .leftJoin(blogCategories, eq(blogs.categoryId, blogCategories.id))
+      .where(
+        and(
+          eq(blogs.status, "PUBLISHED"),
+          lte(blogs.publishedAt, now),
+          excludeSlug ? ne(blogs.slug, excludeSlug) : undefined
+        )
+      )
+      .orderBy(desc(blogs.viewCount), desc(blogs.publishedAt))
+      .limit(cap)
+
+    if (rows.length === 0) return []
+
+    const commentCounts = await db
+      .select({ blogId: comments.blogId, total: count() })
+      .from(comments)
+      .where(eq(comments.status, "APPROVED"))
+      .groupBy(comments.blogId)
+
+    const countMap = new Map(
+      commentCounts.map((r) => [r.blogId, Number(r.total)])
+    )
+
+    return rows.map((b) =>
+      mapPublishedRowToListItem(
+        {
+          ...b,
+          categorySlug: b.categorySlug ?? null,
+          categoryName: b.categoryName ?? null,
+        },
+        lang,
+        countMap.get(b.id) ?? 0
+      )
+    )
+  }
+
+  static async getRelatedPublishedBlogs(
+    slug: string,
+    lang: Language,
+    limit = 5
+  ): Promise<BlogListItem[]> {
+    const current = await db.query.blogs.findFirst({
+      where: eq(blogs.slug, slug),
+      columns: { id: true, categoryId: true, status: true },
+    })
+    if (!current || current.status !== "PUBLISHED" || !current.categoryId) {
+      return []
+    }
+
+    const now = new Date()
+    const cap = Math.min(10, Math.max(1, limit))
+
+    const rows = await db
+      .select({
+        id: blogs.id,
+        slug: blogs.slug,
+        categoryId: blogs.categoryId,
+        publishedAt: blogs.publishedAt,
+        readingTime: blogs.readingTime,
+        coverImage: blogs.coverImage,
+        tags: blogs.tags,
+        viewCount: blogs.viewCount,
+        favoriteCount: blogs.favoriteCount,
+        shareCount: blogs.shareCount,
+        translations: blogs.translations,
+        categorySlug: blogCategories.slug,
+        categoryName: blogCategories.name,
+      })
+      .from(blogs)
+      .leftJoin(blogCategories, eq(blogs.categoryId, blogCategories.id))
+      .where(
+        and(
+          eq(blogs.status, "PUBLISHED"),
+          lte(blogs.publishedAt, now),
+          eq(blogs.categoryId, current.categoryId),
+          ne(blogs.id, current.id)
+        )
+      )
+      .orderBy(desc(blogs.publishedAt))
+      .limit(cap)
+
+    if (rows.length === 0) return []
+
+    const commentCounts = await db
+      .select({ blogId: comments.blogId, total: count() })
+      .from(comments)
+      .where(eq(comments.status, "APPROVED"))
+      .groupBy(comments.blogId)
+
+    const countMap = new Map(
+      commentCounts.map((r) => [r.blogId, Number(r.total)])
+    )
+
+    return rows.map((b) =>
+      mapPublishedRowToListItem(
+        {
+          ...b,
+          categorySlug: b.categorySlug ?? null,
+          categoryName: b.categoryName ?? null,
+        },
+        lang,
+        countMap.get(b.id) ?? 0
+      )
+    )
   }
 
   static async getPublishedBlogStub(slug: string) {

@@ -7,6 +7,7 @@ import {
   type AdminEducation,
   type AdminExperience,
   type AdminMessage,
+  type AdminNewsletterSubscriber,
   type AdminNotifications,
   type AdminProfile,
   type AdminProject,
@@ -22,6 +23,7 @@ import {
   type ExperienceTypeDb,
   type Language,
   type MessageStatus,
+  type NewsletterSubscriberStatus,
   type ProfileTx,
   type ProjectTx,
   type SkillGroupTx,
@@ -518,6 +520,24 @@ export async function markAllMessagesRead(): Promise<void> {
 
 export async function deleteAdminMessage(id: string): Promise<void> {
   await httpClient.delete(`/admin/messages/${id}`)
+}
+
+export async function fetchAdminNewsletterSubscribers(
+  status?: NewsletterSubscriberStatus | "ALL"
+): Promise<AdminNewsletterSubscriber[]> {
+  const res = await httpClient.get<{ items: AdminNewsletterSubscriber[] }>(
+    "/admin/newsletter-subscribers",
+    {
+      params: status && status !== "ALL" ? { status } : undefined,
+    }
+  )
+  return res.data.items
+}
+
+export async function deleteAdminNewsletterSubscriber(
+  id: string
+): Promise<void> {
+  await httpClient.delete(`/admin/newsletter-subscribers/${id}`)
 }
 
 /* ─── Upload & AI Assist ──────────────────────────────────── */

@@ -72,6 +72,10 @@ export const messageStatusEnum = pgEnum("message_status", [
   "READ",
   "ARCHIVED",
 ])
+export const newsletterStatusEnum = pgEnum("newsletter_status", [
+  "ACTIVE",
+  "UNSUBSCRIBED",
+])
 
 export const users = pgTable("users", {
   id: text("id")
@@ -309,6 +313,34 @@ export const messages = pgTable(
   },
   (table) => [
     index("messages_status_created_idx").on(table.status, table.createdAt),
+  ]
+)
+
+export const newsletterSubscribers = pgTable(
+  "newsletter_subscribers",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    email: text("email").notNull().unique(),
+    status: newsletterStatusEnum("status").default("ACTIVE").notNull(),
+    locale: text("locale"),
+    sessionId: text("session_id"),
+    ipHash: text("ip_hash"),
+    userAgent: text("user_agent"),
+    subscribedAt: timestamp("subscribed_at").defaultNow().notNull(),
+    unsubscribedAt: timestamp("unsubscribed_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("newsletter_subscribers_status_created_idx").on(
+      table.status,
+      table.createdAt
+    ),
   ]
 )
 

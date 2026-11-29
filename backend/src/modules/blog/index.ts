@@ -27,6 +27,31 @@ const publicBlogRoutes = new Elysia({ prefix: "/blogs" })
     const posts = await BlogService.getPublishedBlogs(lang)
     return { lang, posts }
   })
+  .get("/categories", async () => ({
+    categories: await BlogService.getPublicBlogCategories(),
+  }))
+  .get("/trending", async ({ query }) => {
+    const lang = resolveLanguage(query.lang)
+    const limit = Number(query.limit) || 5
+    const exclude =
+      typeof query.exclude === "string" ? query.exclude : undefined
+    const posts = await BlogService.getTrendingPublishedBlogs(
+      lang,
+      limit,
+      exclude
+    )
+    return { posts }
+  })
+  .get("/:slug/related", async ({ params, query }) => {
+    const lang = resolveLanguage(query.lang)
+    const limit = Number(query.limit) || 5
+    const posts = await BlogService.getRelatedPublishedBlogs(
+      params.slug,
+      lang,
+      limit
+    )
+    return { posts }
+  })
   .get("/:slug", async ({ params, query, cookie }) => {
     const lang = resolveLanguage(query.lang)
     const post = await BlogService.getBlogBySlug(params.slug, lang)

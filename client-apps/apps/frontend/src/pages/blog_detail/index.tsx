@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createSignal } from "solid-js"
+import { For, Show, createEffect, createMemo, createSignal } from "solid-js"
 import Pusher from "pusher-js"
 import * as v from "valibot"
 import {
@@ -8,8 +8,10 @@ import {
   setValue,
   valiForm,
   type BlogDetail,
+  type BlogListItem,
   type CommentNode,
   type PortfolioResponse,
+  type PublicBlogCategory,
   type SubmitHandler,
 } from "@repo/libs"
 import {
@@ -34,12 +36,18 @@ import {
 import { Navigation } from "../../components/Navigation.tsx"
 import { useFrontendI18n } from "../../i18n/context.tsx"
 import {
+  fetchBlogCategories,
   fetchBlogDetail,
+  fetchRelatedBlogs,
+  fetchTrendingBlogs,
   recordBlogShare,
   submitBlogComment,
   toggleBlogFavorite,
   trackBlogView,
 } from "../../lib/api.ts"
+import { blogListUrl } from "../../lib/blogFilters.ts"
+import { getRecentBlogs, pushRecentBlog } from "../../lib/blogRecent.ts"
+import { BlogDetailSidebar } from "./components/BlogDetailSidebar.tsx"
 import { CommentBranch } from "./components/CommentBranch.tsx"
 
 interface BlogDetailPageProps {
@@ -99,6 +107,15 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
   const [loading, setLoading] = createSignal(true)
   const [notFound, setNotFound] = createSignal(false)
   const [copied, setCopied] = createSignal(false)
+  const [categories, setCategories] = createSignal<PublicBlogCategory[]>([])
+  const [related, setRelated] = createSignal<BlogListItem[]>([])
+  const [trending, setTrending] = createSignal<BlogListItem[]>([])
+  const [recentVersion, setRecentVersion] = createSignal(0)
+
+  const recentPosts = createMemo(() => {
+    recentVersion()
+    return getRecentBlogs(props.slug)
+  })
 
   // Comment form state
   const [replyTo, setReplyTo] = createSignal<CommentNode | null>(null)
@@ -130,6 +147,8 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
           setPost(res.post)
           setComments(res.comments)
           setIsFavorited(res.isFavorited)
+          pushRecentBlog(slug, res.post.title)
+          setRecentVersion((v) => v + 1)
 
           if (lastTrackedSlug !== slug) {
             lastTrackedSlug = slug
@@ -153,6 +172,33 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
           if (!cancelled) setLoading(false)
         })
 
+      return () => {
+        cancelled = true
+      }
+    }
+  )
+
+  createEffect(
+    () => [props.slug, locale()] as const,
+    ([slug, lang]) => {
+      let cancelled = false
+      void Promise.all([
+        fetchBlogCategories(),
+        fetchTrendingBlogs(lang, { limit: 5, excludeSlug: slug }),
+        fetchRelatedBlogs(slug, lang, 5),
+      ])
+        .then(([cats, trend, rel]) => {
+          if (cancelled) return
+          setCategories(cats)
+          setTrending(trend)
+          setRelated(rel)
+        })
+        .catch(() => {
+          if (cancelled) return
+          setCategories([])
+          setTrending([])
+          setRelated([])
+        })
       return () => {
         cancelled = true
       }
@@ -293,34 +339,46 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
       />
 
       <main class="container-x pt-32 pb-24 sm:pt-36">
-        <div class="mx-auto max-w-3xl">
-          <Link
-            href="/blog"
-            class="group mb-8 inline-flex items-center gap-2 text-sm text-white/60 transition hover:text-white"
-          >
-            <ArrowLeftIcon
-              size={14}
-              class="transition group-hover:-translate-x-0.5"
-            />
-            {dict().blog.backToBlog}
-          </Link>
+        <Link
+          href="/blog"
+          class="group mb-8 inline-flex items-center gap-2 text-sm text-white/60 transition hover:text-white"
+        >
+          <ArrowLeftIcon
+            size={14}
+            class="transition group-hover:-translate-x-0.5"
+          />
+          {dict().blog.backToBlog}
+        </Link>
 
-          <Show when={loading()}>
-            <div class="glass h-96 animate-pulse rounded-3xl" />
-          </Show>
+        <div class="grid gap-10 lg:grid-cols-12 lg:gap-8">
+          <div class="min-w-0 lg:col-span-8">
+            <Show when={loading()}>
+              <div class="glass h-96 animate-pulse rounded-3xl" />
+            </Show>
 
-          <Show when={!loading() && notFound()}>
-            <div class="glass rounded-3xl p-10 text-center">
-              <h1 class="font-display text-2xl font-bold text-white">404</h1>
-              <p class="mt-2 text-sm text-white/65">Article not found.</p>
-            </div>
-          </Show>
+            <Show when={!loading() && notFound()}>
+              <div class="glass rounded-3xl p-10 text-center">
+                <h1 class="font-display text-2xl font-bold text-white">404</h1>
+                <p class="mt-2 text-sm text-white/65">Article not found.</p>
+              </div>
+            </Show>
 
-          <Show when={!loading() && post()}>
-            {(article) => (
-              <article>
+            <Show when={!loading() && post()}>
+              {(article) => (
+                <article>
                 <header>
                   <div class="flex flex-wrap items-center gap-2 text-xs tracking-[0.18em] text-white/50 uppercase">
+                    <Show when={article().categoryName && article().categorySlug}>
+                      <Link
+                        href={blogListUrl({
+                          category: article().categorySlug!,
+                        })}
+                        class="text-accent-soft hover:text-accent-soft/80 transition"
+                      >
+                        {article().categoryName}
+                      </Link>
+                      <span>·</span>
+                    </Show>
                     <Show when={article().publishedAt}>
                       <time datetime={article().publishedAt ?? undefined}>
                         {formatDate(article().publishedAt)}
@@ -349,7 +407,14 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
                   <Show when={article().tags.length > 0}>
                     <div class="mt-5 flex flex-wrap gap-1.5">
                       <For each={article().tags}>
-                        {(tag) => <span class="chip">{tag}</span>}
+                        {(tag) => (
+                          <Link
+                            href={blogListUrl({ tag })}
+                            class="chip hover:border-white/25"
+                          >
+                            {tag}
+                          </Link>
+                        )}
                       </For>
                     </div>
                   </Show>
@@ -606,11 +671,37 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
                 </section>
               </article>
             )}
-          </Show>
+            </Show>
+          </div>
+
+          <div class="lg:col-span-4">
+            <div class="lg:sticky lg:top-28 lg:z-10">
+            <Show
+              when={!loading() && post()}
+              fallback={
+                <Show when={loading()}>
+                  <div class="glass h-80 animate-pulse rounded-2xl" />
+                </Show>
+              }
+            >
+              {(article) => (
+                <BlogDetailSidebar
+                  currentSlug={article().slug}
+                  activeCategorySlug={article().categorySlug}
+                  tags={article().tags}
+                  categories={categories()}
+                  related={related()}
+                  trending={trending()}
+                  recent={recentPosts()}
+                />
+              )}
+            </Show>
+            </div>
+          </div>
         </div>
       </main>
 
-      <Footer name={props.portfolio?.profile.name} />
+      <Footer profile={props.portfolio?.profile ?? null} />
     </div>
   )
 }

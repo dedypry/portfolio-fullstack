@@ -8,6 +8,7 @@ import { authModule } from "./modules/auth"
 import { blogModule } from "./modules/blog"
 import { chatModule } from "./modules/chat"
 import { contactModule } from "./modules/contact"
+import { newsletterModule } from "./modules/newsletter"
 import { dashboardModule } from "./modules/dashboard"
 import { portfolioModule } from "./modules/portfolio"
 import { uploadModule } from "./modules/upload"
@@ -70,6 +71,7 @@ export const app = new Elysia()
   .use(portfolioModule)
   .use(blogModule)
   .use(contactModule)
+  .use(newsletterModule)
   .use(chatModule)
   .use(aiModule)
   .use(uploadModule)

@@ -1,9 +1,11 @@
-import { For, Show, createEffect, createSignal } from "solid-js"
+import { For, Show, createEffect, createMemo, createSignal } from "solid-js"
 import {
   Link,
   resolveAssetUrl,
+  useRouter,
   type BlogListItem,
   type PortfolioResponse,
+  type PublicBlogCategory,
 } from "@repo/libs"
 import { Footer } from "../../components/Footer.tsx"
 import {
@@ -14,7 +16,9 @@ import {
 } from "../../components/Icons.tsx"
 import { Navigation } from "../../components/Navigation.tsx"
 import { useFrontendI18n } from "../../i18n/context.tsx"
-import { fetchBlogs } from "../../lib/api.ts"
+import { filterBlogPosts } from "../../lib/blogFilters.ts"
+import { fetchBlogCategories, fetchBlogs } from "../../lib/api.ts"
+import { BlogIndexFilters } from "./components/BlogIndexFilters.tsx"
 
 interface BlogIndexPageProps {
   portfolio?: PortfolioResponse | null
@@ -23,20 +27,43 @@ interface BlogIndexPageProps {
 
 export function BlogIndexPage(props: BlogIndexPageProps) {
   const { locale, dict } = useFrontendI18n()
+  const router = useRouter()
   const [posts, setPosts] = createSignal<BlogListItem[]>([])
+  const [categories, setCategories] = createSignal<PublicBlogCategory[]>([])
   const [loading, setLoading] = createSignal(true)
+
+  const categorySlug = createMemo(
+    () => router.searchParams().get("category") ?? ""
+  )
+
+  const tagFilter = createMemo(() => router.searchParams().get("tag") ?? "")
+  const titleQuery = createMemo(() => router.searchParams().get("q") ?? "")
+
+  const visiblePosts = createMemo(() =>
+    filterBlogPosts(posts(), {
+      categorySlug: categorySlug() || undefined,
+      tag: tagFilter() || undefined,
+      titleQuery: titleQuery() || undefined,
+    })
+  )
 
   createEffect(
     () => locale(),
     (lang) => {
       let cancelled = false
       setLoading(true)
-      fetchBlogs(lang)
-        .then((res) => {
-          if (!cancelled) setPosts(res)
+      void Promise.all([fetchBlogs(lang), fetchBlogCategories()])
+        .then(([blogList, cats]) => {
+          if (!cancelled) {
+            setPosts(blogList)
+            setCategories(cats)
+          }
         })
         .catch(() => {
-          if (!cancelled) setPosts([])
+          if (!cancelled) {
+            setPosts([])
+            setCategories([])
+          }
         })
         .finally(() => {
           if (!cancelled) setLoading(false)
@@ -74,6 +101,12 @@ export function BlogIndexPage(props: BlogIndexPageProps) {
           <p class="mt-4 text-lg text-white/70">{dict().blog.description}</p>
         </header>
 
+        <BlogIndexFilters
+          posts={posts()}
+          categories={categories()}
+          resultCount={visiblePosts().length}
+        />
+
         <Show
           when={!loading()}
           fallback={
@@ -84,15 +117,17 @@ export function BlogIndexPage(props: BlogIndexPageProps) {
           }
         >
           <Show
-            when={posts().length > 0}
+            when={visiblePosts().length > 0}
             fallback={
               <div class="mt-12 rounded-3xl border border-dashed border-white/10 bg-white/[0.02] px-6 py-20 text-center text-sm text-white/50">
-                {dict().blog.empty}
+                {posts().length > 0
+                  ? dict().blog.noResultsFiltered
+                  : dict().blog.empty}
               </div>
             }
           >
             <ul class="mt-12 grid gap-6 md:grid-cols-2">
-              <For each={posts()}>
+              <For each={visiblePosts()}>
                 {(post) => (
                   <li>
                     <Link
@@ -167,7 +202,7 @@ export function BlogIndexPage(props: BlogIndexPageProps) {
         </Show>
       </main>
 
-      <Footer name={props.portfolio?.profile.name} />
+      <Footer profile={props.portfolio?.profile ?? null} />
     </div>
   )
 }

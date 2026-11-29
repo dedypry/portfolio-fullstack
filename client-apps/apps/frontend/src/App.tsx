@@ -14,6 +14,7 @@ import {
   type PortfolioResponse,
 } from "@repo/libs"
 import { Toaster } from "@repo/ui"
+import { BackToTopFab } from "./components/BackToTopFab.tsx"
 import { CommandPalette } from "./components/CommandPalette.tsx"
 import { ScrollProgress } from "./components/ScrollProgress.tsx"
 import { ThemeProvider } from "./context/ThemeContext.tsx"
@@ -93,6 +94,7 @@ function FrontendRoutes() {
   return (
     <>
       <ScrollProgress />
+      <BackToTopFab />
       <CommandPalette
         open={commandOpen()}
         onClose={() => setCommandOpen(false)}

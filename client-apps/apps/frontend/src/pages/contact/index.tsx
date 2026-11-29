@@ -322,7 +322,7 @@ export function ContactPage(props: ContactPageProps) {
         </div>
       </main>
 
-      <Footer name={props.portfolio?.profile.name} />
+      <Footer profile={props.portfolio?.profile ?? null} />
     </div>
   )
 }
