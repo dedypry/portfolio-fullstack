@@ -1,0 +1,78 @@
+name: Deploy Portfolio Fullstack
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "backend/**"
+      - "client-apps/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-portfolio-fullstack
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy on server
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.REMOTE_HOST }}
+          username: ${{ secrets.REMOTE_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.REMOTE_PORT }}
+          script_stop: true
+          command_timeout: 45m
+          script: |
+            set -euo pipefail
+            export PATH="$HOME/.bun/bin:/usr/local/bin:$PATH"
+            ROOT="/www/wwwroot/portfolio-fullstack"
+
+            cd "$ROOT"
+            git fetch origin main
+            git reset --hard origin/main
+
+            deploy_backend() {
+              set -euo pipefail
+              echo "[backend] install"
+              cd "$ROOT/backend"
+              bun install
+              echo "[backend] migrate"
+              bun run db:migrate
+              echo "[backend] build"
+              bun run build
+              echo "[backend] pm2 reload"
+              pm2 reload 13
+              echo "[backend] done"
+            }
+
+            deploy_client_apps() {
+              set -euo pipefail
+              echo "[client-apps] install"
+              cd "$ROOT/client-apps"
+              bun install
+              echo "[client-apps] build"
+              bun run build:all
+              echo "[client-apps] done"
+            }
+
+            deploy_backend &
+            BACKEND_PID=$!
+            deploy_client_apps &
+            CLIENT_PID=$!
+
+            BACKEND_EXIT=0
+            CLIENT_EXIT=0
+            wait "$BACKEND_PID" || BACKEND_EXIT=$?
+            wait "$CLIENT_PID" || CLIENT_EXIT=$?
+
+            if [ "$BACKEND_EXIT" -ne 0 ] || [ "$CLIENT_EXIT" -ne 0 ]; then
+              echo "Deploy failed (backend=$BACKEND_EXIT, client-apps=$CLIENT_EXIT)"
+              exit 1
+            fi
+
+            echo "Deploy selesai (backend + client-apps paralel)"
