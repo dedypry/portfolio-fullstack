@@ -75,6 +75,7 @@ export function Hero(props: HeroProps) {
             </div>
 
             <div
+              id="hero-brand-anchor"
               class="page-enter mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4"
               style={{ "--enter-delay": "480ms" }}
             >

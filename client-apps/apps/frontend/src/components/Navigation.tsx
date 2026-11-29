@@ -1,5 +1,6 @@
 import { For, Show, createMemo, createSignal, onSettled } from "solid-js"
 import { Link, useRouter, type PortfolioResponse } from "@repo/libs"
+import { resolveProfileAvatarUrl } from "@repo/utils"
 import { useTheme } from "../context/ThemeContext.tsx"
 import { useFrontendI18n } from "../i18n/context.tsx"
 import { generateCV } from "../utils/cvGenerator.ts"
@@ -24,7 +25,16 @@ export function Navigation(props: NavigationProps) {
   const { theme, toggleTheme } = useTheme()
   const router = useRouter()
 
+  const brandAvatar = createMemo(() =>
+    resolveProfileAvatarUrl(props.portfolio?.profile.avatarUrl ?? undefined)
+  )
+
+  const brandInitials = createMemo(
+    () => props.portfolio?.profile.initials?.trim() || "DP"
+  )
+
   const [scrolled, setScrolled] = createSignal(false)
+  const [brandPhoto, setBrandPhoto] = createSignal(false)
   const [mobileOpen, setMobileOpen] = createSignal(false)
   const [downloadingCv, setDownloadingCv] = createSignal(false)
   const [activeSection, setActiveSection] = createSignal("")
@@ -36,10 +46,22 @@ export function Navigation(props: NavigationProps) {
 
   const isBlog = createMemo(() => router.pathname().includes("/blog"))
 
+  const showBrandPhoto = createMemo(() => !isHome() || brandPhoto())
+
   onSettled(() => {
     const onScroll = () => {
       setScrolled(window.scrollY > 18)
-      if (!isHome()) return
+      if (!isHome()) {
+        setBrandPhoto(true)
+        return
+      }
+      const anchor = document.getElementById("hero-brand-anchor")
+      if (anchor) {
+        const rect = anchor.getBoundingClientRect()
+        setBrandPhoto(rect.top <= 88)
+      } else {
+        setBrandPhoto(window.scrollY > 280)
+      }
       let current = ""
       for (const id of SECTION_IDS) {
         const el = document.getElementById(id)
@@ -92,8 +114,32 @@ export function Navigation(props: NavigationProps) {
           href="/"
           class="group flex items-center gap-2.5 text-sm font-semibold tracking-tight text-white"
         >
-          <span class="to-cyan-neon font-display text-ink-950 shadow-glow grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-accent text-xs font-extrabold transition group-hover:scale-105">
-            {props.portfolio?.profile.initials ?? "DP"}
+          <span
+            class="relative grid h-9 w-9 shrink-0 place-items-center"
+            aria-hidden="true"
+          >
+            <span
+              class={[
+                "to-cyan-neon font-display text-ink-950 shadow-glow absolute inset-0 grid place-items-center rounded-xl bg-gradient-to-br from-accent text-xs font-extrabold ring-1 ring-white/10 transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none",
+                showBrandPhoto()
+                  ? "pointer-events-none scale-90 opacity-0"
+                  : "scale-100 opacity-100 group-hover:scale-105",
+              ]}
+            >
+              {brandInitials()}
+            </span>
+            <img
+              src={brandAvatar()}
+              alt=""
+              width={36}
+              height={36}
+              class={[
+                "absolute inset-0 h-full w-full rounded-xl object-cover ring-1 ring-white/10 transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none",
+                showBrandPhoto()
+                  ? "scale-100 opacity-100 group-hover:scale-105"
+                  : "pointer-events-none scale-90 opacity-0",
+              ]}
+            />
           </span>
           <span class="font-display hidden text-base sm:inline">
             {props.portfolio?.profile.name ?? "Dedy Priyatna"}

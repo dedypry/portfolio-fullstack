@@ -202,9 +202,13 @@ export const AdminShell: ParentComponent = (props) => {
                 sidebarCollapsed() ? "justify-center" : "gap-3",
               ]}
             >
-              <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-white shadow-lg shadow-indigo-900/30">
-                DP
-              </span>
+              <img
+                src={avatarSrc()}
+                alt=""
+                width={36}
+                height={36}
+                class="h-9 w-9 shrink-0 rounded-xl object-cover shadow-lg shadow-indigo-900/30 ring-1 ring-white/10"
+              />
               <Show when={!sidebarCollapsed()}>
                 <span class="leading-tight">
                   dedypry
