@@ -722,15 +722,17 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
                           )}
                         </Show>
 
-                        <Button
-                          type="submit"
-                          variant="gradient"
-                          disabled={commentForm.submitting}
-                        >
-                          {commentForm.submitting
-                            ? dict().blog.posting
-                            : dict().blog.postComment}
-                        </Button>
+                        <div class="flex justify-end">
+                          <Button
+                            type="submit"
+                            variant="gradient"
+                            disabled={commentForm.submitting}
+                          >
+                            {commentForm.submitting
+                              ? dict().blog.posting
+                              : dict().blog.postComment}
+                          </Button>
+                        </div>
                       </Form>
                     </CardContent>
                   </Card>
