@@ -29,6 +29,13 @@
       "when": 1795892000000,
       "tag": "0003_blog_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795896000000,
+      "tag": "0004_newsletter_subscribers",
+      "breakpoints": true
     }
   ]
 }
