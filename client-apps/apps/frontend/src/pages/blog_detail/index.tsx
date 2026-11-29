@@ -1,11 +1,10 @@
 import { For, Show, createEffect, createMemo, createSignal } from "solid-js"
-import Pusher from "pusher-js"
 import * as v from "valibot"
 import {
   Link,
   createForm,
   resolveAssetUrl,
-  setValue,
+  reset,
   valiForm,
   type BlogDetail,
   type BlogListItem,
@@ -77,6 +76,29 @@ const CommentSchema = v.object({
 
 type CommentFormValues = v.InferInput<typeof CommentSchema>
 
+// Commenter persistence key
+const COMMENTER_KEY = "dedypry:commenter"
+
+function loadSavedCommenter() {
+  if (typeof window === "undefined") {
+    return { authorName: "", authorEmail: "", authorWebsite: "" }
+  }
+  try {
+    const raw = window.localStorage.getItem(COMMENTER_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as Record<string, unknown>
+      return {
+        authorName: typeof parsed.authorName === "string" ? parsed.authorName : "",
+        authorEmail: typeof parsed.authorEmail === "string" ? parsed.authorEmail : "",
+        authorWebsite: typeof parsed.authorWebsite === "string" ? parsed.authorWebsite : "",
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return { authorName: "", authorEmail: "", authorWebsite: "" }
+}
+
 function insertCommentNode(
   tree: CommentNode[],
   incoming: CommentNode
@@ -86,7 +108,7 @@ function insertCommentNode(
   if (exists(tree)) return tree
 
   if (!incoming.parentId) {
-    return [...tree, { ...incoming, replies: [] }]
+    return [{ ...incoming, replies: [] }, ...tree]
   }
 
   const attach = (nodes: CommentNode[]): CommentNode[] =>
@@ -124,9 +146,7 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
 
   const [commentForm, { Form, Field }] = createForm<CommentFormValues>({
     initialValues: {
-      authorName: "",
-      authorEmail: "",
-      authorWebsite: "",
+      ...loadSavedCommenter(),
       body: "",
     },
     validate: valiForm(CommentSchema),
@@ -205,36 +225,84 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
     }
   )
 
-  // Optional Pusher real-time comments subscription
+  // Native Elysia WebSocket real-time comments subscription
   createEffect(
     () => props.slug,
     (slug) => {
-      const key = import.meta.env.VITE_PUSHER_KEY
-      const cluster = import.meta.env.VITE_PUSHER_CLUSTER
-      if (!key || !cluster) return
+      if (!slug || typeof window === "undefined") return
 
-      const pusher = new Pusher(key, { cluster })
-      const channel = pusher.subscribe(`blog-${slug}`)
+      let wsBase = "https://api.dedypry.site"
+      if (import.meta.env.VITE_API_BASE_URL) {
+        wsBase = import.meta.env.VITE_API_BASE_URL
+      }
+      let wsUrl = ""
+      try {
+        const parsed = new URL(wsBase, window.location.href)
+        const protocol = parsed.protocol === "https:" ? "wss:" : "ws:"
+        wsUrl = `${protocol}//${parsed.host}/ws/comments?slug=${encodeURIComponent(slug)}`
+      } catch {
+        const protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
+        wsUrl = `${protocol}//${window.location.host}/ws/comments?slug=${encodeURIComponent(slug)}`
+      }
 
-      channel.bind("comment:new", (payload: CommentNode) => {
-        setComments((prev) => insertCommentNode(prev, payload))
-        setPost((prev) =>
-          prev ? { ...prev, commentCount: prev.commentCount + 1 } : prev
-        )
-        setCommentNotice(null)
-      })
+      let ws: WebSocket | null = null
+      let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+      let isDisposed = false
 
-      channel.bind("comment:rejected", (payload: { reason?: string }) => {
-        setCommentNotice(null)
-        setCommentError(
-          payload.reason ?? "Your comment did not pass moderation."
-        )
-      })
+      function connect() {
+        if (isDisposed) return
+        try {
+          ws = new WebSocket(wsUrl)
+        } catch (err) {
+          console.warn("[Elysia WS] Connection failed:", err)
+          return
+        }
+
+        ws.onopen = () => {
+          console.log(`[Elysia WS] Connected to comment stream for blog: ${slug}`)
+        }
+
+        ws.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data) as {
+              type: string
+              payload: CommentNode | { reason?: string }
+            }
+            if (data.type === "comment:new") {
+              const payload = data.payload as CommentNode
+              setComments((prev) => insertCommentNode(prev, payload))
+              setPost((prev) =>
+                prev ? { ...prev, commentCount: prev.commentCount + 1 } : prev
+              )
+              setCommentNotice(null)
+            } else if (data.type === "comment:rejected") {
+              const payload = data.payload as { reason?: string }
+              setCommentNotice(null)
+              setCommentError(
+                payload.reason ?? "Your comment did not pass moderation."
+              )
+            }
+          } catch {
+            // ignore malformed message
+          }
+        }
+
+        ws.onclose = () => {
+          if (!isDisposed) {
+            reconnectTimer = setTimeout(connect, 3000)
+          }
+        }
+      }
+
+      connect()
 
       return () => {
-        channel.unbind_all()
-        pusher.unsubscribe(`blog-${slug}`)
-        pusher.disconnect()
+        isDisposed = true
+        if (reconnectTimer) clearTimeout(reconnectTimer)
+        if (ws) {
+          ws.onclose = null
+          ws.close()
+        }
       }
     }
   )
@@ -312,7 +380,28 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
       })
       setCommentNotice(res.message)
       notify(res.message)
-      setValue(commentForm, "body", "")
+
+      const savedCommenter = {
+        authorName: values.authorName.trim(),
+        authorEmail: values.authorEmail.trim(),
+        authorWebsite: values.authorWebsite.trim(),
+      }
+
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(
+            COMMENTER_KEY,
+            JSON.stringify(savedCommenter)
+          )
+        } catch {
+          // ignore
+        }
+      }
+
+      reset(commentForm, {
+        ...savedCommenter,
+        body: "",
+      })
       setReplyTo(null)
     } catch (err) {
       const msg =

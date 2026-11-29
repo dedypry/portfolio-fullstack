@@ -9,6 +9,7 @@ import {
 } from "../../db/schema"
 import { ServiceError } from "../../utils/errors"
 import { blogChannel, getPusherServer, PUSHER_EVENTS } from "../../utils/pusher"
+import { broadcastBlogEvent } from "../../utils/wsBroadcast"
 import { pickT, type Language } from "../../utils/translations"
 import { AiService } from "../ai/service"
 import type {
@@ -144,6 +145,23 @@ function buildCommentTree(
       roots.push(node)
     }
   }
+
+  // Sort top-level comments newest first
+  roots.sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  )
+
+  // Sort replies under each comment oldest first for chronological reading
+  const sortReplies = (nodes: CommentNode[]) => {
+    for (const n of nodes) {
+      n.replies.sort(
+        (a, b) =>
+          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      )
+      sortReplies(n.replies)
+    }
+  }
+  sortReplies(roots)
 
   return roots
 }
@@ -751,15 +769,22 @@ export abstract class BlogService {
         .set({ status })
         .where(eq(comments.id, args.commentId))
 
+      const rejectReason =
+        verdict.reason ??
+        (status === "SPAM"
+          ? "Looks like spam. Try without the links?"
+          : "Your comment didn't pass automated moderation.")
+
+      broadcastBlogEvent(args.slug, "comment:rejected", {
+        id: args.commentId,
+        reason: rejectReason,
+      })
+
       if (pusher) {
         await pusher
           .trigger(channel, PUSHER_EVENTS.COMMENT_REJECTED, {
             id: args.commentId,
-            reason:
-              verdict.reason ??
-              (status === "SPAM"
-                ? "Looks like spam. Try without the links?"
-                : "Your comment didn't pass automated moderation."),
+            reason: rejectReason,
           })
           .catch((err) => {
             console.warn("[pusher] rejection broadcast failed:", err)
@@ -776,13 +801,12 @@ export abstract class BlogService {
 
     if (!approved) return
 
+    const payload = publicCommentPayload(approved)
+    broadcastBlogEvent(args.slug, "comment:new", payload)
+
     if (pusher) {
       await pusher
-        .trigger(
-          channel,
-          PUSHER_EVENTS.COMMENT_NEW,
-          publicCommentPayload(approved)
-        )
+        .trigger(channel, PUSHER_EVENTS.COMMENT_NEW, payload)
         .catch((err) => {
           console.warn("[pusher] new-comment broadcast failed:", err)
         })

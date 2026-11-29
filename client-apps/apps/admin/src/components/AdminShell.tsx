@@ -41,8 +41,10 @@ import {
 const SIDEBAR_COLLAPSED_KEY = "dedypry:admin-sidebar-collapsed"
 
 function readSidebarCollapsed(): boolean {
-  if (typeof window === "undefined") return false
-  return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1"
+  if (typeof window === "undefined") return true
+  const saved = window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY)
+  if (saved !== null) return saved === "1"
+  return window.innerWidth < 768
 }
 
 interface NavItem {
@@ -140,6 +142,9 @@ export const AdminShell: ParentComponent = (props) => {
       loadNotifications()
       setBellOpen(false)
       setMenuOpen(false)
+      if (typeof window !== "undefined" && window.innerWidth < 768) {
+        setSidebarCollapsed(true)
+      }
     }
   )
 
@@ -186,11 +191,22 @@ export const AdminShell: ParentComponent = (props) => {
 
   return (
     <div class="min-h-screen bg-slate-950 text-slate-100">
-      <div class="flex">
+      <div class="relative flex min-h-screen">
+        {/* Mobile backdrop overlay when sidebar drawer is open */}
+        <Show when={!sidebarCollapsed()}>
+          <div
+            class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm md:hidden"
+            onClick={() => setSidebarCollapsed(true)}
+            aria-hidden="true"
+          />
+        </Show>
+
         <aside
           class={[
-            "sticky top-0 flex h-screen shrink-0 flex-col border-r border-white/10 bg-slate-950/95 backdrop-blur transition-[width] duration-300 ease-out",
-            sidebarCollapsed() ? "w-[4.5rem]" : "w-60",
+            "fixed inset-y-0 left-0 z-50 flex h-full flex-col border-r border-white/10 bg-slate-950/95 backdrop-blur transition-all duration-300 ease-out md:sticky md:top-0 md:h-screen md:shrink-0",
+            sidebarCollapsed()
+              ? "-translate-x-full md:translate-x-0 md:w-[4.5rem]"
+              : "translate-x-0 w-64 md:w-60",
           ]}
           aria-expanded={sidebarCollapsed() ? "false" : "true"}
         >
