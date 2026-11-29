@@ -1,8 +1,9 @@
 import path from "node:path"
 import { config as loadEnv } from "dotenv"
 import { cors } from "@elysiajs/cors"
-import { Elysia } from "elysia"
+import { Elysia, t } from "elysia"
 import { checkDbConnection } from "./db"
+import { setWsServer } from "./utils/wsBroadcast"
 import { aiModule } from "./modules/ai"
 import { authModule } from "./modules/auth"
 import { blogModule } from "./modules/blog"
@@ -67,6 +68,30 @@ export const app = new Elysia()
       return { status: "error", database: "disconnected" }
     }
   })
+  .ws("/ws/comments", {
+    query: t.Object({
+      slug: t.String(),
+    }),
+    open(ws) {
+      const slug = ws.data.query.slug
+      if (slug) {
+        ws.subscribe(`blog:${slug}`)
+        console.log(`[Elysia WS] Client subscribed to blog:${slug}`)
+      }
+    },
+    close(ws) {
+      const slug = ws.data.query.slug
+      if (slug) {
+        ws.unsubscribe(`blog:${slug}`)
+        console.log(`[Elysia WS] Client unsubscribed from blog:${slug}`)
+      }
+    },
+    message(ws, message) {
+      if (message === "ping") {
+        ws.send(JSON.stringify({ type: "pong" }))
+      }
+    },
+  })
   .use(authModule)
   .use(portfolioModule)
   .use(blogModule)
@@ -81,6 +106,7 @@ export type App = typeof app
 
 const port = Number(process.env.PORT) || 3000
 app.listen(port)
+setWsServer(app.server)
 console.log(
   `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`
 )

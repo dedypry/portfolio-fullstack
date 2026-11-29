@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web"
-import { createMemo, createStore, snapshot, type StoreSetter } from "solid-js"
+import { createStore, snapshot, type StoreSetter } from "solid-js"
 import * as v from "valibot"
 
 type Primitive =
@@ -421,10 +421,7 @@ export function createForm<T extends Record<string, unknown>>(options: {
       },
     }
 
-    return createMemo(() => {
-      getAtPath(state.values, props.name)
-      return props.children(field, fieldProps)
-    }) as unknown as JSX.Element
+    return props.children(field, fieldProps)
   }
 
   return [form, { Form, Field }] as const
