@@ -166,7 +166,7 @@ export function BlogIndexPage(props: BlogIndexPageProps) {
         onOpenCommand={props.onOpenCommand}
       />
 
-      <main class="container-x pt-32 pb-24 sm:pt-36">
+      <main class="container-x pt-32 pb-6 sm:pt-36 sm:pb-8">
         <header class="max-w-3xl">
           <span class="text-accent-soft font-mono text-xs tracking-[0.22em] uppercase">
             {dict().blog.eyebrow}
@@ -278,7 +278,7 @@ export function BlogIndexPage(props: BlogIndexPageProps) {
               </For>
             </ul>
 
-            <div class="glass mt-10 grid grid-cols-1 items-center gap-4 rounded-2xl border-white/10 px-4 py-4 sm:grid-cols-2 sm:px-5">
+            <div class="glass mt-10 flex flex-col items-center gap-3 rounded-2xl border-white/10 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
               <p class="text-center text-xs text-white/50 sm:text-left">
                 {dict().blog.paginationMeta
                   .replace("{page}", String(listPage()))
@@ -299,7 +299,7 @@ export function BlogIndexPage(props: BlogIndexPageProps) {
         </Show>
       </main>
 
-      <Footer profile={props.portfolio?.profile ?? null} />
+      <Footer profile={props.portfolio?.profile ?? null} tightTop />
     </div>
   )
 }

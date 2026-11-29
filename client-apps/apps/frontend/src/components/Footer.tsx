@@ -9,6 +9,8 @@ interface FooterProps {
   profile?: ProfileView | null
   /** @deprecated use profile.name */
   name?: string
+  /** Less space above the footer (e.g. after blog pagination). */
+  tightTop?: boolean
 }
 
 function FooterLink(props: { href: string; label: string; external?: boolean }) {
@@ -63,7 +65,10 @@ export function Footer(props: FooterProps) {
   return (
     <footer
       id="site-footer"
-      class="relative mt-20 overflow-hidden border-t border-white/[0.08]"
+      class={[
+        "relative overflow-hidden border-t border-white/[0.08]",
+        props.tightTop ? "mt-8" : "mt-20",
+      ]}
       data-aos="fade-up"
     >
       <div
