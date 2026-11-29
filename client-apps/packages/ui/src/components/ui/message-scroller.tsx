@@ -4,7 +4,7 @@ import {
   ScrollArea as SdkScrollArea,
   ScrollAreaViewport as SdkScrollAreaViewport,
   ScrollAreaContent as SdkScrollAreaContent,
-  ScrollAreaScrollToEnd as SdkScrollAreaScrollToEnd
+  ScrollAreaScrollToEnd as SdkScrollAreaScrollToEnd,
 } from "@ui-sdk/solid/scroll-area"
 import { omit } from "solid-js"
 
@@ -24,10 +24,7 @@ export function MessageScroller(
   return (
     <SdkScrollArea
       stickToEnd={props.stickToEnd ?? true}
-      class={cn(
-        "relative min-h-0 min-w-0 overflow-hidden",
-        props.class
-      )}
+      class={cn("relative min-h-0 min-w-0 overflow-hidden", props.class)}
     >
       {props.children}
     </SdkScrollArea>
@@ -55,10 +52,7 @@ export function MessageScrollerContent(
   return (
     <SdkScrollAreaContent
       aria-busy={props["aria-busy"]}
-      class={cn(
-        "gap-6 flex min-w-0 flex-col",
-        props.class
-      )}
+      class={cn("flex min-w-0 flex-col gap-6", props.class)}
     >
       {props.children}
     </SdkScrollAreaContent>

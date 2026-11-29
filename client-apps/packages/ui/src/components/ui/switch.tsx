@@ -46,7 +46,7 @@ export function Switch(props: SwitchProps) {
           "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60 disabled:cursor-not-allowed disabled:opacity-50",
           props.checked
             ? "bg-indigo-500"
-            : "bg-slate-700 [.theme-light_&]:bg-slate-300"
+            : "bg-slate-700 theme-light:bg-slate-300"
         )}
       >
         <span
@@ -67,7 +67,7 @@ export function Switch(props: SwitchProps) {
           )}
         >
           <Show when={props.label}>
-            <span class="text-sm font-medium text-slate-200 [.theme-light_&]:text-slate-800">
+            <span class="text-sm font-medium text-slate-200 theme-light:text-slate-800">
               {props.label}
             </span>
           </Show>

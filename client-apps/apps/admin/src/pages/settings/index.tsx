@@ -7,12 +7,8 @@ import {
   valiForm,
   type SubmitHandler,
 } from "@repo/libs"
-import {
-  Alert,
-  AlertDescription,
-  Button,
-  TextInput,
-} from "@repo/ui"
+import { Alert, AlertDescription, Button, TextInput } from "@repo/ui"
+import { EyeIcon, EyeOffIcon } from "../../components/Icons.tsx"
 import { FormCard, PageHeader } from "../../components/FormPrimitives.tsx"
 import { changeAdminPassword, getErrorMessage } from "../../lib/api.ts"
 
@@ -26,10 +22,7 @@ const ChangePasswordSchema = v.object({
     v.minLength(8, "At least 8 characters"),
     v.maxLength(128)
   ),
-  confirmPassword: v.pipe(
-    v.string(),
-    v.nonEmpty("Confirm your new password")
-  ),
+  confirmPassword: v.pipe(v.string(), v.nonEmpty("Confirm your new password")),
 })
 
 type ChangePasswordValues = v.InferInput<typeof ChangePasswordSchema>
@@ -54,12 +47,14 @@ export function SettingsPage() {
     <Button
       type="button"
       variant="ghost"
-      size="xs"
+      size="icon-sm"
       tabindex={-1}
-      class="h-auto px-1.5 py-0.5 text-slate-400 hover:text-slate-200"
+      class="text-slate-400 hover:text-slate-200"
       onClick={() => set(!on())}
+      aria-label={on() ? "Hide password" : "Show password"}
+      title={on() ? "Hide password" : "Show password"}
     >
-      {on() ? "Hide" : "Show"}
+      {on() ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
     </Button>
   )
 

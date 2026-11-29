@@ -64,7 +64,7 @@ export function ChatMarkdown(props: ChatMarkdownProps) {
                 }
                 if (seg.type === "code") {
                   return (
-                    <code class="rounded bg-white/10 px-1 py-0.5 font-mono text-xs text-cyan-neon">
+                    <code class="text-cyan-neon rounded bg-white/10 px-1 py-0.5 font-mono text-xs">
                       {seg.content}
                     </code>
                   )
@@ -75,7 +75,7 @@ export function ChatMarkdown(props: ChatMarkdownProps) {
                       href={seg.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="text-accent-soft underline underline-offset-2 hover:text-accent-glow"
+                      class="text-accent-soft hover:text-accent-glow underline underline-offset-2"
                     >
                       {seg.content}
                     </a>

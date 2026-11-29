@@ -33,9 +33,7 @@ export function Tabs(props: TabsProps) {
 
   return (
     <TabsContext value={{ value: currentValue, onChange: handleChange }}>
-      <div class={cn("flex flex-col gap-3", props.class)}>
-        {props.children}
-      </div>
+      <div class={cn("flex flex-col gap-3", props.class)}>{props.children}</div>
     </TabsContext>
   )
 }

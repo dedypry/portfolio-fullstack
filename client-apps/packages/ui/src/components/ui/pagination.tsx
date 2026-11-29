@@ -72,7 +72,10 @@ export function Pagination(props: PaginationProps) {
     <nav
       role="navigation"
       aria-label="Pagination"
-      class={cn("flex flex-wrap items-center justify-center gap-1", props.class)}
+      class={cn(
+        "flex flex-wrap items-center justify-center gap-1",
+        props.class
+      )}
     >
       <Button
         type="button"

@@ -63,7 +63,7 @@ function slugify(input: string): string {
     .replace(/^-|-$/g, "")
 }
 
-export function SkillsPage() {
+export function SkillsPage(props?: { embedded?: boolean }) {
   const [groups, setGroups] = createSignal<AdminSkillGroup[]>([])
   const [loading, setLoading] = createSignal(true)
   const [error, setError] = createSignal<string | null>(null)
@@ -216,10 +216,22 @@ export function SkillsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Skills"
-        subtitle="Manage skill groups and items displayed on your portfolio."
-      />
+      <Show
+        when={!props?.embedded}
+        fallback={
+          <div class="mb-3">
+            <h2 class="text-base font-semibold text-white">Skills</h2>
+            <p class="mt-0.5 text-xs text-slate-400">
+              Skill groups and items on your portfolio.
+            </p>
+          </div>
+        }
+      >
+        <PageHeader
+          title="Skills"
+          subtitle="Manage skill groups and items displayed on your portfolio."
+        />
+      </Show>
 
       <Show when={error()}>
         {(err) => (
@@ -253,7 +265,9 @@ export function SkillsPage() {
                     value={field.value}
                     isInvalid={Boolean(field.error)}
                     errorMessage={field.error}
-                    placeholder={lang() === "en" ? "DevOps" : "DevOps & Infrastruktur"}
+                    placeholder={
+                      lang() === "en" ? "DevOps" : "DevOps & Infrastruktur"
+                    }
                   />
                 )}
               </Field>

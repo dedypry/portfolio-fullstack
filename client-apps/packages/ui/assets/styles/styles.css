@@ -3,3 +3,6 @@
 @import "tailwindcss";
 @source "../../src";
 @import "./solid-ui.css";
+
+/** Admin / shared light theme when `html.theme-light` is set */
+@custom-variant theme-light (&:where(.theme-light *));

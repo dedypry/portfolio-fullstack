@@ -9,14 +9,16 @@ import {
 import type { AdminUser } from "@repo/libs"
 import {
   fetchCurrentAdmin,
-  loginAdmin,
   logoutAdmin,
+  startAdminLogin,
+  verifyAdminLogin,
 } from "../lib/api.ts"
 
 export interface AuthContextValue {
   user: Accessor<AdminUser | null>
   loading: Accessor<boolean>
-  login: (email: string, password: string) => Promise<void>
+  startLogin: (email: string, password: string) => Promise<string>
+  verifyLogin: (challengeId: string, code: string) => Promise<void>
   logout: () => Promise<void>
   refresh: () => Promise<void>
 }
@@ -43,8 +45,13 @@ export const AuthProvider: ParentComponent = (props) => {
     void refresh()
   })
 
-  const login = async (email: string, password: string) => {
-    const me = await loginAdmin(email, password)
+  const startLogin = async (email: string, password: string) => {
+    const res = await startAdminLogin(email, password)
+    return res.challengeId
+  }
+
+  const verifyLogin = async (challengeId: string, code: string) => {
+    const me = await verifyAdminLogin(challengeId, code)
     setUser(me)
   }
 
@@ -61,7 +68,8 @@ export const AuthProvider: ParentComponent = (props) => {
       value={{
         user,
         loading,
-        login,
+        startLogin,
+        verifyLogin,
         logout,
         refresh,
       }}

@@ -1,13 +1,7 @@
 import type { JSX } from "@solidjs/web"
 import { For } from "solid-js"
 import { Link } from "@repo/libs"
-import {
-  Button,
-  Card,
-  CardContent,
-  Skeleton,
-  type ButtonProps,
-} from "@repo/ui"
+import { Button, Card, CardContent, Skeleton, type ButtonProps } from "@repo/ui"
 
 export function LinkButton(
   props: ButtonProps<typeof Link> & { href: string; children?: JSX.Element }

@@ -1,5 +1,10 @@
 import { For, Show, createEffect, createSignal } from "solid-js"
-import { Link, resolveAssetUrl, type BlogListItem, type PortfolioResponse } from "@repo/libs"
+import {
+  Link,
+  resolveAssetUrl,
+  type BlogListItem,
+  type PortfolioResponse,
+} from "@repo/libs"
 import { Footer } from "../../components/Footer.tsx"
 import {
   EyeIcon,
@@ -60,10 +65,10 @@ export function BlogIndexPage(props: BlogIndexPageProps) {
 
       <main class="container-x pt-32 pb-24 sm:pt-36">
         <header class="max-w-3xl">
-          <span class="font-mono text-xs tracking-[0.22em] text-accent-soft uppercase">
+          <span class="text-accent-soft font-mono text-xs tracking-[0.22em] uppercase">
             {dict().blog.eyebrow}
           </span>
-          <h1 class="mt-3 font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
+          <h1 class="font-display mt-3 text-4xl font-bold tracking-tight text-white sm:text-5xl">
             {dict().blog.title}
           </h1>
           <p class="mt-4 text-lg text-white/70">{dict().blog.description}</p>
@@ -121,7 +126,7 @@ export function BlogIndexPage(props: BlogIndexPageProps) {
                             </>
                           </Show>
                         </div>
-                        <h2 class="mt-3 font-display text-xl font-semibold text-white transition group-hover:text-accent-soft">
+                        <h2 class="font-display group-hover:text-accent-soft mt-3 text-xl font-semibold text-white transition">
                           {post.title}
                         </h2>
                         <p class="mt-2 text-sm leading-relaxed text-white/65">

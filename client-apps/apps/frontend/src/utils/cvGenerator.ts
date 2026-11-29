@@ -1,6 +1,6 @@
 import type { jsPDF } from "jspdf"
 import type { Language, PortfolioResponse } from "@repo/libs/api"
-import { resolveAssetUrl } from "@repo/libs/http"
+import { DEFAULT_PROFILE_AVATAR, resolveProfileAvatarUrl } from "@repo/utils"
 import { frontendEn } from "../i18n/en.ts"
 import { frontendId } from "../i18n/id.ts"
 import { fetchPortfolio } from "../lib/api.ts"
@@ -84,7 +84,12 @@ async function loadSquareAvatarDataUrl(src: string): Promise<string | null> {
   }
 }
 
-function drawColumnHeading(doc: jsPDF, x: number, y: number, title: string): number {
+function drawColumnHeading(
+  doc: jsPDF,
+  x: number,
+  y: number,
+  title: string
+): number {
   doc.setFont("helvetica", "bold")
   doc.setFontSize(10.5)
   setText(doc, COLOR.ink)
@@ -182,10 +187,11 @@ export async function generateCV(
   })
 
   const { profile, experiences, projects, education, skillGroups } = data
-  const primaryAvatar = resolveAssetUrl(profile.avatarUrl)
   const avatarDataUrl =
-    (primaryAvatar ? await loadSquareAvatarDataUrl(primaryAvatar) : null) ??
-    (await loadSquareAvatarDataUrl("/profile.png"))
+    (await loadSquareAvatarDataUrl(
+      resolveProfileAvatarUrl(profile.avatarUrl)
+    ).catch(() => null)) ??
+    (await loadSquareAvatarDataUrl(DEFAULT_PROFILE_AVATAR))
 
   // ─── Header (Page 1, full width) ────────────────────────────────────────────
   if (avatarDataUrl) {
@@ -215,11 +221,32 @@ export async function generateCV(
   const contactY1 = MARGIN_TOP + 52
   const contactY2 = contactY1 + 12
 
-  drawLabeledField(doc, col1X, contactY1, col2X - col1X - 12, dict.pdf.email, profile.email)
-  drawLabeledField(doc, col1X, contactY2, col2X - col1X - 12, dict.pdf.phone, profile.phone)
+  drawLabeledField(
+    doc,
+    col1X,
+    contactY1,
+    col2X - col1X - 12,
+    dict.pdf.email,
+    profile.email
+  )
+  drawLabeledField(
+    doc,
+    col1X,
+    contactY2,
+    col2X - col1X - 12,
+    dict.pdf.phone,
+    profile.phone
+  )
 
   const rightHeaderW = PAGE_W - MARGIN_X - col2X
-  drawLabeledField(doc, col2X, contactY1, rightHeaderW, dict.pdf.location, profile.location)
+  drawLabeledField(
+    doc,
+    col2X,
+    contactY1,
+    rightHeaderW,
+    dict.pdf.location,
+    profile.location
+  )
   drawLabeledField(
     doc,
     col2X,

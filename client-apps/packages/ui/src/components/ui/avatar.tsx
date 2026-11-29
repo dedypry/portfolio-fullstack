@@ -15,9 +15,7 @@ export function Avatar(props: ComponentProps<"div"> & { class?: string }) {
   )
 }
 
-export function AvatarImage(
-  props: ComponentProps<"img"> & { class?: string }
-) {
+export function AvatarImage(props: ComponentProps<"img"> & { class?: string }) {
   const [failed, setFailed] = createSignal(false)
   const others = omit(props, "class", "onError")
   return (

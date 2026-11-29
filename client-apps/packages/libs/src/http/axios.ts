@@ -1,3 +1,4 @@
+import { resolveAssetUrl } from "@repo/utils"
 import axios, {
   type AxiosError,
   type AxiosInstance,
@@ -14,7 +15,9 @@ export interface CreateHttpClientOptions extends CreateAxiosDefaults {
 }
 
 /** Create a configured Axios instance with optional auth and locale headers. */
-export function createHttpClient(options: CreateHttpClientOptions = {}): AxiosInstance {
+export function createHttpClient(
+  options: CreateHttpClientOptions = {}
+): AxiosInstance {
   const { getToken, getLocale, ...axiosConfig } = options
 
   const instance = axios.create({
@@ -62,20 +65,13 @@ export const httpClient = createHttpClient({
   withCredentials: true,
 })
 
-const envOrigin = (
-  typeof import.meta.env.VITE_API_ORIGIN === "string" &&
-  import.meta.env.VITE_API_ORIGIN.trim().length > 0
-    ? import.meta.env.VITE_API_ORIGIN
-    : envBaseUrl
-).replace(/\/$/, "")
-
-/** Resolve relative /uploads/... or external asset URLs cleanly. */
-export function resolveAssetUrl(path: string | null | undefined): string {
-  if (!path) return ""
-  if (/^https?:\/\//i.test(path) || path.startsWith("data:")) return path
-  if (envOrigin && path.startsWith("/")) return `${envOrigin}${path}`
-  return path
-}
+export { resolveAssetUrl }
 
 export { axios }
-export type { AxiosError, AxiosInstance, AxiosRequestConfig, AxiosResponse, CreateAxiosDefaults }
+export type {
+  AxiosError,
+  AxiosInstance,
+  AxiosRequestConfig,
+  AxiosResponse,
+  CreateAxiosDefaults,
+}

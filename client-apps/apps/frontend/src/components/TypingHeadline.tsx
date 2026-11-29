@@ -1,4 +1,10 @@
-import { Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
+import {
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+} from "solid-js"
 
 interface TypingHeadlineProps {
   line1: string
@@ -14,8 +20,8 @@ export function TypingHeadline(props: TypingHeadlineProps) {
   const [charCount, setCharCount] = createSignal(0)
   const [typing, setTyping] = createSignal(true)
 
-  const fullText = createMemo(
-    () => `${props.line1} ${props.highlight}`.trimEnd()
+  const fullText = createMemo(() =>
+    `${props.line1} ${props.highlight}`.trimEnd()
   )
 
   const splitIndex = createMemo(() => props.line1.length)
@@ -36,7 +42,8 @@ export function TypingHeadline(props: TypingHeadlineProps) {
   })
 
   createEffect(
-    () => [props.line1, props.highlight, props.speed, props.startDelay] as const,
+    () =>
+      [props.line1, props.highlight, props.speed, props.startDelay] as const,
     () => {
       const full = fullText()
       const reduceMotion = window.matchMedia(

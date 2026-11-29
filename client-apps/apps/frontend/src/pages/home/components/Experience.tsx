@@ -28,23 +28,22 @@ export function Experience(props: ExperienceProps) {
                 data-aos-delay={String(60 + i() * 100)}
                 class="glass relative rounded-3xl p-6 transition hover:border-white/20 sm:p-8"
               >
-                <span class="absolute top-9 -left-[34px] hidden h-3 w-3 rounded-full border-2 border-ink-950 bg-accent shadow-glow md:block" />
+                <span class="border-ink-950 shadow-glow absolute top-9 -left-[34px] hidden h-3 w-3 rounded-full border-2 bg-accent md:block" />
 
                 <div class="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <h3 class="font-display text-xl font-bold text-white">
                       {item.role}
                     </h3>
-                    <p class="mt-1 text-sm text-accent-soft">
-                      {item.company}{" "}
-                      <span class="text-white/40">·</span>{" "}
+                    <p class="text-accent-soft mt-1 text-sm">
+                      {item.company} <span class="text-white/40">·</span>{" "}
                       <span class="text-white/65">{item.location}</span>
                     </p>
                   </div>
 
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="chip font-mono">{item.period}</span>
-                    <span class="rounded-full border border-cyan-neon/30 bg-cyan-neon/10 px-3 py-1 text-xs font-medium text-cyan-neon">
+                    <span class="border-cyan-neon/30 bg-cyan-neon/10 text-cyan-neon rounded-full border px-3 py-1 text-xs font-medium">
                       {dict().experience.types[item.type]}
                     </span>
                   </div>
@@ -55,7 +54,7 @@ export function Experience(props: ExperienceProps) {
                     <For each={item.highlights}>
                       {(line) => (
                         <li class="flex gap-3">
-                          <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent-soft" />
+                          <span class="bg-accent-soft mt-2 h-1.5 w-1.5 shrink-0 rounded-full" />
                           <span>{line}</span>
                         </li>
                       )}

@@ -1,5 +1,6 @@
 import { For, Show } from "solid-js"
-import { Link, resolveAssetUrl, type ProfileView } from "@repo/libs"
+import { Link, type ProfileView } from "@repo/libs"
+import { DEFAULT_PROFILE_AVATAR, resolveProfileAvatarUrl } from "@repo/utils"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
 import { ArrowRightIcon, ArrowUpRightIcon } from "../../../components/Icons.tsx"
 import { TypingHeadline } from "../../../components/TypingHeadline.tsx"
@@ -10,11 +11,11 @@ interface HeroProps {
 
 export function Hero(props: HeroProps) {
   const { dict } = useFrontendI18n()
-  const avatarSrc = () => resolveAssetUrl(props.profile.avatarUrl) || "/profile.png"
+  const avatarSrc = () => resolveProfileAvatarUrl(props.profile.avatarUrl)
 
   return (
     <section class="relative overflow-hidden pt-28 pb-6 sm:pt-32 sm:pb-8">
-      <div class="pointer-events-none absolute inset-0 grid-bg opacity-45" />
+      <div class="grid-bg pointer-events-none absolute inset-0 opacity-45" />
       <div class="hero-glow-orb pointer-events-none absolute -top-24 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-accent/20 blur-3xl" />
 
       <div class="container-x relative">
@@ -43,7 +44,7 @@ export function Hero(props: HeroProps) {
               <span class="text-accent-soft">{props.profile.role}</span>
             </p>
 
-            <h1 class="mt-3 font-display text-4xl font-extrabold tracking-tight text-white sm:text-6xl lg:leading-[1.06]">
+            <h1 class="font-display mt-3 text-4xl font-extrabold tracking-tight text-white sm:text-6xl lg:leading-[1.06]">
               <TypingHeadline
                 line1={props.profile.headlineLine1}
                 highlight={props.profile.headlineHighlight}
@@ -91,22 +92,22 @@ export function Hero(props: HeroProps) {
           </div>
 
           <div class="page-enter-right relative mx-auto w-full max-w-sm lg:max-w-md">
-            <div class="glass relative overflow-hidden rounded-3xl p-4 shadow-glow">
-              <div class="relative aspect-[4/4.3] overflow-hidden rounded-2xl bg-ink-900">
+            <div class="glass shadow-glow relative overflow-hidden rounded-3xl p-4">
+              <div class="bg-ink-900 relative aspect-[4/4.3] overflow-hidden rounded-2xl">
                 <img
                   src={avatarSrc()}
                   alt={props.profile.name}
                   onError={(e) => {
-                    if (!e.currentTarget.src.endsWith("/profile.png")) {
-                      e.currentTarget.src = "/profile.png"
+                    if (e.currentTarget.src !== DEFAULT_PROFILE_AVATAR) {
+                      e.currentTarget.src = DEFAULT_PROFILE_AVATAR
                     }
                   }}
                   class="h-full w-full object-cover object-top"
                 />
-                <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-950/90 via-transparent to-transparent" />
+                <div class="from-ink-950/90 pointer-events-none absolute inset-0 bg-gradient-to-t via-transparent to-transparent" />
                 <div class="absolute right-4 bottom-4 left-4 flex items-end justify-between gap-3">
                   <div>
-                    <div class="font-mono text-[10px] tracking-[0.18em] text-cyan-neon uppercase">
+                    <div class="text-cyan-neon font-mono text-[10px] tracking-[0.18em] uppercase">
                       {dict().hero.portraitNowLabel}
                     </div>
                     <div class="mt-0.5 text-sm font-semibold text-white">
@@ -114,9 +115,7 @@ export function Hero(props: HeroProps) {
                     </div>
                   </div>
                   <Show when={props.profile.available}>
-                    <span class="availability-pill px-2.5 py-1">
-                      OPEN
-                    </span>
+                    <span class="availability-pill px-2.5 py-1">OPEN</span>
                   </Show>
                 </div>
               </div>

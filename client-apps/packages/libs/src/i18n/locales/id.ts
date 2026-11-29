@@ -18,7 +18,8 @@ export const idDict = {
     actionPrimary: "Jelajahi Fitur",
     actionSecondary: "Dokumentasi",
     cardTitle: "Status Workspace",
-    cardDescription: "Semua paket terhubung dalam satu monorepo dengan satu node_modules.",
+    cardDescription:
+      "Semua paket terhubung dalam satu monorepo dengan satu node_modules.",
   },
   admin: {
     badge: "Panel Admin",
@@ -28,7 +29,8 @@ export const idDict = {
     actionPrimary: "Buat Data Baru",
     actionSecondary: "Refresh Status",
     cardTitle: "Ringkasan Operasional",
-    cardDescription: "Contoh utilitas format mata uang, tanggal, dan HTTP client.",
+    cardDescription:
+      "Contoh utilitas format mata uang, tanggal, dan HTTP client.",
     revenueLabel: "Estimasi Pendapatan",
   },
 }

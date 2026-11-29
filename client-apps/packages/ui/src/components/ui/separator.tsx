@@ -15,7 +15,7 @@ export function Separator(props: SeparatorProps) {
       role="separator"
       aria-orientation={orientation()}
       class={cn(
-        "shrink-0 bg-white/10 [.theme-light_&]:bg-slate-200",
+        "shrink-0 bg-white/10 theme-light:bg-slate-200",
         orientation() === "vertical" ? "h-full w-px" : "h-px w-full",
         props.class
       )}

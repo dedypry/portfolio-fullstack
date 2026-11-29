@@ -83,21 +83,21 @@ export function DateTimePicker(props: DateTimePickerProps) {
   const triggerClass = () =>
     cn(
       "h-auto min-h-[42px] w-full justify-between rounded-xl border px-3.5 py-2.5 text-sm font-normal shadow-none",
-      "bg-slate-900/80 text-slate-100 hover:bg-slate-900/90 [.theme-light_&]:border-slate-200 [.theme-light_&]:bg-white/90 [.theme-light_&]:text-slate-900",
+      "bg-slate-900/80 text-slate-100 hover:bg-slate-900/90 theme-light:border-slate-200 theme-light:bg-white/90 theme-light:text-slate-900",
       invalid()
         ? "border-rose-500/70 aria-invalid:border-rose-500/70"
         : "border-white/10",
-      !props.value?.trim() && "text-slate-500 [.theme-light_&]:text-slate-400"
+      !props.value?.trim() && "text-slate-500 theme-light:text-slate-400"
     )
 
   const timeInputClass = () =>
     cn(
-      "w-[7.25rem] shrink-0 rounded-xl border bg-slate-900/80 px-3 py-2.5 text-sm text-slate-100 outline-none transition",
+      "w-[7.25rem] shrink-0 rounded-xl border bg-slate-900/80 px-3 py-2.5 text-sm text-slate-100 transition outline-none",
       "appearance-none [&::-webkit-calendar-picker-indicator]:hidden",
       invalid()
         ? "border-rose-500/70 focus:border-rose-400 focus:ring-2 focus:ring-rose-500/20"
         : "border-white/10 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20",
-      "[.theme-light_&]:border-slate-200 [.theme-light_&]:bg-white/90 [.theme-light_&]:text-slate-900"
+      "theme-light:border-slate-200 theme-light:bg-white/90 theme-light:text-slate-900"
     )
 
   return (
@@ -105,7 +105,7 @@ export function DateTimePicker(props: DateTimePickerProps) {
       <Show when={props.label}>
         <label
           for={props.id}
-          class="text-xs font-medium leading-none text-slate-300 [.theme-light_&]:text-slate-700"
+          class="text-xs leading-none font-medium text-slate-300 theme-light:text-slate-700"
         >
           {props.label}
         </label>
@@ -113,35 +113,35 @@ export function DateTimePicker(props: DateTimePickerProps) {
 
       <div class="flex flex-wrap items-center gap-2">
         <div class="min-w-0 flex-1">
-        <Popover open={open()} onOpenChange={setOpen}>
-          <PopoverTrigger
-            disabled={props.disabled}
-            render={(part) => (
-              <Button
-                {...part}
-                id={props.id}
-                type="button"
-                variant="outline"
-                aria-invalid={invalid() ? "true" : undefined}
-                class={triggerClass()}
+          <Popover open={open()} onOpenChange={setOpen}>
+            <PopoverTrigger
+              disabled={props.disabled}
+              render={(part) => (
+                <Button
+                  {...part}
+                  id={props.id}
+                  type="button"
+                  variant="outline"
+                  aria-invalid={invalid() ? "true" : undefined}
+                  class={triggerClass()}
+                />
+              )}
+            >
+              <span class="truncate">{displayLabel()}</span>
+              <ChevronDownIcon />
+            </PopoverTrigger>
+            <PopoverContent class="w-auto p-0" align="start">
+              <Calendar
+                value={parts().date}
+                defaultMonth={defaultMonth()}
+                onValueChange={(selection) => {
+                  if (typeof selection !== "string") return
+                  emit(selection, parts().time)
+                  setOpen(false)
+                }}
               />
-            )}
-          >
-            <span class="truncate">{displayLabel()}</span>
-            <ChevronDownIcon />
-          </PopoverTrigger>
-          <PopoverContent class="w-auto p-0" align="start">
-            <Calendar
-              value={parts().date}
-              defaultMonth={defaultMonth()}
-              onValueChange={(selection) => {
-                if (typeof selection !== "string") return
-                emit(selection, parts().time)
-                setOpen(false)
-              }}
-            />
-          </PopoverContent>
-        </Popover>
+            </PopoverContent>
+          </Popover>
         </div>
 
         <input
@@ -153,8 +153,7 @@ export function DateTimePicker(props: DateTimePickerProps) {
           aria-label="Publish time"
           onInput={(e: InputEvent & { currentTarget: HTMLInputElement }) => {
             const time = e.currentTarget.value.slice(0, 5) || "09:00"
-            const date =
-              parts().date ?? new Date().toISOString().slice(0, 10)
+            const date = parts().date ?? new Date().toISOString().slice(0, 10)
             emit(date, time)
           }}
         />
@@ -178,7 +177,7 @@ export function DateTimePicker(props: DateTimePickerProps) {
       </Show>
 
       <Show when={props.errorMessage}>
-        <p class="text-xs font-medium text-rose-400 [.theme-light_&]:text-rose-600">
+        <p class="text-xs font-medium text-rose-400 theme-light:text-rose-600">
           {props.errorMessage}
         </p>
       </Show>

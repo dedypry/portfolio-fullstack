@@ -89,7 +89,7 @@ export function MaskInput(props: MaskInputProps) {
       <Show when={props.label}>
         <label
           for={inputId()}
-          class="text-xs font-medium leading-none text-slate-300 [.theme-light_&]:text-slate-700"
+          class="text-xs leading-none font-medium text-slate-300 theme-light:text-slate-700"
         >
           {props.label}
           <Show when={props.required}>
@@ -100,7 +100,7 @@ export function MaskInput(props: MaskInputProps) {
 
       <div class="relative">
         <Show when={resolvedPrefix()}>
-          <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 select-none text-xs font-semibold text-slate-400">
+          <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-xs font-semibold text-slate-400 select-none">
             {resolvedPrefix()}
           </span>
         </Show>
@@ -117,7 +117,7 @@ export function MaskInput(props: MaskInputProps) {
           onInput={handleInput}
           onBlur={props.onBlur}
           class={cn(
-            "w-full rounded-xl border bg-slate-900/80 px-3.5 py-2.5 text-sm text-slate-100 outline-none transition placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50 [.theme-light_&]:border-slate-200 [.theme-light_&]:bg-white/90 [.theme-light_&]:text-slate-900",
+            "w-full rounded-xl border bg-slate-900/80 px-3.5 py-2.5 text-sm text-slate-100 transition outline-none placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50 theme-light:border-slate-200 theme-light:bg-white/90 theme-light:text-slate-900",
             invalid()
               ? "border-rose-500/70 focus:border-rose-400 focus:ring-2 focus:ring-rose-500/20"
               : "border-white/10 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20",
@@ -132,7 +132,7 @@ export function MaskInput(props: MaskInputProps) {
       </Show>
 
       <Show when={props.errorMessage}>
-        <p class="text-xs font-medium text-rose-400 [.theme-light_&]:text-rose-600">
+        <p class="text-xs font-medium text-rose-400 theme-light:text-rose-600">
           {props.errorMessage}
         </p>
       </Show>

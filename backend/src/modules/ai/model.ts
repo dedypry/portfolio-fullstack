@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod"
 
 export const FIELD_TYPES = [
   "project.name",
@@ -17,12 +17,12 @@ export const FIELD_TYPES = [
   "profile.tagline",
   "profile.description",
   "freeform",
-] as const;
+] as const
 
-export type FieldType = (typeof FIELD_TYPES)[number];
+export type FieldType = (typeof FIELD_TYPES)[number]
 
-const langSchema = z.enum(["en", "id"]);
-const fieldTypeSchema = z.enum(FIELD_TYPES);
+const langSchema = z.enum(["en", "id"])
+const fieldTypeSchema = z.enum(FIELD_TYPES)
 
 export const aiAssistBodySchema = z.discriminatedUnion("action", [
   z.object({
@@ -46,13 +46,13 @@ export const aiAssistBodySchema = z.discriminatedUnion("action", [
       .record(z.string(), z.union([z.string(), z.array(z.string())]).optional())
       .optional(),
   }),
-]);
+])
 
-export type AiAssistInput = z.infer<typeof aiAssistBodySchema>;
+export type AiAssistInput = z.infer<typeof aiAssistBodySchema>
 
 export interface ModerationVerdict {
-  approved: boolean;
-  severity?: "low" | "high";
-  reason?: string;
-  recommendation: "APPROVE" | "REJECT" | "SPAM";
+  approved: boolean
+  severity?: "low" | "high"
+  reason?: string
+  recommendation: "APPROVE" | "REJECT" | "SPAM"
 }

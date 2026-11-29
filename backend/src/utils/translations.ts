@@ -1,4 +1,4 @@
-import type { Language, Translations } from "../db/schema";
+import type { Language, Translations } from "../db/schema"
 
 export type {
   BlogTx,
@@ -9,16 +9,16 @@ export type {
   ProjectTx,
   SkillGroupTx,
   Translations,
-} from "../db/schema";
+} from "../db/schema"
 
-export const SUPPORTED_LANGUAGES: readonly Language[] = ["en", "id"];
+export const SUPPORTED_LANGUAGES: readonly Language[] = ["en", "id"]
 
 export function isLanguage(value: unknown): value is Language {
-  return value === "en" || value === "id";
+  return value === "en" || value === "id"
 }
 
 export function resolveLanguage(value: unknown): Language {
-  return value === "id" ? "id" : "en";
+  return value === "id" ? "id" : "en"
 }
 
 export function pickT<T>(
@@ -26,7 +26,7 @@ export function pickT<T>(
   lang: Language,
   fallback: T
 ): T {
-  if (!translations || typeof translations !== "object") return fallback;
-  const tx = translations as Partial<Translations<T>>;
-  return tx[lang] ?? tx.en ?? fallback;
+  if (!translations || typeof translations !== "object") return fallback
+  const tx = translations as Partial<Translations<T>>
+  return tx[lang] ?? tx.en ?? fallback
 }

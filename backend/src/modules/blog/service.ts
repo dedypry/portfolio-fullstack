@@ -1,44 +1,72 @@
-import { and, asc, count, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
-import { db } from "../../db";
-import { blogs, comments, users, type BlogTx } from "../../db/schema";
-import { ServiceError } from "../../utils/errors";
+import { and, asc, count, desc, eq, gte, lte, ne, sql } from "drizzle-orm"
+import { db } from "../../db"
 import {
-  blogChannel,
-  getPusherServer,
-  PUSHER_EVENTS,
-} from "../../utils/pusher";
-import { pickT, type Language } from "../../utils/translations";
-import { AiService } from "../ai/service";
+  blogCategories,
+  blogs,
+  comments,
+  users,
+  type BlogTx,
+} from "../../db/schema"
+import { ServiceError } from "../../utils/errors"
+import { blogChannel, getPusherServer, PUSHER_EVENTS } from "../../utils/pusher"
+import { pickT, type Language } from "../../utils/translations"
+import { AiService } from "../ai/service"
 import type {
+  AdminBlogCategory,
+  BlogCategoryInput,
   BlogDetail,
   BlogInput,
   BlogListItem,
   CommentNode,
   CommentSubmitInput,
-} from "./model";
+} from "./model"
 
-const RATE_WINDOW_MS = 60 * 60 * 1000;
-const RATE_MAX = 5;
+function slugifyCategory(name: string): string {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+}
+
+function serializeBlogCategory(
+  row: typeof blogCategories.$inferSelect
+): AdminBlogCategory {
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    parentId: row.parentId,
+    order: row.order,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }
+}
+
+const RATE_WINDOW_MS = 60 * 60 * 1000
+const RATE_MAX = 5
 
 function computeReadingMinutes(html: string): number {
-  const plain = html.replace(/<[^>]+>/g, " ").trim();
-  const words = plain ? plain.split(/\s+/).length : 0;
-  return Math.max(1, Math.round(words / 200));
+  const plain = html.replace(/<[^>]+>/g, " ").trim()
+  const words = plain ? plain.split(/\s+/).length : 0
+  return Math.max(1, Math.round(words / 200))
 }
 
 function buildCommentTree(
   rows: {
-    id: string;
-    parentId: string | null;
-    authorName: string;
-    authorWebsite: string | null;
-    body: string;
-    createdAt: Date;
-    isAiReply: boolean;
+    id: string
+    parentId: string | null
+    authorName: string
+    authorWebsite: string | null
+    body: string
+    createdAt: Date
+    isAiReply: boolean
   }[]
 ): CommentNode[] {
-  const byId = new Map<string, CommentNode>();
-  const roots: CommentNode[] = [];
+  const byId = new Map<string, CommentNode>()
+  const roots: CommentNode[] = []
 
   for (const row of rows) {
     byId.set(row.id, {
@@ -50,29 +78,29 @@ function buildCommentTree(
       createdAt: row.createdAt.toISOString(),
       isAiReply: row.isAiReply,
       replies: [],
-    });
+    })
   }
 
   for (const row of rows) {
-    const node = byId.get(row.id)!;
+    const node = byId.get(row.id)!
     if (row.parentId && byId.has(row.parentId)) {
-      byId.get(row.parentId)!.replies.push(node);
+      byId.get(row.parentId)!.replies.push(node)
     } else {
-      roots.push(node);
+      roots.push(node)
     }
   }
 
-  return roots;
+  return roots
 }
 
 function publicCommentPayload(c: {
-  id: string;
-  parentId: string | null;
-  authorName: string;
-  authorWebsite: string | null;
-  body: string;
-  createdAt: Date;
-  isAiReply: boolean;
+  id: string
+  parentId: string | null
+  authorName: string
+  authorWebsite: string | null
+  body: string
+  createdAt: Date
+  isAiReply: boolean
 }) {
   return {
     id: c.id,
@@ -82,7 +110,7 @@ function publicCommentPayload(c: {
     body: c.body,
     createdAt: c.createdAt.toISOString(),
     isAiReply: c.isAiReply,
-  };
+  }
 }
 
 export abstract class BlogService {
@@ -90,14 +118,14 @@ export abstract class BlogService {
 
   static async getPublishedBlogs(lang: Language): Promise<BlogListItem[]> {
     try {
-      const now = new Date();
+      const now = new Date()
       const rows = await db
         .select()
         .from(blogs)
         .where(and(eq(blogs.status, "PUBLISHED"), lte(blogs.publishedAt, now)))
-        .orderBy(desc(blogs.publishedAt));
+        .orderBy(desc(blogs.publishedAt))
 
-      if (rows.length === 0) return [];
+      if (rows.length === 0) return []
 
       const approvedCounts = await db
         .select({
@@ -106,18 +134,18 @@ export abstract class BlogService {
         })
         .from(comments)
         .where(eq(comments.status, "APPROVED"))
-        .groupBy(comments.blogId);
+        .groupBy(comments.blogId)
 
       const countMap = new Map(
         approvedCounts.map((r) => [r.blogId, Number(r.total)])
-      );
+      )
 
       return rows.map((b) => {
         const tx = pickT<BlogTx>(b.translations, lang, {
           title: "",
           excerpt: "",
           content: "",
-        });
+        })
         return {
           id: b.id,
           slug: b.slug,
@@ -131,13 +159,13 @@ export abstract class BlogService {
           favoriteCount: b.favoriteCount,
           shareCount: b.shareCount,
           commentCount: countMap.get(b.id) ?? 0,
-        };
-      });
+        }
+      })
     } catch (err) {
       if (process.env.NODE_ENV !== "production") {
-        console.warn("[blog.getPublishedBlogs] DB query failed:", err);
+        console.warn("[blog.getPublishedBlogs] DB query failed:", err)
       }
-      return [];
+      return []
     }
   }
 
@@ -163,21 +191,21 @@ export abstract class BlogService {
       .from(blogs)
       .leftJoin(users, eq(blogs.authorId, users.id))
       .where(eq(blogs.slug, slug))
-      .limit(1);
+      .limit(1)
 
-    const blog = rows[0];
-    if (!blog || blog.status !== "PUBLISHED") return null;
+    const blog = rows[0]
+    if (!blog || blog.status !== "PUBLISHED") return null
 
     const [commentAgg] = await db
       .select({ total: count() })
       .from(comments)
-      .where(and(eq(comments.blogId, blog.id), eq(comments.status, "APPROVED")));
+      .where(and(eq(comments.blogId, blog.id), eq(comments.status, "APPROVED")))
 
     const tx = pickT<BlogTx>(blog.translations, lang, {
       title: "",
       excerpt: "",
       content: "",
-    });
+    })
 
     return {
       id: blog.id,
@@ -194,7 +222,7 @@ export abstract class BlogService {
       favoriteCount: blog.favoriteCount,
       shareCount: blog.shareCount,
       commentCount: Number(commentAgg?.total ?? 0),
-    };
+    }
   }
 
   static async getPublishedBlogStub(slug: string) {
@@ -206,11 +234,11 @@ export abstract class BlogService {
         viewCount: true,
         favoriteCount: true,
       },
-    });
+    })
     if (!blog || blog.status !== "PUBLISHED") {
-      throw new ServiceError(404, "Not found");
+      throw new ServiceError(404, "Not found")
     }
-    return blog;
+    return blog
   }
 
   static async incrementViewCount(blogId: string): Promise<number> {
@@ -218,8 +246,8 @@ export abstract class BlogService {
       .update(blogs)
       .set({ viewCount: sql`${blogs.viewCount} + 1` })
       .where(eq(blogs.id, blogId))
-      .returning({ viewCount: blogs.viewCount });
-    return updated?.viewCount ?? 0;
+      .returning({ viewCount: blogs.viewCount })
+    return updated?.viewCount ?? 0
   }
 
   static async updateFavoriteCount(
@@ -234,18 +262,18 @@ export abstract class BlogService {
           : sql`GREATEST(${blogs.favoriteCount} - 1, 0)`,
       })
       .where(eq(blogs.id, blogId))
-      .returning({ favoriteCount: blogs.favoriteCount });
-    return updated?.favoriteCount ?? 0;
+      .returning({ favoriteCount: blogs.favoriteCount })
+    return updated?.favoriteCount ?? 0
   }
 
   static async incrementShareCount(slug: string): Promise<number> {
-    const blog = await this.getPublishedBlogStub(slug);
+    const blog = await this.getPublishedBlogStub(slug)
     const [updated] = await db
       .update(blogs)
       .set({ shareCount: sql`${blogs.shareCount} + 1` })
       .where(eq(blogs.id, blog.id))
-      .returning({ shareCount: blogs.shareCount });
-    return updated?.shareCount ?? 0;
+      .returning({ shareCount: blogs.shareCount })
+    return updated?.shareCount ?? 0
   }
 
   static async getApprovedComments(blogId: string): Promise<CommentNode[]> {
@@ -261,27 +289,27 @@ export abstract class BlogService {
       })
       .from(comments)
       .where(and(eq(comments.blogId, blogId), eq(comments.status, "APPROVED")))
-      .orderBy(asc(comments.createdAt));
+      .orderBy(asc(comments.createdAt))
 
-    return buildCommentTree(rows);
+    return buildCommentTree(rows)
   }
 
   static async submitComment(args: {
-    slug: string;
-    input: CommentSubmitInput;
-    sessionId: string;
-    ipHash: string;
-    userAgent: string | null;
+    slug: string
+    input: CommentSubmitInput
+    sessionId: string
+    ipHash: string
+    userAgent: string | null
   }) {
-    const blog = await this.getPublishedBlogStub(args.slug);
+    const blog = await this.getPublishedBlogStub(args.slug)
 
     if (args.input.parentId) {
       const parent = await db.query.comments.findFirst({
         where: eq(comments.id, args.input.parentId),
         columns: { blogId: true },
-      });
+      })
       if (!parent || parent.blogId !== blog.id) {
-        throw new ServiceError(400, "Reply target not found");
+        throw new ServiceError(400, "Reply target not found")
       }
     }
 
@@ -293,13 +321,13 @@ export abstract class BlogService {
           eq(comments.sessionId, args.sessionId),
           gte(comments.createdAt, new Date(Date.now() - RATE_WINDOW_MS))
         )
-      );
+      )
 
     if (Number(recentRes?.total ?? 0) >= RATE_MAX) {
       throw new ServiceError(
         429,
         "You're commenting a bit fast. Take a breath and try again in a few minutes."
-      );
+      )
     }
 
     const [created] = await db
@@ -316,13 +344,13 @@ export abstract class BlogService {
         ipHash: args.ipHash,
         userAgent: args.userAgent,
       })
-      .returning();
+      .returning()
 
     if (!created) {
-      throw new ServiceError(500, "Failed to save comment");
+      throw new ServiceError(500, "Failed to save comment")
     }
 
-    const lang = args.input.lang ?? AiService.detectLanguage(created.body);
+    const lang = args.input.lang ?? AiService.detectLanguage(created.body)
 
     if (process.env.OPENAI_API_KEY) {
       void this.runModerationAndReply({
@@ -331,8 +359,8 @@ export abstract class BlogService {
         slug: args.slug,
         lang,
       }).catch((err) => {
-        console.error("[blog.comments] background AI work failed:", err);
-      });
+        console.error("[blog.comments] background AI work failed:", err)
+      })
     }
 
     return {
@@ -341,30 +369,30 @@ export abstract class BlogService {
       message: process.env.OPENAI_API_KEY
         ? "Thanks! Your comment is being reviewed by our AI moderator and will appear in a moment."
         : "Thanks! Your comment has been submitted and is awaiting moderation.",
-    };
+    }
   }
 
   private static async runModerationAndReply(args: {
-    commentId: string;
-    blogId: string;
-    slug: string;
-    lang: Language;
+    commentId: string
+    blogId: string
+    slug: string
+    lang: Language
   }) {
     const comment = await db.query.comments.findFirst({
       where: eq(comments.id, args.commentId),
-    });
-    if (!comment) return;
+    })
+    if (!comment) return
 
-    const verdict = await AiService.moderateComment(comment.body, args.lang);
-    const channel = blogChannel(args.slug);
-    const pusher = getPusherServer();
+    const verdict = await AiService.moderateComment(comment.body, args.lang)
+    const channel = blogChannel(args.slug)
+    const pusher = getPusherServer()
 
     if (!verdict.approved) {
-      const status = verdict.recommendation === "SPAM" ? "SPAM" : "REJECTED";
+      const status = verdict.recommendation === "SPAM" ? "SPAM" : "REJECTED"
       await db
         .update(comments)
         .set({ status })
-        .where(eq(comments.id, args.commentId));
+        .where(eq(comments.id, args.commentId))
 
       if (pusher) {
         await pusher
@@ -377,19 +405,19 @@ export abstract class BlogService {
                 : "Your comment didn't pass automated moderation."),
           })
           .catch((err) => {
-            console.warn("[pusher] rejection broadcast failed:", err);
-          });
+            console.warn("[pusher] rejection broadcast failed:", err)
+          })
       }
-      return;
+      return
     }
 
     const [approved] = await db
       .update(comments)
       .set({ status: "APPROVED" })
       .where(eq(comments.id, args.commentId))
-      .returning();
+      .returning()
 
-    if (!approved) return;
+    if (!approved) return
 
     if (pusher) {
       await pusher
@@ -399,11 +427,11 @@ export abstract class BlogService {
           publicCommentPayload(approved)
         )
         .catch((err) => {
-          console.warn("[pusher] new-comment broadcast failed:", err);
-        });
+          console.warn("[pusher] new-comment broadcast failed:", err)
+        })
     }
 
-    if (approved.isAiReply) return;
+    if (approved.isAiReply) return
 
     const blogRows = await db
       .select({
@@ -413,21 +441,21 @@ export abstract class BlogService {
       .from(blogs)
       .leftJoin(users, eq(blogs.authorId, users.id))
       .where(eq(blogs.id, args.blogId))
-      .limit(1);
+      .limit(1)
 
-    const blog = blogRows[0];
-    if (!blog) return;
+    const blog = blogRows[0]
+    if (!blog) return
 
     const blogTx = pickT<BlogTx>(blog.translations, args.lang, {
       title: "",
       excerpt: "",
       content: "",
-    });
+    })
 
-    const profile = await db.query.profiles.findFirst();
-    const authorName = profile?.name ?? blog.authorName ?? "Dedy";
-    const authorEmail = profile?.email ?? "ai@dedypry.site";
-    const authorWebsite = profile?.linkedin ?? null;
+    const profile = await db.query.profiles.findFirst()
+    const authorName = profile?.name ?? blog.authorName ?? "Dedy"
+    const authorEmail = profile?.email ?? "ai@dedypry.site"
+    const authorWebsite = profile?.linkedin ?? null
 
     const replyText = await AiService.generateBlogReply({
       blog: {
@@ -438,9 +466,9 @@ export abstract class BlogService {
       },
       comment: { authorName: approved.authorName, body: approved.body },
       lang: args.lang,
-    });
+    })
 
-    if (!replyText) return;
+    if (!replyText) return
 
     const [aiReply] = await db
       .insert(comments)
@@ -458,7 +486,7 @@ export abstract class BlogService {
         ipHash: null,
         userAgent: null,
       })
-      .returning();
+      .returning()
 
     if (aiReply && pusher) {
       await pusher
@@ -468,55 +496,120 @@ export abstract class BlogService {
           publicCommentPayload(aiReply)
         )
         .catch((err) => {
-          console.warn("[pusher] AI reply broadcast failed:", err);
-        });
+          console.warn("[pusher] AI reply broadcast failed:", err)
+        })
     }
   }
 
   /* ─── Admin Blogs ───────────────────────────────────────── */
 
-  static async listAdminBlogs() {
-    const rows = await db
-      .select()
-      .from(blogs)
-      .orderBy(desc(blogs.updatedAt));
+  static async listAdminBlogs(opts: { page: number; pageSize: number }) {
+    const page = Math.max(1, opts.page)
+    const pageSize = Math.min(50, Math.max(1, opts.pageSize))
+    const offset = (page - 1) * pageSize
 
-    const commentCounts = await db
-      .select({ blogId: comments.blogId, total: count() })
-      .from(comments)
-      .groupBy(comments.blogId);
+    const [rows, totalRow, commentCounts] = await Promise.all([
+      db
+        .select({
+          blog: blogs,
+          categoryName: blogCategories.name,
+        })
+        .from(blogs)
+        .leftJoin(blogCategories, eq(blogs.categoryId, blogCategories.id))
+        .orderBy(desc(blogs.updatedAt))
+        .limit(pageSize)
+        .offset(offset),
+      db.select({ total: count() }).from(blogs),
+      db
+        .select({ blogId: comments.blogId, total: count() })
+        .from(comments)
+        .groupBy(comments.blogId),
+    ])
+
+    const total = Number(totalRow[0]?.total ?? 0)
+    const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
     const countMap = new Map(
       commentCounts.map((r) => [r.blogId, Number(r.total)])
-    );
+    )
 
-    return rows.map((row) => ({
-      ...row,
-      commentCount: countMap.get(row.id) ?? 0,
-    }));
+    const items = rows.map((row) => ({
+      ...row.blog,
+      categoryName: row.categoryName ?? null,
+      publishedAt: row.blog.publishedAt
+        ? row.blog.publishedAt.toISOString()
+        : null,
+      createdAt: row.blog.createdAt.toISOString(),
+      updatedAt: row.blog.updatedAt.toISOString(),
+      commentCount: countMap.get(row.blog.id) ?? 0,
+    }))
+
+    return { items, total, page, pageSize, totalPages }
+  }
+
+  static async updateBlogStatus(
+    id: string,
+    status: "DRAFT" | "PUBLISHED" | "ARCHIVED"
+  ) {
+    const existing = await db.query.blogs.findFirst({
+      where: eq(blogs.id, id),
+    })
+    if (!existing) throw new ServiceError(404, "Not found")
+
+    const publishedAt =
+      status === "PUBLISHED" ? (existing.publishedAt ?? new Date()) : null
+
+    const [item] = await db
+      .update(blogs)
+      .set({ status, publishedAt })
+      .where(eq(blogs.id, id))
+      .returning()
+
+    if (!item) throw new ServiceError(404, "Not found")
+
+    return {
+      ...item,
+      publishedAt: item.publishedAt ? item.publishedAt.toISOString() : null,
+      createdAt: item.createdAt.toISOString(),
+      updatedAt: item.updatedAt.toISOString(),
+    }
   }
 
   static async getAdminBlog(id: string) {
     const item = await db.query.blogs.findFirst({
       where: eq(blogs.id, id),
-    });
-    if (!item) throw new ServiceError(404, "Not found");
-    return item;
+    })
+    if (!item) throw new ServiceError(404, "Not found")
+    return {
+      ...item,
+      publishedAt: item.publishedAt ? item.publishedAt.toISOString() : null,
+      createdAt: item.createdAt.toISOString(),
+      updatedAt: item.updatedAt.toISOString(),
+    }
   }
 
   static async createBlog(input: BlogInput, authorId: string) {
     const exists = await db.query.blogs.findFirst({
       where: eq(blogs.slug, input.slug),
       columns: { id: true },
-    });
+    })
     if (exists) {
-      throw new ServiceError(409, `Slug "${input.slug}" already exists.`);
+      throw new ServiceError(409, `Slug "${input.slug}" already exists.`)
+    }
+
+    if (input.categoryId) {
+      const cat = await db.query.blogCategories.findFirst({
+        where: eq(blogCategories.id, input.categoryId),
+        columns: { id: true },
+      })
+      if (!cat) throw new ServiceError(400, "Category not found")
     }
 
     const [item] = await db
       .insert(blogs)
       .values({
         slug: input.slug,
+        categoryId: input.categoryId ?? null,
         status: input.status,
         publishedAt:
           input.status === "PUBLISHED"
@@ -530,24 +623,33 @@ export abstract class BlogService {
         translations: input.translations,
         authorId,
       })
-      .returning();
+      .returning()
 
-    return item!;
+    return item!
   }
 
   static async updateBlog(id: string, input: BlogInput) {
     const conflict = await db.query.blogs.findFirst({
       where: and(eq(blogs.slug, input.slug), ne(blogs.id, id)),
       columns: { id: true },
-    });
+    })
     if (conflict) {
-      throw new ServiceError(409, `Slug "${input.slug}" already exists.`);
+      throw new ServiceError(409, `Slug "${input.slug}" already exists.`)
+    }
+
+    if (input.categoryId) {
+      const cat = await db.query.blogCategories.findFirst({
+        where: eq(blogCategories.id, input.categoryId),
+        columns: { id: true },
+      })
+      if (!cat) throw new ServiceError(400, "Category not found")
     }
 
     const [item] = await db
       .update(blogs)
       .set({
         slug: input.slug,
+        categoryId: input.categoryId ?? null,
         status: input.status,
         publishedAt:
           input.status === "PUBLISHED"
@@ -561,18 +663,159 @@ export abstract class BlogService {
         translations: input.translations,
       })
       .where(eq(blogs.id, id))
-      .returning();
+      .returning()
 
-    if (!item) throw new ServiceError(404, "Not found");
-    return item;
+    if (!item) throw new ServiceError(404, "Not found")
+    return item
   }
 
   static async deleteBlog(id: string) {
     const [deleted] = await db
       .delete(blogs)
       .where(eq(blogs.id, id))
-      .returning({ id: blogs.id });
-    if (!deleted) throw new ServiceError(404, "Not found");
+      .returning({ id: blogs.id })
+    if (!deleted) throw new ServiceError(404, "Not found")
+  }
+
+  /* ─── Admin Blog Categories ─────────────────────────────── */
+
+  static async listAdminBlogCategories(): Promise<AdminBlogCategory[]> {
+    const rows = await db
+      .select()
+      .from(blogCategories)
+      .orderBy(asc(blogCategories.order), asc(blogCategories.name))
+    return rows.map(serializeBlogCategory)
+  }
+
+  static async createBlogCategory(
+    input: BlogCategoryInput
+  ): Promise<AdminBlogCategory> {
+    const slug = input.slug?.trim() || slugifyCategory(input.name)
+    if (!slug) throw new ServiceError(400, "Invalid category slug")
+
+    const slugTaken = await db.query.blogCategories.findFirst({
+      where: eq(blogCategories.slug, slug),
+      columns: { id: true },
+    })
+    if (slugTaken) {
+      throw new ServiceError(409, `Slug "${slug}" already exists.`)
+    }
+
+    if (input.parentId) {
+      const parent = await db.query.blogCategories.findFirst({
+        where: eq(blogCategories.id, input.parentId),
+        columns: { id: true },
+      })
+      if (!parent) throw new ServiceError(400, "Parent category not found")
+    }
+
+    const [item] = await db
+      .insert(blogCategories)
+      .values({
+        name: input.name.trim(),
+        slug,
+        parentId: input.parentId ?? null,
+        order: input.order ?? 0,
+      })
+      .returning()
+
+    return serializeBlogCategory(item!)
+  }
+
+  static async updateBlogCategory(
+    id: string,
+    input: BlogCategoryInput
+  ): Promise<AdminBlogCategory> {
+    const existing = await db.query.blogCategories.findFirst({
+      where: eq(blogCategories.id, id),
+    })
+    if (!existing) throw new ServiceError(404, "Not found")
+
+    const slug = input.slug?.trim() || slugifyCategory(input.name)
+    if (!slug) throw new ServiceError(400, "Invalid category slug")
+
+    const slugConflict = await db.query.blogCategories.findFirst({
+      where: and(eq(blogCategories.slug, slug), ne(blogCategories.id, id)),
+      columns: { id: true },
+    })
+    if (slugConflict) {
+      throw new ServiceError(409, `Slug "${slug}" already exists.`)
+    }
+
+    const parentId = input.parentId ?? null
+    if (parentId) {
+      if (parentId === id) {
+        throw new ServiceError(400, "Category cannot be its own parent")
+      }
+      const parent = await db.query.blogCategories.findFirst({
+        where: eq(blogCategories.id, parentId),
+        columns: { id: true },
+      })
+      if (!parent) throw new ServiceError(400, "Parent category not found")
+
+      let cursor: string | null = parentId
+      const guard = new Set<string>()
+      while (cursor) {
+        if (cursor === id) {
+          throw new ServiceError(400, "Circular parent reference")
+        }
+        if (guard.has(cursor)) break
+        guard.add(cursor)
+        const row = await db.query.blogCategories.findFirst({
+          where: eq(blogCategories.id, cursor),
+          columns: { parentId: true },
+        })
+        cursor = row?.parentId ?? null
+      }
+    }
+
+    const [item] = await db
+      .update(blogCategories)
+      .set({
+        name: input.name.trim(),
+        slug,
+        parentId,
+        order: input.order ?? existing.order,
+      })
+      .where(eq(blogCategories.id, id))
+      .returning()
+
+    if (!item) throw new ServiceError(404, "Not found")
+    return serializeBlogCategory(item)
+  }
+
+  static async deleteBlogCategory(id: string) {
+    const existing = await db.query.blogCategories.findFirst({
+      where: eq(blogCategories.id, id),
+      columns: { id: true },
+    })
+    if (!existing) throw new ServiceError(404, "Not found")
+
+    const [child] = await db
+      .select({ id: blogCategories.id })
+      .from(blogCategories)
+      .where(eq(blogCategories.parentId, id))
+      .limit(1)
+    if (child) {
+      throw new ServiceError(
+        409,
+        "Remove or reassign child categories before deleting."
+      )
+    }
+
+    const [inUse] = await db
+      .select({ id: blogs.id })
+      .from(blogs)
+      .where(eq(blogs.categoryId, id))
+      .limit(1)
+    if (inUse) {
+      throw new ServiceError(
+        409,
+        "Category is assigned to blog posts. Reassign posts first."
+      )
+    }
+
+    await db.delete(blogCategories).where(eq(blogCategories.id, id))
   }
 
   /* ─── Admin Comments ────────────────────────────────────── */
@@ -584,7 +827,7 @@ export abstract class BlogService {
       statusFilter === "REJECTED" ||
       statusFilter === "SPAM"
         ? statusFilter
-        : null;
+        : null
 
     const rows = await db
       .select({
@@ -605,7 +848,7 @@ export abstract class BlogService {
       .from(comments)
       .leftJoin(blogs, eq(comments.blogId, blogs.id))
       .where(validStatus ? eq(comments.status, validStatus) : undefined)
-      .orderBy(desc(comments.createdAt));
+      .orderBy(desc(comments.createdAt))
 
     return rows.map((row) => ({
       id: row.id,
@@ -621,7 +864,7 @@ export abstract class BlogService {
       isAiReply: row.isAiReply,
       aiModel: row.aiModel,
       createdAt: row.createdAt.toISOString(),
-    }));
+    }))
   }
 
   static async updateCommentStatus(
@@ -632,16 +875,16 @@ export abstract class BlogService {
       .update(comments)
       .set({ status })
       .where(eq(comments.id, id))
-      .returning();
-    if (!updated) throw new ServiceError(404, "Not found");
-    return updated;
+      .returning()
+    if (!updated) throw new ServiceError(404, "Not found")
+    return updated
   }
 
   static async deleteComment(id: string) {
     const [deleted] = await db
       .delete(comments)
       .where(eq(comments.id, id))
-      .returning({ id: comments.id });
-    if (!deleted) throw new ServiceError(404, "Not found");
+      .returning({ id: comments.id })
+    if (!deleted) throw new ServiceError(404, "Not found")
   }
 }

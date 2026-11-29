@@ -3,21 +3,13 @@ import { createMemo, createStore, snapshot, type StoreSetter } from "solid-js"
 import * as v from "valibot"
 
 type Primitive =
-  | string
-  | number
-  | boolean
-  | bigint
-  | symbol
-  | null
-  | undefined
-  | Date
+  string | number | boolean | bigint | symbol | null | undefined | Date
 
 export type FieldPath<T> = T extends Primitive | readonly unknown[]
   ? never
   : {
       [K in keyof T & string]: NonNullable<T[K]> extends
-        | Primitive
-        | readonly unknown[]
+        Primitive | readonly unknown[]
         ? K
         : K | `${K}.${FieldPath<NonNullable<T[K]>>}`
     }[keyof T & string]

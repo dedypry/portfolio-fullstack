@@ -78,8 +78,9 @@ const emptyExperience = (): ExperienceFormValues => ({
   },
 })
 
-export function ExperienceFormPage(props: { id?: string }) {
+export function ExperienceFormPage(props: { id?: string; listHref?: string }) {
   const router = useRouter()
+  const listHref = () => props.listHref ?? "/profile/experience"
   const isEdit = () => Boolean(props.id)
 
   const [loading, setLoading] = createSignal(Boolean(props.id))
@@ -163,7 +164,7 @@ export function ExperienceFormPage(props: { id?: string }) {
       } else {
         await createAdminExperience(payload)
       }
-      router.navigate("/experiences")
+      router.navigate(listHref())
     } catch (err) {
       setFormError(getErrorMessage(err, "Failed to save experience"))
     }
@@ -174,8 +175,8 @@ export function ExperienceFormPage(props: { id?: string }) {
       <PageHeader
         title={isEdit() ? "Edit experience" : "New experience"}
         actions={
-          <LinkButton href="/experiences" variant="secondary">
-            Back to experiences
+          <LinkButton href={listHref()} variant="secondary">
+            Back to experience
           </LinkButton>
         }
       />
@@ -276,8 +277,8 @@ export function ExperienceFormPage(props: { id?: string }) {
             <Show when={hasOtherLangErrors()}>
               <Alert variant="warning">
                 <AlertDescription class="text-xs">
-                  Please check required fields in {otherLang().toUpperCase()} tab as
-                  well.
+                  Please check required fields in {otherLang().toUpperCase()}{" "}
+                  tab as well.
                 </AlertDescription>
               </Alert>
             </Show>
@@ -319,7 +320,11 @@ export function ExperienceFormPage(props: { id?: string }) {
                   <HighlightsInput
                     values={field.value}
                     onChange={(next) =>
-                      setValue(expForm, `translations.${lang()}.highlights`, next)
+                      setValue(
+                        expForm,
+                        `translations.${lang()}.highlights`,
+                        next
+                      )
                     }
                   />
                   <Show when={field.error}>

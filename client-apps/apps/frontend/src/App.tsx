@@ -1,4 +1,11 @@
-import { Match, Switch, createEffect, createMemo, createSignal, onSettled } from "solid-js"
+import {
+  Match,
+  Switch,
+  createEffect,
+  createMemo,
+  createSignal,
+  onSettled,
+} from "solid-js"
 import {
   Link,
   RouterProvider,

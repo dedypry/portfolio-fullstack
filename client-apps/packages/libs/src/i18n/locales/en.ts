@@ -19,7 +19,8 @@ export const enDict: Dictionary = {
     actionPrimary: "Explore Features",
     actionSecondary: "Documentation",
     cardTitle: "Workspace Status",
-    cardDescription: "All packages are linked in a monorepo with a single root node_modules.",
+    cardDescription:
+      "All packages are linked in a monorepo with a single root node_modules.",
   },
   admin: {
     badge: "Admin Panel",
@@ -29,7 +30,8 @@ export const enDict: Dictionary = {
     actionPrimary: "Create Entry",
     actionSecondary: "Refresh Status",
     cardTitle: "Operational Summary",
-    cardDescription: "Example currency/date format utilities and shared HTTP client.",
+    cardDescription:
+      "Example currency/date format utilities and shared HTTP client.",
     revenueLabel: "Estimated Revenue",
   },
 }

@@ -67,8 +67,9 @@ const emptyEducation = (): EducationFormValues => ({
   },
 })
 
-export function EducationFormPage(props: { id?: string }) {
+export function EducationFormPage(props: { id?: string; listHref?: string }) {
   const router = useRouter()
+  const listHref = () => props.listHref ?? "/profile/education"
   const isEdit = () => Boolean(props.id)
 
   const [loading, setLoading] = createSignal(Boolean(props.id))
@@ -143,7 +144,7 @@ export function EducationFormPage(props: { id?: string }) {
       } else {
         await createAdminEducation(payload)
       }
-      router.navigate("/education")
+      router.navigate(listHref())
     } catch (err) {
       setFormError(getErrorMessage(err, "Failed to save education"))
     }
@@ -154,7 +155,7 @@ export function EducationFormPage(props: { id?: string }) {
       <PageHeader
         title={isEdit() ? "Edit education" : "New education"}
         actions={
-          <LinkButton href="/education" variant="secondary">
+          <LinkButton href={listHref()} variant="secondary">
             Back to education
           </LinkButton>
         }
@@ -223,8 +224,8 @@ export function EducationFormPage(props: { id?: string }) {
             <Show when={hasOtherLangErrors()}>
               <Alert variant="warning">
                 <AlertDescription class="text-xs">
-                  Please check required fields in {otherLang().toUpperCase()} tab as
-                  well.
+                  Please check required fields in {otherLang().toUpperCase()}{" "}
+                  tab as well.
                 </AlertDescription>
               </Alert>
             </Show>
@@ -238,7 +239,9 @@ export function EducationFormPage(props: { id?: string }) {
                       fieldType="education.degree"
                       lang={lang()}
                       value={field.value}
-                      otherValue={eduForm.values.translations[otherLang()].degree}
+                      otherValue={
+                        eduForm.values.translations[otherLang()].degree
+                      }
                       context={() => ({ school: eduForm.values.school })}
                       onResult={(res) =>
                         setValue(eduForm, `translations.${lang()}.degree`, res)

@@ -114,10 +114,10 @@ export function ContactPage(props: ContactPageProps) {
           </Link>
 
           <header class="max-w-2xl">
-            <span class="font-mono text-xs tracking-[0.22em] text-accent-soft uppercase">
+            <span class="text-accent-soft font-mono text-xs tracking-[0.22em] uppercase">
               {dict().message.eyebrow}
             </span>
-            <h1 class="mt-3 font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
+            <h1 class="font-display mt-3 text-4xl font-bold tracking-tight text-white sm:text-5xl">
               {dict().message.title}
             </h1>
             <p class="mt-4 text-lg text-white/70">
@@ -147,7 +147,12 @@ export function ContactPage(props: ContactPageProps) {
                       >
                         {dict().message.sendAnother}
                       </Button>
-                      <Button as={Link} href="/" variant="outline" class="border-white/15 bg-transparent text-white/85 hover:bg-white/10">
+                      <Button
+                        as={Link}
+                        href="/"
+                        variant="outline"
+                        class="border-white/15 bg-transparent text-white/85 hover:bg-white/10"
+                      >
                         {dict().message.backHome}
                       </Button>
                     </div>
@@ -156,155 +161,155 @@ export function ContactPage(props: ContactPageProps) {
               }
             >
               <Card class="glass rounded-3xl border-white/10 bg-white/[0.04] p-2 ring-white/10">
-              <Form
-                onSubmit={handleSubmit}
-                class="space-y-4 px-4 py-6 sm:px-6 sm:py-8"
-              >
-                <Field name="website">
-                  {(field, fieldProps) => (
-                    <div class="hidden" aria-hidden="true">
-                      <label>
-                        Website
-                        <input
-                          {...fieldProps}
-                          type="text"
-                          tabindex={-1}
-                          autocomplete="off"
-                          value={field.value}
-                        />
-                      </label>
-                    </div>
-                  )}
-                </Field>
-
-                <div class="grid gap-4 sm:grid-cols-2">
-                  <Field name="name">
-                    {(field, fieldProps) => (
-                      <TextInput
-                        {...fieldProps}
-                        label={dict().message.nameLabel}
-                        required
-                        value={field.value}
-                        isInvalid={Boolean(field.error)}
-                        errorMessage={field.error}
-                        placeholder={dict().message.namePlaceholder}
-                        inputClass="bg-white/[0.04] border-white/10 focus:border-accent"
-                      />
-                    )}
-                  </Field>
-                  <Field name="email">
-                    {(field, fieldProps) => (
-                      <TextInput
-                        {...fieldProps}
-                        label={dict().message.emailLabel}
-                        type="email"
-                        required
-                        value={field.value}
-                        isInvalid={Boolean(field.error)}
-                        errorMessage={field.error}
-                        placeholder={dict().message.emailPlaceholder}
-                        inputClass="bg-white/[0.04] border-white/10 focus:border-accent"
-                      />
-                    )}
-                  </Field>
-                </div>
-
-                <Field name="subject">
-                  {(field, fieldProps) => (
-                    <TextInput
-                      {...fieldProps}
-                      label={dict().message.subjectLabel}
-                      value={field.value}
-                      isInvalid={Boolean(field.error)}
-                      errorMessage={field.error}
-                      placeholder={dict().message.subjectPlaceholder}
-                      inputClass="bg-white/[0.04] border-white/10 focus:border-accent"
-                    />
-                  )}
-                </Field>
-
-                <Field name="body">
-                  {(field, fieldProps) => (
-                    <TextArea
-                      {...fieldProps}
-                      label={dict().message.bodyLabel}
-                      required
-                      minlength={5}
-                      rows={5}
-                      value={field.value}
-                      isInvalid={Boolean(field.error)}
-                      errorMessage={field.error}
-                      placeholder={dict().message.bodyPlaceholder}
-                      textareaClass="bg-white/[0.04] border-white/10 focus:border-accent"
-                    />
-                  )}
-                </Field>
-
-                <Show when={error()}>
-                  {(err) => (
-                    <Alert variant="destructive">
-                      <AlertDescription class="text-xs">
-                        {err()}
-                      </AlertDescription>
-                    </Alert>
-                  )}
-                </Show>
-
-                <Button
-                  type="submit"
-                  variant="gradient"
-                  disabled={contactForm.submitting}
-                  class="w-full sm:w-auto"
+                <Form
+                  onSubmit={handleSubmit}
+                  class="space-y-4 px-4 py-6 sm:px-6 sm:py-8"
                 >
-                  {contactForm.submitting
-                    ? dict().message.submitting
-                    : dict().message.submit}
-                </Button>
+                  <Field name="website">
+                    {(field, fieldProps) => (
+                      <div class="hidden" aria-hidden="true">
+                        <label>
+                          Website
+                          <input
+                            {...fieldProps}
+                            type="text"
+                            tabindex={-1}
+                            autocomplete="off"
+                            value={field.value}
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </Field>
 
-                <p class="text-xs text-white/45">
-                  {dict().message.privacyNote}
-                </p>
-              </Form>
+                  <div class="grid gap-4 sm:grid-cols-2">
+                    <Field name="name">
+                      {(field, fieldProps) => (
+                        <TextInput
+                          {...fieldProps}
+                          label={dict().message.nameLabel}
+                          required
+                          value={field.value}
+                          isInvalid={Boolean(field.error)}
+                          errorMessage={field.error}
+                          placeholder={dict().message.namePlaceholder}
+                          inputClass="bg-white/[0.04] border-white/10 focus:border-accent"
+                        />
+                      )}
+                    </Field>
+                    <Field name="email">
+                      {(field, fieldProps) => (
+                        <TextInput
+                          {...fieldProps}
+                          label={dict().message.emailLabel}
+                          type="email"
+                          required
+                          value={field.value}
+                          isInvalid={Boolean(field.error)}
+                          errorMessage={field.error}
+                          placeholder={dict().message.emailPlaceholder}
+                          inputClass="bg-white/[0.04] border-white/10 focus:border-accent"
+                        />
+                      )}
+                    </Field>
+                  </div>
+
+                  <Field name="subject">
+                    {(field, fieldProps) => (
+                      <TextInput
+                        {...fieldProps}
+                        label={dict().message.subjectLabel}
+                        value={field.value}
+                        isInvalid={Boolean(field.error)}
+                        errorMessage={field.error}
+                        placeholder={dict().message.subjectPlaceholder}
+                        inputClass="bg-white/[0.04] border-white/10 focus:border-accent"
+                      />
+                    )}
+                  </Field>
+
+                  <Field name="body">
+                    {(field, fieldProps) => (
+                      <TextArea
+                        {...fieldProps}
+                        label={dict().message.bodyLabel}
+                        required
+                        minlength={5}
+                        rows={5}
+                        value={field.value}
+                        isInvalid={Boolean(field.error)}
+                        errorMessage={field.error}
+                        placeholder={dict().message.bodyPlaceholder}
+                        textareaClass="bg-white/[0.04] border-white/10 focus:border-accent"
+                      />
+                    )}
+                  </Field>
+
+                  <Show when={error()}>
+                    {(err) => (
+                      <Alert variant="destructive">
+                        <AlertDescription class="text-xs">
+                          {err()}
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                  </Show>
+
+                  <Button
+                    type="submit"
+                    variant="gradient"
+                    disabled={contactForm.submitting}
+                    class="w-full sm:w-auto"
+                  >
+                    {contactForm.submitting
+                      ? dict().message.submitting
+                      : dict().message.submit}
+                  </Button>
+
+                  <p class="text-xs text-white/45">
+                    {dict().message.privacyNote}
+                  </p>
+                </Form>
               </Card>
             </Show>
 
             <aside class="space-y-4">
               <Card class="glass rounded-3xl border-white/10 bg-white/[0.04] p-2 ring-white/10">
                 <CardContent class="space-y-5 p-6">
-                <h2 class="text-sm font-semibold tracking-wider text-white/55 uppercase">
-                  {dict().contact.cardTitle}
-                </h2>
-                <p class="text-sm text-white/70">
-                  {dict().contact.cardDescription}
-                </p>
+                  <h2 class="text-sm font-semibold tracking-wider text-white/55 uppercase">
+                    {dict().contact.cardTitle}
+                  </h2>
+                  <p class="text-sm text-white/70">
+                    {dict().contact.cardDescription}
+                  </p>
 
-                <div class="grid gap-3 text-sm">
-                  <a
-                    href={`mailto:${props.portfolio?.profile.email ?? "dedypry@gmail.com"}`}
-                    class="flex items-center gap-3 text-white/85 hover:text-white"
-                  >
-                    <MailIcon size={15} class="text-accent-soft" />
-                    <span class="break-all">
-                      {props.portfolio?.profile.email ?? "dedypry@gmail.com"}
-                    </span>
-                  </a>
-                  <a
-                    href={`tel:${(props.portfolio?.profile.phone ?? "+62 812-8614-1441").replace(/[^+\d]/g, "")}`}
-                    class="flex items-center gap-3 text-white/85 hover:text-white"
-                  >
-                    <PhoneIcon size={15} class="text-accent-soft" />
-                    <span>
-                      {props.portfolio?.profile.phone ?? "+62 812-8614-1441"}
-                    </span>
-                  </a>
-                  <div class="flex items-center gap-3 text-white/85">
-                    <MapPinIcon size={15} class="text-accent-soft" />
-                    <span>
-                      {props.portfolio?.profile.location ??
-                        "Green Ville Citra Maja City, Indonesia"}
-                    </span>
+                  <div class="grid gap-3 text-sm">
+                    <a
+                      href={`mailto:${props.portfolio?.profile.email ?? "dedypry@gmail.com"}`}
+                      class="flex items-center gap-3 text-white/85 hover:text-white"
+                    >
+                      <MailIcon size={15} class="text-accent-soft" />
+                      <span class="break-all">
+                        {props.portfolio?.profile.email ?? "dedypry@gmail.com"}
+                      </span>
+                    </a>
+                    <a
+                      href={`tel:${(props.portfolio?.profile.phone ?? "+62 812-8614-1441").replace(/[^+\d]/g, "")}`}
+                      class="flex items-center gap-3 text-white/85 hover:text-white"
+                    >
+                      <PhoneIcon size={15} class="text-accent-soft" />
+                      <span>
+                        {props.portfolio?.profile.phone ?? "+62 812-8614-1441"}
+                      </span>
+                    </a>
+                    <div class="flex items-center gap-3 text-white/85">
+                      <MapPinIcon size={15} class="text-accent-soft" />
+                      <span>
+                        {props.portfolio?.profile.location ??
+                          "Green Ville Citra Maja City, Indonesia"}
+                      </span>
+                    </div>
                   </div>
-                </div>
                 </CardContent>
               </Card>
 

@@ -38,14 +38,14 @@ export function CommentBranch(props: {
                 href={url()}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="text-sm font-semibold text-accent-soft hover:underline"
+                class="text-accent-soft text-sm font-semibold hover:underline"
               >
                 {props.node.authorName}
               </a>
             )}
           </Show>
           <Show when={props.node.isAiReply}>
-            <span class="inline-flex items-center gap-1 rounded-full border border-cyan-neon/30 bg-cyan-neon/10 px-2 py-0.5 text-[10px] font-medium text-cyan-neon">
+            <span class="border-cyan-neon/30 bg-cyan-neon/10 text-cyan-neon inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium">
               <SparklesIcon size={10} />
               {props.aiBadge}
             </span>
@@ -55,14 +55,14 @@ export function CommentBranch(props: {
         <span class="text-xs text-white/45">{formatted()}</span>
       </div>
 
-      <p class="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-white/80">
+      <p class="mt-2 text-sm leading-relaxed whitespace-pre-wrap text-white/80">
         {props.node.body}
       </p>
 
       <button
         type="button"
         onClick={() => props.onReply(props.node)}
-        class="mt-2 text-xs font-medium text-accent-soft hover:underline"
+        class="text-accent-soft mt-2 text-xs font-medium hover:underline"
       >
         Reply
       </button>

@@ -4,21 +4,16 @@ import { Skeleton, Toaster } from "@repo/ui"
 import { LinkButton } from "./components/AdminUi.tsx"
 import { AdminShell } from "./components/AdminShell.tsx"
 import { AuthProvider, useAuth } from "./context/AuthContext.tsx"
+import { BlogCategoriesPage } from "./pages/blogs/categories/index.tsx"
 import { BlogFormPage } from "./pages/blogs/create.tsx"
 import { BlogsListPage } from "./pages/blogs/index.tsx"
 import { CommentsPage } from "./pages/comments/index.tsx"
 import { DashboardPage } from "./pages/dashboard/index.tsx"
-import { EducationFormPage } from "./pages/education/create.tsx"
-import { EducationListPage } from "./pages/education/index.tsx"
-import { ExperienceFormPage } from "./pages/experiences/create.tsx"
-import { ExperiencesListPage } from "./pages/experiences/index.tsx"
 import { LoginPage } from "./pages/login/index.tsx"
 import { MessagesPage } from "./pages/messages/index.tsx"
 import { ProfilePage } from "./pages/profile/index.tsx"
-import { ProjectFormPage } from "./pages/projects/create.tsx"
-import { ProjectsListPage } from "./pages/projects/index.tsx"
+import { isProfilePath } from "./pages/profile/paths.ts"
 import { SettingsPage } from "./pages/settings/index.tsx"
-import { SkillsPage } from "./pages/skills/index.tsx"
 
 function AdminRoutes() {
   const { user, loading } = useAuth()
@@ -39,18 +34,51 @@ function AdminRoutes() {
     }
   )
 
+  createEffect(
+    () => pathname(),
+    (path) => {
+      const redirects: Record<string, string> = {
+        "/experiences": "/profile/experience",
+        "/experiences/new": "/profile/experience/new",
+        "/education": "/profile/education",
+        "/education/new": "/profile/education/new",
+        "/skills": "/profile/skills",
+        "/projects": "/profile/projects",
+        "/projects/new": "/profile/projects/new",
+        "/profile/about": "/profile",
+      }
+      if (redirects[path]) {
+        router.navigate(redirects[path], { replace: true })
+        return
+      }
+      const legacyExp = matchRoute("/experiences/:id/edit", path)
+      if (legacyExp?.id) {
+        router.navigate(`/profile/experience/${legacyExp.id}/edit`, {
+          replace: true,
+        })
+        return
+      }
+      const legacyEdu = matchRoute("/education/:id/edit", path)
+      if (legacyEdu?.id) {
+        router.navigate(`/profile/education/${legacyEdu.id}/edit`, {
+          replace: true,
+        })
+        return
+      }
+      const legacyProj = matchRoute("/projects/:id/edit", path)
+      if (legacyProj?.id) {
+        router.navigate(`/profile/projects/${legacyProj.id}/edit`, {
+          replace: true,
+        })
+      }
+    }
+  )
+
   const blogEditId = createMemo(
     () => matchRoute("/blogs/:id/edit", pathname())?.id ?? null
   )
-  const projectEditId = createMemo(
-    () => matchRoute("/projects/:id/edit", pathname())?.id ?? null
-  )
-  const expEditId = createMemo(
-    () => matchRoute("/experiences/:id/edit", pathname())?.id ?? null
-  )
-  const eduEditId = createMemo(
-    () => matchRoute("/education/:id/edit", pathname())?.id ?? null
-  )
+
+  const onProfile = createMemo(() => isProfilePath(pathname()))
 
   return (
     <Show
@@ -87,47 +115,20 @@ function AdminRoutes() {
               <Match when={pathname() === "/blogs"}>
                 <BlogsListPage />
               </Match>
+              <Match when={pathname() === "/blogs/categories"}>
+                <BlogCategoriesPage />
+              </Match>
               <Match when={pathname() === "/blogs/new"}>
                 <BlogFormPage />
               </Match>
               <Match when={blogEditId()}>
                 {(id) => <BlogFormPage id={id()} />}
               </Match>
-              <Match when={pathname() === "/projects"}>
-                <ProjectsListPage />
-              </Match>
-              <Match when={pathname() === "/projects/new"}>
-                <ProjectFormPage />
-              </Match>
-              <Match when={projectEditId()}>
-                {(id) => <ProjectFormPage id={id()} />}
-              </Match>
-              <Match when={pathname() === "/profile"}>
+              <Match when={onProfile()}>
                 <ProfilePage />
               </Match>
               <Match when={pathname() === "/settings"}>
                 <SettingsPage />
-              </Match>
-              <Match when={pathname() === "/experiences"}>
-                <ExperiencesListPage />
-              </Match>
-              <Match when={pathname() === "/experiences/new"}>
-                <ExperienceFormPage />
-              </Match>
-              <Match when={expEditId()}>
-                {(id) => <ExperienceFormPage id={id()} />}
-              </Match>
-              <Match when={pathname() === "/education"}>
-                <EducationListPage />
-              </Match>
-              <Match when={pathname() === "/education/new"}>
-                <EducationFormPage />
-              </Match>
-              <Match when={eduEditId()}>
-                {(id) => <EducationFormPage id={id()} />}
-              </Match>
-              <Match when={pathname() === "/skills"}>
-                <SkillsPage />
               </Match>
             </Switch>
           </AdminShell>

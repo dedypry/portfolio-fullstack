@@ -1,16 +1,16 @@
-import { ServiceError } from "../../utils/errors";
+import { ServiceError } from "../../utils/errors"
 import {
   chatCompletionPlainStream,
   chatCompletionText,
   getOpenAiConfig,
-} from "../../utils/openaiCompat";
-import type { Language } from "../../utils/translations";
-import type { AiAssistInput, FieldType, ModerationVerdict } from "./model";
+} from "../../utils/openaiCompat"
+import type { Language } from "../../utils/translations"
+import type { AiAssistInput, FieldType, ModerationVerdict } from "./model"
 
 const LANG_LABEL: Record<Language, string> = {
   en: "English",
   id: "Bahasa Indonesia",
-};
+}
 
 const FIELD_GUIDE: Record<FieldType, string> = {
   "project.name": "A short product/project name. 2–5 words. No punctuation.",
@@ -28,7 +28,7 @@ const FIELD_GUIDE: Record<FieldType, string> = {
   "experience.highlight":
     "One bullet point describing an accomplishment. Past tense, action verb first, ~15–25 words.",
   "education.degree":
-    "Formal degree name (e.g. \"Bachelor's Degree, Computer Science\").",
+    'Formal degree name (e.g. "Bachelor\'s Degree, Computer Science").',
   "education.description":
     "1–2 sentences. Optional notes on the program or thesis.",
   "profile.role":
@@ -42,7 +42,7 @@ const FIELD_GUIDE: Record<FieldType, string> = {
   "profile.description":
     "A short paragraph (3–5 sentences) introducing the engineer's philosophy and approach. First-person.",
   freeform: "Maintain the original intent. Improve clarity and grammar.",
-};
+}
 
 const MODERATION_PROMPT = (text: string, lang: Language) =>
   [
@@ -71,14 +71,14 @@ const MODERATION_PROMPT = (text: string, lang: Language) =>
     "",
     "Comment:",
     text,
-  ].join("\n");
+  ].join("\n")
 
 const REPLY_PROMPT = (
   blog: {
-    title: string;
-    excerpt: string;
-    contentPlain: string;
-    authorName: string;
+    title: string
+    excerpt: string
+    contentPlain: string
+    authorName: string
   },
   comment: { authorName: string; body: string },
   lang: Language
@@ -114,59 +114,59 @@ const REPLY_PROMPT = (
     comment.body,
     "",
     "Reply:",
-  ].join("\n");
+  ].join("\n")
 
 const OUTPUT_RULES =
-  "Never output character counts, labels, alternatives, or reasoning. Never write phrases like 'Let's check', 'variant', or 'Output:'. Deliver only the final field text.";
+  "Never output character counts, labels, alternatives, or reasoning. Never write phrases like 'Let's check', 'variant', or 'Output:'. Deliver only the final field text."
 
 /** Strip model meta-commentary that leaks into short fields. */
 function sanitizeAiOutput(text: string, fieldType: FieldType): string {
   let out = text
     .replace(/^```(?:html|md|markdown|text)?\n?/i, "")
     .replace(/\n?```$/i, "")
-    .trim();
+    .trim()
 
-  const isLongForm = fieldType === "blog.content";
+  const isLongForm = fieldType === "blog.content"
 
   if (!isLongForm) {
     const metaLine =
-      /^(let'?s\b|here'?s\b|note:|output:|variant|try\b|option\b|\d+\s*chars?\.?$|character count)/i;
+      /^(let'?s\b|here'?s\b|note:|output:|variant|try\b|option\b|\d+\s*chars?\.?$|character count)/i
     const kept = out
       .split(/\n+/)
       .map((line) => line.trim())
-      .filter((line) => line.length > 0 && !metaLine.test(line));
+      .filter((line) => line.length > 0 && !metaLine.test(line))
 
     if (kept.length > 0) {
-      out = kept.join(" ").replace(/\s+/g, " ").trim();
+      out = kept.join(" ").replace(/\s+/g, " ").trim()
     }
 
-    const quoted = out.match(/[“"]([^”"]{12,})[”"]/);
+    const quoted = out.match(/[“"]([^”"]{12,})[”"]/)
     if (quoted?.[1] && out.length < quoted[1].length + 40) {
-      out = quoted[1].trim();
+      out = quoted[1].trim()
     }
   }
 
-  out = out.replace(/^["'`]+|["'`]+$/g, "").trim();
+  out = out.replace(/^["'`]+|["'`]+$/g, "").trim()
   if (!isLongForm) {
-    out = out.replace(/\s+/g, " ");
+    out = out.replace(/\s+/g, " ")
   }
-  return out;
+  return out
 }
 
 export abstract class AiService {
   static getModelName(): string {
-    return getOpenAiConfig().model;
+    return getOpenAiConfig().model
   }
 
   private static maxTokensForField(fieldType: FieldType): number {
-    return fieldType === "blog.content" ? 4000 : 700;
+    return fieldType === "blog.content" ? 4000 : 700
   }
 
   private static buildAssistRequest(input: AiAssistInput): {
-    prompt: string;
-    temperature: number;
-    max_tokens: number;
-    fieldType: FieldType;
+    prompt: string
+    temperature: number
+    max_tokens: number
+    fieldType: FieldType
   } {
     switch (input.action) {
       case "improve":
@@ -187,12 +187,12 @@ export abstract class AiService {
             "Original:",
             input.text,
           ].join("\n"),
-        };
+        }
       case "generate": {
         const ctxLines = Object.entries(input.context ?? {})
           .filter(([, v]) => v && (Array.isArray(v) ? v.length : true))
           .map(([k, v]) => `- ${k}: ${Array.isArray(v) ? v.join(", ") : v}`)
-          .join("\n");
+          .join("\n")
         return {
           fieldType: input.fieldType,
           temperature: 0.5,
@@ -209,7 +209,7 @@ export abstract class AiService {
             "Context:",
             ctxLines || "(none)",
           ].join("\n"),
-        };
+        }
       }
       case "translate":
         return {
@@ -229,7 +229,7 @@ export abstract class AiService {
             `Source (${LANG_LABEL[input.fromLang]}):`,
             input.text,
           ].join("\n"),
-        };
+        }
     }
   }
 
@@ -241,26 +241,26 @@ export abstract class AiService {
       messages: [{ role: "user", content: prompt }],
       temperature: opts.temperature ?? 0.4,
       max_tokens: opts.maxOutputTokens ?? 600,
-    });
+    })
 
     return text
       .replace(/^```(?:html|md|markdown|text)?\n?/i, "")
       .replace(/\n?```$/i, "")
       .replace(/^["'`](.*)["'`]$/s, "$1")
-      .trim();
+      .trim()
   }
 
   static streamAssist(input: AiAssistInput): Response {
     if (input.action === "translate" && input.fromLang === input.toLang) {
-      throw new ServiceError(400, "Source and target language are the same.");
+      throw new ServiceError(400, "Source and target language are the same.")
     }
 
-    const { prompt, temperature, max_tokens } = this.buildAssistRequest(input);
+    const { prompt, temperature, max_tokens } = this.buildAssistRequest(input)
     const stream = chatCompletionPlainStream({
       messages: [{ role: "user", content: prompt }],
       temperature,
       max_tokens,
-    });
+    })
 
     return new Response(stream, {
       status: 200,
@@ -269,26 +269,26 @@ export abstract class AiService {
         "Cache-Control": "no-cache, no-transform",
         "X-Accel-Buffering": "no",
       },
-    });
+    })
   }
 
   static async assist(input: AiAssistInput): Promise<string> {
     if (input.action === "translate" && input.fromLang === input.toLang) {
-      return input.text;
+      return input.text
     }
 
     const { prompt, temperature, max_tokens, fieldType } =
-      this.buildAssistRequest(input);
+      this.buildAssistRequest(input)
     const raw = await this.callLlm(prompt, {
       temperature,
       maxOutputTokens: max_tokens,
-    });
-    const result = sanitizeAiOutput(raw, fieldType);
+    })
+    const result = sanitizeAiOutput(raw, fieldType)
 
     if (!result.trim()) {
-      throw new ServiceError(502, "AI returned an empty response. Try again.");
+      throw new ServiceError(502, "AI returned an empty response. Try again.")
     }
-    return result;
+    return result
   }
 
   static async moderateComment(
@@ -300,17 +300,17 @@ export abstract class AiService {
         messages: [{ role: "user", content: MODERATION_PROMPT(text, lang) }],
         temperature: 0.1,
         max_tokens: 200,
-      });
+      })
       const cleaned = raw
         .replace(/^```(?:json)?\n?/i, "")
         .replace(/\n?```$/i, "")
-        .trim();
-      const parsed = JSON.parse(cleaned) as Partial<ModerationVerdict>;
+        .trim()
+      const parsed = JSON.parse(cleaned) as Partial<ModerationVerdict>
 
       const recommendation =
         parsed.recommendation === "REJECT" || parsed.recommendation === "SPAM"
           ? parsed.recommendation
-          : "APPROVE";
+          : "APPROVE"
 
       return {
         approved: recommendation === "APPROVE",
@@ -320,16 +320,16 @@ export abstract class AiService {
             : undefined,
         reason: typeof parsed.reason === "string" ? parsed.reason : undefined,
         recommendation,
-      };
+      }
     } catch (err) {
       if (process.env.NODE_ENV !== "production") {
-        console.warn("[ai.moderateComment] failed, falling back:", err);
+        console.warn("[ai.moderateComment] failed, falling back:", err)
       }
       return {
         approved: false,
         recommendation: "REJECT",
         reason: "Classifier unavailable; awaiting manual review.",
-      };
+      }
     }
   }
 
@@ -345,19 +345,19 @@ export abstract class AiService {
       .replace(/&quot;/g, '"')
       .replace(/&#39;/g, "'")
       .replace(/\s+/g, " ")
-      .trim();
-    return stripped.length <= max ? stripped : stripped.slice(0, max) + "…";
+      .trim()
+    return stripped.length <= max ? stripped : stripped.slice(0, max) + "…"
   }
 
   static async generateBlogReply(args: {
     blog: {
-      title: string;
-      excerpt: string;
-      contentPlain: string;
-      authorName: string;
-    };
-    comment: { authorName: string; body: string };
-    lang: Language;
+      title: string
+      excerpt: string
+      contentPlain: string
+      authorName: string
+    }
+    comment: { authorName: string; body: string }
+    lang: Language
   }): Promise<string | null> {
     try {
       const text = await chatCompletionText({
@@ -369,19 +369,19 @@ export abstract class AiService {
         ],
         temperature: 0.75,
         max_tokens: 300,
-      });
+      })
       const clean = text
         .replace(/^```(?:text|md|markdown)?\n?/i, "")
         .replace(/\n?```$/i, "")
         .replace(/^["'`]+|["'`]+$/g, "")
-        .trim();
+        .trim()
 
-      return clean.length > 0 ? clean : null;
+      return clean.length > 0 ? clean : null
     } catch (err) {
       if (process.env.NODE_ENV !== "production") {
-        console.warn("[ai.generateBlogReply] failed:", err);
+        console.warn("[ai.generateBlogReply] failed:", err)
       }
-      return null;
+      return null
     }
   }
 
@@ -389,7 +389,7 @@ export abstract class AiService {
     const idHits =
       /\b(yang|dan|saya|aku|kamu|dia|itu|ini|tidak|nggak|gak|ya|sih|dong|deh|banget|bgt|gimana|kenapa|udah|sudah|bisa|kalau|kalo|terima\s*kasih|makasih|halo|hai)\b/i.test(
         text
-      );
-    return idHits ? "id" : "en";
+      )
+    return idHits ? "id" : "en"
   }
 }

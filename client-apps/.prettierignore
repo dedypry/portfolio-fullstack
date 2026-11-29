@@ -1,0 +1,8 @@
+dist
+node_modules
+**/dist/**
+**/node_modules/**
+packages/ui/_imported-from-clients/**
+bun.lock
+*.min.js
+*.min.css

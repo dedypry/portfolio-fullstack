@@ -14,11 +14,7 @@ export function About(props: AboutProps) {
   onSettled(() => initSpotlightContainer(sectionRef))
 
   return (
-    <section
-      ref={sectionRef}
-      id="about"
-      class="section-block"
-    >
+    <section ref={sectionRef} id="about" class="section-block">
       <div class="container-x">
         <div class="max-w-3xl" data-aos="fade-up">
           <span class="section-eyebrow">{dict().about.eyebrow}</span>
@@ -36,10 +32,10 @@ export function About(props: AboutProps) {
                 data-aos-delay={String(80 + i() * 80)}
                 class="spotlight-card glass rounded-3xl p-6 transition duration-300 hover:-translate-y-1"
               >
-                <div class="font-mono text-xs font-semibold text-accent-soft">
+                <div class="text-accent-soft font-mono text-xs font-semibold">
                   0{i() + 1}
                 </div>
-                <h3 class="mt-3 font-display text-lg font-semibold text-white">
+                <h3 class="font-display mt-3 text-lg font-semibold text-white">
                   {item.title}
                 </h3>
                 <p class="mt-2 text-sm leading-relaxed text-white/65">

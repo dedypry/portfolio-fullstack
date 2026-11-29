@@ -1,4 +1,4 @@
-import { createSignal, onSettled } from "solid-js"
+import { Show, createSignal, onSettled } from "solid-js"
 import { type AdminEducation } from "@repo/libs"
 import { DataTable, TableActions, type DataTableColumn } from "@repo/ui"
 import { LinkButton } from "../../components/AdminUi.tsx"
@@ -6,7 +6,11 @@ import { PageHeader } from "../../components/FormPrimitives.tsx"
 import { PlusIcon, TrashIcon } from "../../components/Icons.tsx"
 import { deleteAdminEducation, fetchAdminEducationList } from "../../lib/api.ts"
 
-export function EducationListPage() {
+export function EducationListPage(props: {
+  embedded?: boolean
+  basePath?: string
+}) {
+  const basePath = () => props.basePath ?? "/profile/education"
   const [items, setItems] = createSignal<AdminEducation[]>([])
   const [loading, setLoading] = createSignal(true)
 
@@ -32,7 +36,9 @@ export function EducationListPage() {
       header: "Degree & School",
       cell: (edu) => (
         <>
-          <div class="font-semibold text-white">{edu.translations.en.degree}</div>
+          <div class="font-semibold text-white">
+            {edu.translations.en.degree}
+          </div>
           <div class="mt-0.5 text-xs text-slate-400">
             {edu.school} · {edu.location}
           </div>
@@ -56,7 +62,7 @@ export function EducationListPage() {
       cell: (edu) => (
         <TableActions
           actions={[
-            { label: "Edit", href: `/education/${edu.id}/edit` },
+            { label: "Edit", href: `${basePath()}/${edu.id}/edit` },
             {
               label: "Delete",
               destructive: true,
@@ -71,16 +77,42 @@ export function EducationListPage() {
 
   return (
     <>
-      <PageHeader
-        title="Education"
-        subtitle="Degrees, schools, and courses."
-        actions={
-          <LinkButton href="/education/new" variant="gradient" size="lg">
+      <Show
+        when={props.embedded}
+        fallback={
+          <PageHeader
+            title="Education"
+            subtitle="Degrees, schools, and courses."
+            actions={
+              <LinkButton
+                href={`${basePath()}/new`}
+                variant="gradient"
+                size="lg"
+              >
+                <PlusIcon size={15} />
+                New education
+              </LinkButton>
+            }
+          />
+        }
+      >
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold text-white">Education</h2>
+            <p class="mt-0.5 text-xs text-slate-400">
+              Degrees, schools, and courses.
+            </p>
+          </div>
+          <LinkButton
+            href={`${basePath()}/new`}
+            variant="gradient"
+            size="default"
+          >
             <PlusIcon size={15} />
             New education
           </LinkButton>
-        }
-      />
+        </div>
+      </Show>
 
       <DataTable
         columns={columns}

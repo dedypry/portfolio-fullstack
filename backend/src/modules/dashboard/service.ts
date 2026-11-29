@@ -1,5 +1,5 @@
-import { and, count, desc, eq, gte } from "drizzle-orm";
-import { db } from "../../db";
+import { and, count, desc, eq, gte } from "drizzle-orm"
+import { db } from "../../db"
 import {
   blogs,
   comments,
@@ -8,21 +8,21 @@ import {
   messages,
   projects,
   skills,
-} from "../../db/schema";
+} from "../../db/schema"
 import type {
   AdminDashboardStats,
   AdminNotificationItem,
   AdminNotifications,
-} from "./model";
+} from "./model"
 
-const RECENT_WINDOW_MS = 24 * 60 * 60 * 1000;
+const RECENT_WINDOW_MS = 24 * 60 * 60 * 1000
 
 const truncate = (text: string, max: number) =>
-  text.length <= max ? text : text.slice(0, max - 1).trimEnd() + "…";
+  text.length <= max ? text : text.slice(0, max - 1).trimEnd() + "…"
 
 export abstract class DashboardService {
   static async getNotifications(): Promise<AdminNotifications> {
-    const recentSince = new Date(Date.now() - RECENT_WINDOW_MS);
+    const recentSince = new Date(Date.now() - RECENT_WINDOW_MS)
 
     const [
       pendingCommentsRaw,
@@ -90,13 +90,13 @@ export abstract class DashboardService {
             gte(comments.createdAt, recentSince)
           )
         ),
-    ]);
+    ])
 
-    const pendingCommentsCount = Number(pendingCommentsCountRes[0]?.total ?? 0);
-    const unreadMessagesCount = Number(unreadMessagesCountRes[0]?.total ?? 0);
-    const recentApprovedCount = Number(recentApprovedCountRes[0]?.total ?? 0);
+    const pendingCommentsCount = Number(pendingCommentsCountRes[0]?.total ?? 0)
+    const unreadMessagesCount = Number(unreadMessagesCountRes[0]?.total ?? 0)
+    const recentApprovedCount = Number(recentApprovedCountRes[0]?.total ?? 0)
 
-    const actionable: (AdminNotificationItem & { ts: number })[] = [];
+    const actionable: (AdminNotificationItem & { ts: number })[] = []
 
     for (const c of pendingCommentsRaw) {
       actionable.push({
@@ -107,7 +107,7 @@ export abstract class DashboardService {
         href: "/comments?status=PENDING",
         createdAt: c.createdAt.toISOString(),
         ts: c.createdAt.getTime(),
-      });
+      })
     }
 
     for (const m of unreadMessagesRaw) {
@@ -119,10 +119,10 @@ export abstract class DashboardService {
         href: "/messages?status=UNREAD",
         createdAt: m.createdAt.toISOString(),
         ts: m.createdAt.getTime(),
-      });
+      })
     }
 
-    actionable.sort((a, b) => b.ts - a.ts);
+    actionable.sort((a, b) => b.ts - a.ts)
 
     const recent: AdminNotificationItem[] = recentApprovedRaw.map((c) => ({
       id: `approved-${c.id}`,
@@ -131,7 +131,7 @@ export abstract class DashboardService {
       preview: truncate(c.body, 90),
       href: "/comments?status=APPROVED",
       createdAt: c.createdAt.toISOString(),
-    }));
+    }))
 
     return {
       actionable: actionable.map(({ ts: _ts, ...item }) => item),
@@ -142,7 +142,7 @@ export abstract class DashboardService {
         actionableTotal: pendingCommentsCount + unreadMessagesCount,
         recentApprovedComments: recentApprovedCount,
       },
-    };
+    }
   }
 
   static async getDashboardStats(): Promise<AdminDashboardStats> {
@@ -180,7 +180,7 @@ export abstract class DashboardService {
         .from(messages)
         .where(eq(messages.status, "UNREAD")),
       db.select({ total: count() }).from(messages),
-    ]);
+    ])
 
     return {
       blogs: Number(blogTotal[0]?.total ?? 0),
@@ -193,14 +193,14 @@ export abstract class DashboardService {
       approvedComments: Number(commentApproved[0]?.total ?? 0),
       unreadMessages: Number(messageUnread[0]?.total ?? 0),
       totalMessages: Number(messageTotal[0]?.total ?? 0),
-    };
+    }
   }
 
   static async getDashboard() {
     const [stats, notifications] = await Promise.all([
       this.getDashboardStats(),
       this.getNotifications(),
-    ]);
-    return { stats, notifications };
+    ])
+    return { stats, notifications }
   }
 }

@@ -6,7 +6,11 @@ import { PageHeader } from "../../components/FormPrimitives.tsx"
 import { PlusIcon, TrashIcon } from "../../components/Icons.tsx"
 import { deleteAdminProject, fetchAdminProjects } from "../../lib/api.ts"
 
-export function ProjectsListPage() {
+export function ProjectsListPage(props: {
+  embedded?: boolean
+  basePath?: string
+}) {
+  const basePath = () => props.basePath ?? "/profile/projects"
   const [items, setItems] = createSignal<AdminProject[]>([])
   const [loading, setLoading] = createSignal(true)
 
@@ -65,7 +69,7 @@ export function ProjectsListPage() {
       cell: (proj) => (
         <TableActions
           actions={[
-            { label: "Edit", href: `/projects/${proj.id}/edit` },
+            { label: "Edit", href: `${basePath()}/${proj.id}/edit` },
             {
               label: "Delete",
               destructive: true,
@@ -81,16 +85,42 @@ export function ProjectsListPage() {
 
   return (
     <>
-      <PageHeader
-        title="Projects"
-        subtitle="Manage featured work and portfolio entries."
-        actions={
-          <LinkButton href="/projects/new" variant="gradient" size="lg">
+      <Show
+        when={props.embedded}
+        fallback={
+          <PageHeader
+            title="Projects"
+            subtitle="Manage featured work and portfolio entries."
+            actions={
+              <LinkButton
+                href={`${basePath()}/new`}
+                variant="gradient"
+                size="lg"
+              >
+                <PlusIcon size={15} />
+                New project
+              </LinkButton>
+            }
+          />
+        }
+      >
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold text-white">Projects</h2>
+            <p class="mt-0.5 text-xs text-slate-400">
+              Featured work and portfolio entries.
+            </p>
+          </div>
+          <LinkButton
+            href={`${basePath()}/new`}
+            variant="gradient"
+            size="default"
+          >
             <PlusIcon size={15} />
             New project
           </LinkButton>
-        }
-      />
+        </div>
+      </Show>
 
       <DataTable
         columns={columns}

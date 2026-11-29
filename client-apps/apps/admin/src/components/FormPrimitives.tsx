@@ -7,6 +7,7 @@ import {
   type ParentComponent,
 } from "solid-js"
 import { resolveAssetUrl, type AiFieldType, type Language } from "@repo/libs"
+import { resolveProfileAvatarUrl } from "@repo/utils"
 import {
   Badge,
   Button,
@@ -21,7 +22,11 @@ import {
   TabsTrigger,
   TextInput,
 } from "@repo/ui"
-import { getErrorMessage, requestAiAssist, uploadAdminImage } from "../lib/api.ts"
+import {
+  getErrorMessage,
+  requestAiAssist,
+  uploadAdminImage,
+} from "../lib/api.ts"
 import { PlusIcon, SparklesIcon, SpinnerIcon, TrashIcon } from "./Icons.tsx"
 
 export function PageHeader(props: {
@@ -50,11 +55,17 @@ export const FormCard: ParentComponent<{
   title?: string
   description?: string
   actions?: JSX.Element
+  dense?: boolean
 }> = (props) => {
+  const sectionPad = () =>
+    props.dense ? "px-4 py-3 sm:px-4 sm:py-3.5" : "px-6 py-5"
+
   return (
     <Card class="border-white/10 bg-white/[0.03] p-0 ring-white/10">
       <Show when={props.title || props.actions}>
-        <CardHeader class="flex flex-row flex-wrap items-start justify-between gap-3 border-b border-white/10 px-6 py-5">
+        <CardHeader
+          class={`flex flex-row flex-wrap items-start justify-between gap-2 border-b border-white/10 ${sectionPad()}`}
+        >
           <div>
             <Show when={props.title}>
               <CardTitle class="text-base font-semibold text-white">
@@ -70,7 +81,9 @@ export const FormCard: ParentComponent<{
           {props.actions}
         </CardHeader>
       </Show>
-      <CardContent class="space-y-4 px-6 py-5">{props.children}</CardContent>
+      <CardContent class={`space-y-3 ${sectionPad()}`}>
+        {props.children}
+      </CardContent>
     </Card>
   )
 }
@@ -192,7 +205,9 @@ export function HighlightsInput(props: {
   onChange: (next: string[]) => void
 }) {
   const updateAt = (index: number, val: string) => {
-    props.onChange(props.values.map((item, idx) => (idx === index ? val : item)))
+    props.onChange(
+      props.values.map((item, idx) => (idx === index ? val : item))
+    )
   }
 
   const removeAt = (index: number) => {
@@ -261,22 +276,37 @@ export function ImageUpload(props: {
     }
   }
 
+  const previewUrl = () => {
+    if (props.variant === "avatar") {
+      return resolveProfileAvatarUrl(props.value)
+    }
+    return props.value ? resolveAssetUrl(props.value) : null
+  }
+
+  const isAvatar = () => props.variant === "avatar"
+
   return (
     <Dropzone
-      previewUrl={props.value ? resolveAssetUrl(props.value) : null}
+      previewUrl={previewUrl()}
       uploading={uploading()}
       error={error()}
       variant={props.variant ?? "cover"}
-      title={props.title}
+      title={isAvatar() ? undefined : props.title}
       description={
-        props.description ??
-        "PNG, JPG, WebP, GIF, SVG · Auto-compressed to WebP · Max 5 MB"
+        isAvatar()
+          ? undefined
+          : (props.description ??
+            "PNG, JPG, WebP, GIF, SVG · Auto-compressed to WebP · Max 5 MB")
       }
       onFileSelect={(file) => void handleFile(file)}
-      onRemove={() => {
-        setError(null)
-        props.onChange("")
-      }}
+      onRemove={
+        isAvatar()
+          ? undefined
+          : () => {
+              setError(null)
+              props.onChange("")
+            }
+      }
     />
   )
 }
@@ -360,10 +390,7 @@ export function AiAssistBar(props: {
         onClick={() => void runAction("improve")}
         class="border-indigo-400/30 bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20"
       >
-        <Show
-          when={busy() === "improve"}
-          fallback={<SparklesIcon size={11} />}
-        >
+        <Show when={busy() === "improve"} fallback={<SparklesIcon size={11} />}>
           <SpinnerIcon size={11} />
         </Show>
         {busy() === "improve" ? "Improving…" : "Improve"}
@@ -431,7 +458,11 @@ export function RichEditor(props: {
     }
   )
 
-  const wrapSelection = (before: string, after: string, placeholder: string) => {
+  const wrapSelection = (
+    before: string,
+    after: string,
+    placeholder: string
+  ) => {
     const el = textareaRef
     if (!el) return
     const start = el.selectionStart
@@ -530,7 +561,11 @@ export function RichEditor(props: {
             variant="ghost"
             size="xs"
             onClick={() =>
-              wrapSelection('<a href="https://" target="_blank">', "</a>", "link")
+              wrapSelection(
+                '<a href="https://" target="_blank">',
+                "</a>",
+                "link"
+              )
             }
           >
             Link

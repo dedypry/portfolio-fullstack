@@ -7,7 +7,9 @@ import {
   type PortfolioResponse,
 } from "@repo/libs"
 
-export async function fetchPortfolio(lang: Language): Promise<PortfolioResponse> {
+export async function fetchPortfolio(
+  lang: Language
+): Promise<PortfolioResponse> {
   const res = await httpClient.get<PortfolioResponse>("/portfolio", {
     params: { lang },
   })
@@ -24,7 +26,11 @@ export async function fetchBlogs(lang: Language): Promise<BlogListItem[]> {
 export async function fetchBlogDetail(
   slug: string,
   lang: Language
-): Promise<{ post: BlogDetail; comments: CommentNode[]; isFavorited: boolean }> {
+): Promise<{
+  post: BlogDetail
+  comments: CommentNode[]
+  isFavorited: boolean
+}> {
   const res = await httpClient.get<{
     post: BlogDetail
     comments: CommentNode[]

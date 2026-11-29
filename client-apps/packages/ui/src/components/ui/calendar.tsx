@@ -7,11 +7,11 @@ import {
   CalendarHeading as SdkCalendarHeading,
   CalendarGrid as SdkCalendarGrid,
   CalendarWeekday as SdkCalendarWeekday,
-  CalendarDay as SdkCalendarDay
+  CalendarDay as SdkCalendarDay,
 } from "@ui-sdk/solid/calendar"
 import {
   CalendarWeekdays as SdkCalendarWeekdays,
-  CalendarWeeks as SdkCalendarWeeks
+  CalendarWeeks as SdkCalendarWeeks,
 } from "@ui-sdk/solid/calendar"
 import { omit } from "solid-js"
 import { For } from "solid-js"
@@ -21,7 +21,15 @@ import { cn } from "~/lib/utils"
 export function CalendarRoot(
   props: Omit<ComponentProps<typeof SdkCalendar>, "class"> & { class?: string }
 ) {
-  return <SdkCalendar {...props} class={cn("p-2 [--cell-radius:var(--radius-md)] [--cell-size:--spacing(7)] w-fit", props.class)} />
+  return (
+    <SdkCalendar
+      {...props}
+      class={cn(
+        "w-fit p-2 [--cell-radius:var(--radius-md)] [--cell-size:--spacing(7)]",
+        props.class
+      )}
+    />
+  )
 }
 
 export function CalendarPrevious(
@@ -99,7 +107,7 @@ export function CalendarHeading(
     <SdkCalendarHeading
       {...props}
       class={cn(
-        "h-6 pr-1 pl-1.5 flex-1 text-center text-sm font-medium",
+        "h-6 flex-1 pr-1 pl-1.5 text-center text-sm font-medium",
         props.class
       )}
     />
@@ -128,7 +136,7 @@ export function CalendarWeekday(
     <SdkCalendarWeekday
       {...props}
       class={cn(
-        "text-xs h-(--cell-size) font-normal text-muted-foreground",
+        "h-(--cell-size) text-xs font-normal text-muted-foreground",
         props.class
       )}
     />

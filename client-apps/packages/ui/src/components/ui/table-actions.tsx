@@ -57,7 +57,10 @@ export function TableActions(props: TableActionsProps) {
         >
           <MoreIcon />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="right" class={cn("min-w-36", props.contentClass)}>
+        <DropdownMenuContent
+          align="right"
+          class={cn("min-w-36", props.contentClass)}
+        >
           <For each={visibleActions()}>
             {(action) => (
               <DropdownMenuItem

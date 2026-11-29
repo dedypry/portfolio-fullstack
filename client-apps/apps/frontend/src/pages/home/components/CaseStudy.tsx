@@ -11,7 +11,7 @@ export function CaseStudy() {
           class="glass relative overflow-hidden rounded-3xl p-6 sm:p-10"
           data-aos="zoom-in"
         >
-          <div class="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-cyan-neon/10 blur-3xl" />
+          <div class="bg-cyan-neon/10 pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full blur-3xl" />
 
           <div class="relative">
             <span class="section-eyebrow">{dict().caseStudy.eyebrow}</span>
@@ -30,7 +30,7 @@ export function CaseStudy() {
                     data-aos-delay={String(100 + i() * 80)}
                     class="rounded-2xl border border-white/10 bg-white/[0.03] p-4"
                   >
-                    <div class="font-display text-2xl font-bold text-cyan-neon">
+                    <div class="font-display text-cyan-neon text-2xl font-bold">
                       {metric.value}
                     </div>
                     <div class="mt-1 text-xs text-white/60">{metric.label}</div>
@@ -91,7 +91,7 @@ export function CaseStudy() {
                   <For each={dict().caseStudy.architecture}>
                     {(a) => (
                       <div class="rounded-xl border border-white/10 bg-white/[0.02] p-3">
-                        <div class="text-xs font-semibold text-accent-soft">
+                        <div class="text-accent-soft text-xs font-semibold">
                           {a.label}
                         </div>
                         <div class="mt-1 text-sm text-white/75">{a.body}</div>
@@ -109,7 +109,7 @@ export function CaseStudy() {
                   <For each={dict().caseStudy.impact}>
                     {(imp) => (
                       <li class="flex gap-2.5">
-                        <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-neon" />
+                        <span class="bg-cyan-neon mt-2 h-1.5 w-1.5 shrink-0 rounded-full" />
                         <span>{imp}</span>
                       </li>
                     )}

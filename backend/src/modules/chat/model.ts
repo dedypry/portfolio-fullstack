@@ -1,9 +1,9 @@
 export interface ChatMessageInput {
-  role?: string;
-  content?: string;
+  role?: string
+  content?: string
 }
 
 export interface ChatRequestBody {
-  messages?: ChatMessageInput[];
-  lang?: string;
+  messages?: ChatMessageInput[]
+  lang?: string
 }

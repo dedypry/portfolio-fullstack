@@ -79,8 +79,9 @@ const emptyProject = (): ProjectFormValues => ({
   },
 })
 
-export function ProjectFormPage(props: { id?: string }) {
+export function ProjectFormPage(props: { id?: string; listHref?: string }) {
   const router = useRouter()
+  const listHref = () => props.listHref ?? "/profile/projects"
   const isEdit = () => Boolean(props.id)
 
   const [loading, setLoading] = createSignal(Boolean(props.id))
@@ -119,8 +120,14 @@ export function ProjectFormPage(props: { id?: string }) {
             order: item.order,
             featured: item.featured,
             translations: {
-              en: { ...item.translations.en, impact: item.translations.en.impact ?? "" },
-              id: { ...item.translations.id, impact: item.translations.id.impact ?? "" },
+              en: {
+                ...item.translations.en,
+                impact: item.translations.en.impact ?? "",
+              },
+              id: {
+                ...item.translations.id,
+                impact: item.translations.id.impact ?? "",
+              },
             },
           })
         })
@@ -155,7 +162,7 @@ export function ProjectFormPage(props: { id?: string }) {
       } else {
         await createAdminProject(payload)
       }
-      router.navigate("/projects")
+      router.navigate(listHref())
     } catch (err) {
       setFormError(getErrorMessage(err, "Failed to save project"))
     }
@@ -166,7 +173,7 @@ export function ProjectFormPage(props: { id?: string }) {
       <PageHeader
         title={isEdit() ? "Edit project" : "New project"}
         actions={
-          <LinkButton href="/projects" variant="secondary">
+          <LinkButton href={listHref()} variant="secondary">
             Back to projects
           </LinkButton>
         }
@@ -198,7 +205,9 @@ export function ProjectFormPage(props: { id?: string }) {
                     label="Accent"
                     options={["violet", "cyan", "emerald", "amber", "rose"]}
                     value={field.value}
-                    onValueChange={(val) => setValue(projectForm, "accent", val)}
+                    onValueChange={(val) =>
+                      setValue(projectForm, "accent", val)
+                    }
                     isInvalid={Boolean(field.error)}
                     errorMessage={field.error}
                   />
@@ -284,8 +293,8 @@ export function ProjectFormPage(props: { id?: string }) {
             <Show when={hasOtherLangErrors()}>
               <Alert variant="warning">
                 <AlertDescription class="text-xs">
-                  Please check required fields in {otherLang().toUpperCase()} tab as
-                  well.
+                  Please check required fields in {otherLang().toUpperCase()}{" "}
+                  tab as well.
                 </AlertDescription>
               </Alert>
             </Show>
@@ -378,7 +387,8 @@ export function ProjectFormPage(props: { id?: string }) {
                       }
                       context={() => ({
                         name: projectForm.values.translations[lang()].name,
-                        tagline: projectForm.values.translations[lang()].tagline,
+                        tagline:
+                          projectForm.values.translations[lang()].tagline,
                         stack: projectForm.values.stack,
                       })}
                       onResult={(res) =>

@@ -149,11 +149,11 @@ export function ChatWidget(props: ChatWidgetProps) {
       <Show when={open()}>
         <div
           data-chat-panel
-          class="mb-3 flex h-[32rem] w-[min(24rem,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-3xl border border-white/15 bg-ink-900 shadow-2xl"
+          class="bg-ink-900 mb-3 flex h-[32rem] w-[min(24rem,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-3xl border border-white/15 shadow-2xl"
         >
           <div class="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
             <div class="flex items-center gap-2.5">
-              <span class="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-accent to-cyan-neon text-ink-950">
+              <span class="to-cyan-neon text-ink-950 grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-accent">
                 <SparklesIcon size={15} />
               </span>
               <div>
@@ -215,14 +215,14 @@ export function ChatWidget(props: ChatWidgetProps) {
                     <div class="text-[11px] font-medium text-white/45">
                       {dict().chat.suggestionLabel}
                     </div>
-                    <div class="scrollbar-none flex scroll-fade-x gap-2 overflow-x-auto overscroll-x-contain">
+                    <div class="flex scrollbar-none gap-2 overflow-x-auto overscroll-x-contain scroll-fade-x">
                       <For each={dict().chat.suggestions}>
                         {(s) => (
                           <Button
                             type="button"
                             variant="outline"
                             size="sm"
-                            class="shrink-0 border-accent/30 bg-accent/10 text-accent-soft hover:border-accent/60 hover:bg-accent/20"
+                            class="text-accent-soft shrink-0 border-accent/30 bg-accent/10 hover:border-accent/60 hover:bg-accent/20"
                             onClick={() => void sendMessage(s.prompt)}
                           >
                             {s.label}
@@ -236,13 +236,17 @@ export function ChatWidget(props: ChatWidgetProps) {
                 <For each={messages()}>
                   {(msg) => (
                     <MessageScrollerItem
-                      {...(msg.role === "user" ? { "data-user-turn": true } : {})}
+                      {...(msg.role === "user"
+                        ? { "data-user-turn": true }
+                        : {})}
                     >
                       <Message align={msg.role === "user" ? "end" : "start"}>
                         <MessageContent>
                           <Bubble
                             align={msg.role === "user" ? "end" : "start"}
-                            variant={msg.role === "user" ? "default" : "outline"}
+                            variant={
+                              msg.role === "user" ? "default" : "outline"
+                            }
                             class={
                               msg.role === "user"
                                 ? userBubbleClass
@@ -289,7 +293,7 @@ export function ChatWidget(props: ChatWidgetProps) {
                 </Show>
               </MessageScrollerContent>
             </MessageScrollerViewport>
-            <MessageScrollerButton class="border-white/15 bg-ink-900 text-white/80" />
+            <MessageScrollerButton class="bg-ink-900 border-white/15 text-white/80" />
           </MessageScroller>
 
           <div class="border-t border-white/10 p-3">
@@ -339,7 +343,7 @@ export function ChatWidget(props: ChatWidgetProps) {
                         type="submit"
                         variant="default"
                         size="icon-sm"
-                        class="chat-send-btn rounded-lg bg-accent text-white hover:bg-accent-glow"
+                        class="chat-send-btn hover:bg-accent-glow rounded-lg bg-accent text-white"
                         disabled={!canSend()}
                         aria-label={dict().chat.send}
                         title={dict().chat.send}
@@ -374,7 +378,7 @@ export function ChatWidget(props: ChatWidgetProps) {
         <Button
           type="button"
           variant="gradient"
-          class="chat-fab-trigger ml-auto h-13 gap-2 rounded-full px-4 text-sm font-semibold text-ink-950"
+          class="chat-fab-trigger text-ink-950 ml-auto h-13 gap-2 rounded-full px-4 text-sm font-semibold"
           onClick={() => setOpen((v) => !v)}
           aria-label={dict().chat.bubbleLabel}
           aria-expanded={open() ? "true" : "false"}

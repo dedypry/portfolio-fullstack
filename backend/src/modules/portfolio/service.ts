@@ -1,5 +1,5 @@
-import { and, asc, desc, eq, gt, gte, lt, lte, ne, sql } from "drizzle-orm";
-import { db } from "../../db";
+import { and, asc, desc, eq, gt, gte, lt, lte, ne, sql } from "drizzle-orm"
+import { db } from "../../db"
 import {
   educations,
   experiences,
@@ -12,16 +12,16 @@ import {
   type ProfileTx,
   type ProjectTx,
   type SkillGroupTx,
-} from "../../db/schema";
+} from "../../db/schema"
 import {
   SEED_EDUCATIONS,
   SEED_EXPERIENCES,
   SEED_PROFILE,
   SEED_PROJECTS,
   SEED_SKILL_GROUPS,
-} from "../../db/seedData";
-import { ServiceError } from "../../utils/errors";
-import { pickT, type Language } from "../../utils/translations";
+} from "../../db/seedData"
+import { ServiceError } from "../../utils/errors"
+import { pickT, type Language } from "../../utils/translations"
 import type {
   EducationInput,
   EducationView,
@@ -34,50 +34,49 @@ import type {
   SkillGroupInput,
   SkillGroupView,
   SkillInput,
-} from "./model";
+} from "./model"
 
-const TYPE_LABEL_MAP: Record<string, "fulltime" | "freelance" | "projectBased"> =
-  {
-    FULL_TIME: "fulltime",
-    FREELANCE: "freelance",
-    CONTRACT: "projectBased",
-    INTERNSHIP: "fulltime",
-  };
+const TYPE_LABEL_MAP: Record<
+  string,
+  "fulltime" | "freelance" | "projectBased"
+> = {
+  FULL_TIME: "fulltime",
+  FREELANCE: "freelance",
+  CONTRACT: "projectBased",
+  INTERNSHIP: "fulltime",
+}
 
-type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 type OrderedTable =
-  | typeof experiences
-  | typeof educations
-  | typeof projects
-  | typeof skillGroups;
+  typeof experiences | typeof educations | typeof projects | typeof skillGroups
 
 async function resolveAndShiftOrderForCreate(
   tx: DbTx,
   table: OrderedTable,
   requestedOrder?: number
 ): Promise<number> {
-  const t = table as typeof skillGroups;
+  const t = table as typeof skillGroups
   if (requestedOrder === undefined) {
     const [row] = await tx
       .select({ maxOrder: sql<number | null>`max(${t.order})` })
-      .from(t);
-    return row?.maxOrder != null ? Number(row.maxOrder) + 1 : 0;
+      .from(t)
+    return row?.maxOrder != null ? Number(row.maxOrder) + 1 : 0
   }
 
   const [conflict] = await tx
     .select({ id: t.id })
     .from(t)
     .where(eq(t.order, requestedOrder))
-    .limit(1);
+    .limit(1)
 
   if (conflict) {
     await tx
       .update(t)
       .set({ order: sql`${t.order} + 1` })
-      .where(gte(t.order, requestedOrder));
+      .where(gte(t.order, requestedOrder))
   }
 
-  return requestedOrder;
+  return requestedOrder
 }
 
 async function shiftOrderForUpdate(
@@ -87,23 +86,19 @@ async function shiftOrderForUpdate(
   oldOrder: number,
   newOrder: number
 ): Promise<void> {
-  if (newOrder === oldOrder) return;
-  const t = table as typeof skillGroups;
+  if (newOrder === oldOrder) return
+  const t = table as typeof skillGroups
 
   if (newOrder < oldOrder) {
     await tx
       .update(t)
       .set({ order: sql`${t.order} + 1` })
-      .where(
-        and(ne(t.id, id), gte(t.order, newOrder), lt(t.order, oldOrder))
-      );
+      .where(and(ne(t.id, id), gte(t.order, newOrder), lt(t.order, oldOrder)))
   } else {
     await tx
       .update(t)
       .set({ order: sql`${t.order} - 1` })
-      .where(
-        and(ne(t.id, id), gt(t.order, oldOrder), lte(t.order, newOrder))
-      );
+      .where(and(ne(t.id, id), gt(t.order, oldOrder), lte(t.order, newOrder)))
   }
 }
 
@@ -112,13 +107,13 @@ export abstract class PortfolioService {
 
   static async getProfile(lang: Language): Promise<ProfileView> {
     try {
-      const dbProfile = await db.query.profiles.findFirst();
+      const dbProfile = await db.query.profiles.findFirst()
       if (dbProfile) {
         const tx = pickT<ProfileTx>(
           dbProfile.translations,
           lang,
           SEED_PROFILE.translations[lang]
-        );
+        )
         return {
           name: dbProfile.name,
           initials: dbProfile.initials,
@@ -130,11 +125,14 @@ export abstract class PortfolioService {
           avatarUrl: dbProfile.avatarUrl ?? null,
           available: dbProfile.available,
           ...tx,
-        };
+        }
       }
     } catch (err) {
       if (process.env.NODE_ENV !== "production") {
-        console.warn("[portfolio.getProfile] DB unavailable, using fallback.", err);
+        console.warn(
+          "[portfolio.getProfile] DB unavailable, using fallback.",
+          err
+        )
       }
     }
 
@@ -149,7 +147,7 @@ export abstract class PortfolioService {
       avatarUrl: null,
       available: SEED_PROFILE.available,
       ...SEED_PROFILE.translations[lang],
-    };
+    }
   }
 
   static async getExperiences(lang: Language): Promise<ExperienceView[]> {
@@ -157,14 +155,14 @@ export abstract class PortfolioService {
       const items = await db
         .select()
         .from(experiences)
-        .orderBy(asc(experiences.order), desc(experiences.createdAt));
+        .orderBy(asc(experiences.order), desc(experiences.createdAt))
 
       if (items.length > 0) {
         return items.map((item) => {
           const tx = pickT<ExperienceTx>(item.translations, lang, {
             role: "",
             highlights: [],
-          });
+          })
           return {
             id: item.id,
             company: item.company,
@@ -174,17 +172,20 @@ export abstract class PortfolioService {
             stack: item.stack,
             role: tx.role,
             highlights: tx.highlights,
-          };
-        });
+          }
+        })
       }
     } catch (err) {
       if (process.env.NODE_ENV !== "production") {
-        console.warn("[portfolio.getExperiences] DB unavailable, using fallback.", err);
+        console.warn(
+          "[portfolio.getExperiences] DB unavailable, using fallback.",
+          err
+        )
       }
     }
 
     return SEED_EXPERIENCES.map((item) => {
-      const tx = item.translations[lang];
+      const tx = item.translations[lang]
       return {
         id: item.key,
         company: item.company,
@@ -194,8 +195,8 @@ export abstract class PortfolioService {
         stack: item.stack,
         role: tx.role,
         highlights: tx.highlights,
-      };
-    });
+      }
+    })
   }
 
   static async getProjects(lang: Language): Promise<ProjectView[]> {
@@ -203,7 +204,7 @@ export abstract class PortfolioService {
       const items = await db
         .select()
         .from(projects)
-        .orderBy(asc(projects.order), desc(projects.createdAt));
+        .orderBy(asc(projects.order), desc(projects.createdAt))
 
       if (items.length > 0) {
         return items.map((item) => {
@@ -212,7 +213,7 @@ export abstract class PortfolioService {
             tagline: "",
             description: "",
             impact: "",
-          });
+          })
           return {
             id: item.id,
             category: item.category,
@@ -222,12 +223,15 @@ export abstract class PortfolioService {
             coverImage: item.coverImage,
             featured: item.featured,
             ...tx,
-          };
-        });
+          }
+        })
       }
     } catch (err) {
       if (process.env.NODE_ENV !== "production") {
-        console.warn("[portfolio.getProjects] DB unavailable, using fallback.", err);
+        console.warn(
+          "[portfolio.getProjects] DB unavailable, using fallback.",
+          err
+        )
       }
     }
 
@@ -240,7 +244,7 @@ export abstract class PortfolioService {
       coverImage: item.coverImage,
       featured: item.featured,
       ...item.translations[lang],
-    }));
+    }))
   }
 
   static async getEducation(lang: Language): Promise<EducationView[]> {
@@ -248,14 +252,14 @@ export abstract class PortfolioService {
       const items = await db
         .select()
         .from(educations)
-        .orderBy(asc(educations.order), desc(educations.createdAt));
+        .orderBy(asc(educations.order), desc(educations.createdAt))
 
       if (items.length > 0) {
         return items.map((item) => {
           const tx = pickT<EducationTx>(item.translations, lang, {
             degree: "",
             description: "",
-          });
+          })
           return {
             id: item.id,
             school: item.school,
@@ -263,12 +267,15 @@ export abstract class PortfolioService {
             period: item.period,
             degree: tx.degree,
             description: tx.description ?? "",
-          };
-        });
+          }
+        })
       }
     } catch (err) {
       if (process.env.NODE_ENV !== "production") {
-        console.warn("[portfolio.getEducation] DB unavailable, using fallback.", err);
+        console.warn(
+          "[portfolio.getEducation] DB unavailable, using fallback.",
+          err
+        )
       }
     }
 
@@ -279,7 +286,7 @@ export abstract class PortfolioService {
       period: item.period,
       degree: item.translations[lang].degree,
       description: item.translations[lang].description ?? "",
-    }));
+    }))
   }
 
   static async getSkillGroups(lang: Language): Promise<SkillGroupView[]> {
@@ -291,24 +298,27 @@ export abstract class PortfolioService {
             orderBy: [asc(skills.order), asc(skills.name)],
           },
         },
-      });
+      })
 
       if (groups.length > 0) {
         return groups.map((group) => {
           const tx = pickT<SkillGroupTx>(group.translations, lang, {
             title: group.key,
-          });
+          })
           return {
             id: group.id,
             key: group.key,
             title: tx.title,
             skills: group.skills.map((s) => s.name),
-          };
-        });
+          }
+        })
       }
     } catch (err) {
       if (process.env.NODE_ENV !== "production") {
-        console.warn("[portfolio.getSkillGroups] DB unavailable, using fallback.", err);
+        console.warn(
+          "[portfolio.getSkillGroups] DB unavailable, using fallback.",
+          err
+        )
       }
     }
 
@@ -317,7 +327,7 @@ export abstract class PortfolioService {
       key: g.key,
       title: g.translations[lang].title,
       skills: g.skills,
-    }));
+    }))
   }
 
   static async getPublicPortfolio(lang: Language) {
@@ -328,7 +338,7 @@ export abstract class PortfolioService {
         this.getProjects(lang),
         this.getEducation(lang),
         this.getSkillGroups(lang),
-      ]);
+      ])
 
     return {
       lang,
@@ -337,32 +347,33 @@ export abstract class PortfolioService {
       projects: projectList,
       education: eduList,
       skillGroups: groupList,
-    };
+    }
   }
 
   /* ─── Admin Profile ─────────────────────────────────────── */
 
   static async getAdminProfile() {
-    const profile = await db.query.profiles.findFirst();
-    return profile ?? null;
+    const profile = await db.query.profiles.findFirst()
+    return profile ?? null
   }
 
   static async upsertProfile(input: ProfileInput) {
     const data = {
       ...input,
       avatarUrl: input.avatarUrl?.trim() || null,
-    };
-    const existing = await db.query.profiles.findFirst();
+      coverUrl: input.coverUrl?.trim() || null,
+    }
+    const existing = await db.query.profiles.findFirst()
     if (existing) {
       const [updated] = await db
         .update(profiles)
         .set(data)
         .where(eq(profiles.id, existing.id))
-        .returning();
-      return updated!;
+        .returning()
+      return updated!
     }
-    const [created] = await db.insert(profiles).values(data).returning();
-    return created!;
+    const [created] = await db.insert(profiles).values(data).returning()
+    return created!
   }
 
   /* ─── Admin Experiences ─────────────────────────────────── */
@@ -371,15 +382,15 @@ export abstract class PortfolioService {
     return db
       .select()
       .from(experiences)
-      .orderBy(asc(experiences.order), desc(experiences.createdAt));
+      .orderBy(asc(experiences.order), desc(experiences.createdAt))
   }
 
   static async getExperience(id: string) {
     const item = await db.query.experiences.findFirst({
       where: eq(experiences.id, id),
-    });
-    if (!item) throw new ServiceError(404, "Not found");
-    return item;
+    })
+    if (!item) throw new ServiceError(404, "Not found")
+    return item
   }
 
   static async createExperience(input: ExperienceInput) {
@@ -388,13 +399,13 @@ export abstract class PortfolioService {
         tx,
         experiences,
         input.order
-      );
+      )
       const [item] = await tx
         .insert(experiences)
         .values({ ...input, order })
-        .returning();
-      return item!;
-    });
+        .returning()
+      return item!
+    })
   }
 
   static async updateExperience(id: string, input: ExperienceInput) {
@@ -403,27 +414,27 @@ export abstract class PortfolioService {
         .select({ id: experiences.id, order: experiences.order })
         .from(experiences)
         .where(eq(experiences.id, id))
-        .limit(1);
-      if (!existing) throw new ServiceError(404, "Not found");
+        .limit(1)
+      if (!existing) throw new ServiceError(404, "Not found")
 
-      const nextOrder = input.order ?? existing.order;
-      await shiftOrderForUpdate(tx, experiences, id, existing.order, nextOrder);
+      const nextOrder = input.order ?? existing.order
+      await shiftOrderForUpdate(tx, experiences, id, existing.order, nextOrder)
 
       const [item] = await tx
         .update(experiences)
         .set({ ...input, order: nextOrder })
         .where(eq(experiences.id, id))
-        .returning();
-      return item!;
-    });
+        .returning()
+      return item!
+    })
   }
 
   static async deleteExperience(id: string) {
     const [deleted] = await db
       .delete(experiences)
       .where(eq(experiences.id, id))
-      .returning({ id: experiences.id });
-    if (!deleted) throw new ServiceError(404, "Not found");
+      .returning({ id: experiences.id })
+    if (!deleted) throw new ServiceError(404, "Not found")
   }
 
   /* ─── Admin Education ───────────────────────────────────── */
@@ -432,15 +443,15 @@ export abstract class PortfolioService {
     return db
       .select()
       .from(educations)
-      .orderBy(asc(educations.order), desc(educations.createdAt));
+      .orderBy(asc(educations.order), desc(educations.createdAt))
   }
 
   static async getEducationById(id: string) {
     const item = await db.query.educations.findFirst({
       where: eq(educations.id, id),
-    });
-    if (!item) throw new ServiceError(404, "Not found");
-    return item;
+    })
+    if (!item) throw new ServiceError(404, "Not found")
+    return item
   }
 
   static async createEducation(input: EducationInput) {
@@ -449,13 +460,13 @@ export abstract class PortfolioService {
         tx,
         educations,
         input.order
-      );
+      )
       const [item] = await tx
         .insert(educations)
         .values({ ...input, order })
-        .returning();
-      return item!;
-    });
+        .returning()
+      return item!
+    })
   }
 
   static async updateEducation(id: string, input: EducationInput) {
@@ -464,27 +475,27 @@ export abstract class PortfolioService {
         .select({ id: educations.id, order: educations.order })
         .from(educations)
         .where(eq(educations.id, id))
-        .limit(1);
-      if (!existing) throw new ServiceError(404, "Not found");
+        .limit(1)
+      if (!existing) throw new ServiceError(404, "Not found")
 
-      const nextOrder = input.order ?? existing.order;
-      await shiftOrderForUpdate(tx, educations, id, existing.order, nextOrder);
+      const nextOrder = input.order ?? existing.order
+      await shiftOrderForUpdate(tx, educations, id, existing.order, nextOrder)
 
       const [item] = await tx
         .update(educations)
         .set({ ...input, order: nextOrder })
         .where(eq(educations.id, id))
-        .returning();
-      return item!;
-    });
+        .returning()
+      return item!
+    })
   }
 
   static async deleteEducation(id: string) {
     const [deleted] = await db
       .delete(educations)
       .where(eq(educations.id, id))
-      .returning({ id: educations.id });
-    if (!deleted) throw new ServiceError(404, "Not found");
+      .returning({ id: educations.id })
+    if (!deleted) throw new ServiceError(404, "Not found")
   }
 
   /* ─── Admin Projects ────────────────────────────────────── */
@@ -493,15 +504,15 @@ export abstract class PortfolioService {
     return db
       .select()
       .from(projects)
-      .orderBy(asc(projects.order), desc(projects.createdAt));
+      .orderBy(asc(projects.order), desc(projects.createdAt))
   }
 
   static async getProject(id: string) {
     const item = await db.query.projects.findFirst({
       where: eq(projects.id, id),
-    });
-    if (!item) throw new ServiceError(404, "Not found");
-    return item;
+    })
+    if (!item) throw new ServiceError(404, "Not found")
+    return item
   }
 
   static async createProject(input: ProjectInput) {
@@ -510,17 +521,17 @@ export abstract class PortfolioService {
         tx,
         projects,
         input.order
-      );
+      )
       const data = {
         ...input,
         order,
         accent: input.accent || null,
         link: input.link || null,
         coverImage: input.coverImage || null,
-      };
-      const [item] = await tx.insert(projects).values(data).returning();
-      return item!;
-    });
+      }
+      const [item] = await tx.insert(projects).values(data).returning()
+      return item!
+    })
   }
 
   static async updateProject(id: string, input: ProjectInput) {
@@ -529,11 +540,11 @@ export abstract class PortfolioService {
         .select({ id: projects.id, order: projects.order })
         .from(projects)
         .where(eq(projects.id, id))
-        .limit(1);
-      if (!existing) throw new ServiceError(404, "Not found");
+        .limit(1)
+      if (!existing) throw new ServiceError(404, "Not found")
 
-      const nextOrder = input.order ?? existing.order;
-      await shiftOrderForUpdate(tx, projects, id, existing.order, nextOrder);
+      const nextOrder = input.order ?? existing.order
+      await shiftOrderForUpdate(tx, projects, id, existing.order, nextOrder)
 
       const data = {
         ...input,
@@ -541,22 +552,22 @@ export abstract class PortfolioService {
         accent: input.accent || null,
         link: input.link || null,
         coverImage: input.coverImage || null,
-      };
+      }
       const [item] = await tx
         .update(projects)
         .set(data)
         .where(eq(projects.id, id))
-        .returning();
-      return item!;
-    });
+        .returning()
+      return item!
+    })
   }
 
   static async deleteProject(id: string) {
     const [deleted] = await db
       .delete(projects)
       .where(eq(projects.id, id))
-      .returning({ id: projects.id });
-    if (!deleted) throw new ServiceError(404, "Not found");
+      .returning({ id: projects.id })
+    if (!deleted) throw new ServiceError(404, "Not found")
   }
 
   /* ─── Admin Skill Groups & Skills ───────────────────────── */
@@ -569,7 +580,7 @@ export abstract class PortfolioService {
           orderBy: [asc(skills.order), asc(skills.name)],
         },
       },
-    });
+    })
   }
 
   static async getSkillGroup(id: string) {
@@ -580,70 +591,70 @@ export abstract class PortfolioService {
           orderBy: [asc(skills.order), asc(skills.name)],
         },
       },
-    });
-    if (!group) throw new ServiceError(404, "Not found");
-    return group;
+    })
+    if (!group) throw new ServiceError(404, "Not found")
+    return group
   }
 
   static async createSkillGroup(input: SkillGroupInput) {
     const existing = await db.query.skillGroups.findFirst({
       where: eq(skillGroups.key, input.key),
-    });
+    })
     if (existing) {
-      throw new ServiceError(409, `Group key "${input.key}" already exists.`);
+      throw new ServiceError(409, `Group key "${input.key}" already exists.`)
     }
     return db.transaction(async (tx) => {
       const order = await resolveAndShiftOrderForCreate(
         tx,
         skillGroups,
         input.order
-      );
+      )
       const [group] = await tx
         .insert(skillGroups)
         .values({ ...input, order })
-        .returning();
-      return group!;
-    });
+        .returning()
+      return group!
+    })
   }
 
   static async updateSkillGroup(id: string, input: SkillGroupInput) {
     const conflict = await db.query.skillGroups.findFirst({
       where: and(eq(skillGroups.key, input.key), ne(skillGroups.id, id)),
-    });
+    })
     if (conflict) {
-      throw new ServiceError(409, `Group key "${input.key}" already exists.`);
+      throw new ServiceError(409, `Group key "${input.key}" already exists.`)
     }
     return db.transaction(async (tx) => {
       const [existing] = await tx
         .select({ id: skillGroups.id, order: skillGroups.order })
         .from(skillGroups)
         .where(eq(skillGroups.id, id))
-        .limit(1);
-      if (!existing) throw new ServiceError(404, "Not found");
+        .limit(1)
+      if (!existing) throw new ServiceError(404, "Not found")
 
-      const nextOrder = input.order ?? existing.order;
-      await shiftOrderForUpdate(tx, skillGroups, id, existing.order, nextOrder);
+      const nextOrder = input.order ?? existing.order
+      await shiftOrderForUpdate(tx, skillGroups, id, existing.order, nextOrder)
 
       const [group] = await tx
         .update(skillGroups)
         .set({ ...input, order: nextOrder })
         .where(eq(skillGroups.id, id))
-        .returning();
-      return group!;
-    });
+        .returning()
+      return group!
+    })
   }
 
   static async deleteSkillGroup(id: string) {
     const [deleted] = await db
       .delete(skillGroups)
       .where(eq(skillGroups.id, id))
-      .returning({ id: skillGroups.id });
-    if (!deleted) throw new ServiceError(404, "Not found");
+      .returning({ id: skillGroups.id })
+    if (!deleted) throw new ServiceError(404, "Not found")
   }
 
   static async createSkill(input: SkillInput) {
-    const [skill] = await db.insert(skills).values(input).returning();
-    return skill!;
+    const [skill] = await db.insert(skills).values(input).returning()
+    return skill!
   }
 
   static async updateSkill(id: string, input: SkillInput) {
@@ -651,16 +662,16 @@ export abstract class PortfolioService {
       .update(skills)
       .set(input)
       .where(eq(skills.id, id))
-      .returning();
-    if (!skill) throw new ServiceError(404, "Not found");
-    return skill;
+      .returning()
+    if (!skill) throw new ServiceError(404, "Not found")
+    return skill
   }
 
   static async deleteSkill(id: string) {
     const [deleted] = await db
       .delete(skills)
       .where(eq(skills.id, id))
-      .returning({ id: skills.id });
-    if (!deleted) throw new ServiceError(404, "Not found");
+      .returning({ id: skills.id })
+    if (!deleted) throw new ServiceError(404, "Not found")
   }
 }

@@ -49,7 +49,7 @@ export function Checkbox(props: CheckboxProps) {
               ? "border-indigo-500 bg-indigo-500 text-white"
               : invalid()
                 ? "border-rose-500/70 bg-slate-900"
-                : "border-white/25 bg-slate-900 [.theme-light_&]:border-slate-300 [.theme-light_&]:bg-white"
+                : "border-white/25 bg-slate-900 theme-light:border-slate-300 theme-light:bg-white"
           )}
         >
           <Show when={props.checked}>
@@ -70,7 +70,7 @@ export function Checkbox(props: CheckboxProps) {
         <Show when={props.label || props.description}>
           <span class="flex flex-col gap-0.5">
             <Show when={props.label}>
-              <span class="text-sm font-medium text-slate-200 [.theme-light_&]:text-slate-800">
+              <span class="text-sm font-medium text-slate-200 theme-light:text-slate-800">
                 {props.label}
               </span>
             </Show>

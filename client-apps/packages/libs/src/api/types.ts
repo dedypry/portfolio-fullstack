@@ -2,7 +2,8 @@ export type Language = "en" | "id"
 export type Translations<T> = Record<Language, T>
 
 export type UserRole = "ADMIN" | "EDITOR"
-export type ExperienceTypeDb = "FULL_TIME" | "CONTRACT" | "FREELANCE" | "INTERNSHIP"
+export type ExperienceTypeDb =
+  "FULL_TIME" | "CONTRACT" | "FREELANCE" | "INTERNSHIP"
 export type BlogStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED"
 export type CommentStatus = "PENDING" | "APPROVED" | "REJECTED" | "SPAM"
 export type MessageStatus = "UNREAD" | "READ" | "ARCHIVED"
@@ -191,6 +192,7 @@ export interface AdminProfile {
   linkedin: string
   github: string
   avatarUrl: string | null
+  coverUrl: string | null
   available: boolean
   translations: Translations<ProfileTx>
 }
@@ -249,9 +251,21 @@ export interface AdminSkillGroup {
   skills: AdminSkill[]
 }
 
+export interface AdminBlogCategory {
+  id: string
+  name: string
+  slug: string
+  parentId: string | null
+  order: number
+  createdAt: string
+  updatedAt: string
+}
+
 export interface AdminBlog {
   id: string
   slug: string
+  categoryId?: string | null
+  categoryName?: string | null
   status: BlogStatus
   publishedAt: string | null
   coverImage: string | null

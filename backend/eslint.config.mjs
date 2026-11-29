@@ -1,7 +1,8 @@
-import js from "@eslint/js";
-import globals from "globals";
-import tseslint from "typescript-eslint";
-import unusedImports from "eslint-plugin-unused-imports";
+import js from "@eslint/js"
+import eslintConfigPrettier from "eslint-config-prettier"
+import globals from "globals"
+import tseslint from "typescript-eslint"
+import unusedImports from "eslint-plugin-unused-imports"
 
 export default tseslint.config(
   {
@@ -37,4 +38,5 @@ export default tseslint.config(
       ],
     },
   },
-);
+  eslintConfigPrettier
+)

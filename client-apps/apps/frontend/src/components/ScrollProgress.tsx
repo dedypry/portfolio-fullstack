@@ -18,11 +18,11 @@ export function ScrollProgress() {
 
   return (
     <div
-      class="fixed top-0 left-0 right-0 z-50 h-0.5 bg-transparent pointer-events-none"
+      class="pointer-events-none fixed top-0 right-0 left-0 z-50 h-0.5 bg-transparent"
       aria-hidden="true"
     >
       <div
-        class="h-full bg-gradient-to-r from-accent via-accent-soft to-cyan-neon transition-[width] duration-150"
+        class="via-accent-soft to-cyan-neon h-full bg-gradient-to-r from-accent transition-[width] duration-150"
         style={{ width: `${progress()}%` }}
       />
     </div>

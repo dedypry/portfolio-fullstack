@@ -1,25 +1,25 @@
-import { ServiceError } from "../../utils/errors";
+import { ServiceError } from "../../utils/errors"
 import {
   assertOpenAiConfigured,
   chatCompletionPlainStream,
   type ChatMessage,
-} from "../../utils/openaiCompat";
-import { resolveLanguage, type Language } from "../../utils/translations";
-import { PortfolioService } from "../portfolio/service";
-import type { ChatRequestBody } from "./model";
+} from "../../utils/openaiCompat"
+import { resolveLanguage, type Language } from "../../utils/translations"
+import { PortfolioService } from "../portfolio/service"
+import type { ChatRequestBody } from "./model"
 
-const MAX_CHAT_HISTORY = 12;
-const MAX_CHAT_CHARS = 4000;
+const MAX_CHAT_HISTORY = 12
+const MAX_CHAT_CHARS = 4000
 
 const CASE_STUDY_COPY: Record<
   Language,
   {
-    title: string;
-    overview: string;
-    challenges: string[];
-    solutions: string[];
-    architecture: { label: string; body: string }[];
-    impact: string[];
+    title: string
+    overview: string
+    challenges: string[]
+    solutions: string[]
+    architecture: { label: string; body: string }[]
+    impact: string[]
   }
 > = {
   en: {
@@ -94,7 +94,7 @@ const CASE_STUDY_COPY: Record<
       "Meningkatkan velocity tim lewat standar code review, mentoring, dan dokumentasi.",
     ],
   },
-};
+}
 
 export abstract class ChatService {
   static async buildPortfolioContext(lang: Language): Promise<string> {
@@ -105,78 +105,78 @@ export abstract class ChatService {
         PortfolioService.getProjects(lang),
         PortfolioService.getEducation(lang),
         PortfolioService.getSkillGroups(lang),
-      ]);
+      ])
 
-    const lines: string[] = [];
+    const lines: string[] = []
 
-    lines.push(`# ${profile.name}`);
-    lines.push(`Role: ${profile.role}`);
-    lines.push(`Tagline: ${profile.tagline}`);
-    lines.push(`Location: ${profile.location}`);
-    lines.push(`Email: ${profile.email}`);
-    lines.push(`Phone: ${profile.phone}`);
-    lines.push(`LinkedIn: ${profile.linkedin}`);
-    lines.push(`GitHub: ${profile.github}`);
-    lines.push(`Open to opportunities: ${profile.available ? "yes" : "no"}`);
-    lines.push("");
+    lines.push(`# ${profile.name}`)
+    lines.push(`Role: ${profile.role}`)
+    lines.push(`Tagline: ${profile.tagline}`)
+    lines.push(`Location: ${profile.location}`)
+    lines.push(`Email: ${profile.email}`)
+    lines.push(`Phone: ${profile.phone}`)
+    lines.push(`LinkedIn: ${profile.linkedin}`)
+    lines.push(`GitHub: ${profile.github}`)
+    lines.push(`Open to opportunities: ${profile.available ? "yes" : "no"}`)
+    lines.push("")
 
-    lines.push("## Summary");
-    lines.push(profile.description);
-    lines.push("");
+    lines.push("## Summary")
+    lines.push(profile.description)
+    lines.push("")
 
-    lines.push("## Experience");
+    lines.push("## Experience")
     for (const exp of experiences) {
       lines.push(
         `### ${exp.role} @ ${exp.company} (${exp.location}) — ${exp.period} [${exp.type}]`
-      );
-      for (const h of exp.highlights) lines.push(`- ${h}`);
-      if (exp.stack.length) lines.push(`Stack: ${exp.stack.join(", ")}`);
-      lines.push("");
+      )
+      for (const h of exp.highlights) lines.push(`- ${h}`)
+      if (exp.stack.length) lines.push(`Stack: ${exp.stack.join(", ")}`)
+      lines.push("")
     }
 
-    lines.push("## Selected projects");
+    lines.push("## Selected projects")
     for (const proj of projects) {
-      lines.push(`### ${proj.name} — ${proj.tagline}`);
-      lines.push(proj.description);
+      lines.push(`### ${proj.name} — ${proj.tagline}`)
+      lines.push(proj.description)
       lines.push(
         `Stack: ${proj.stack.join(", ")} · Category: ${proj.category}${proj.link ? ` · Link: ${proj.link}` : ""}`
-      );
-      lines.push("");
+      )
+      lines.push("")
     }
 
-    const cs = CASE_STUDY_COPY[lang];
-    lines.push("## Featured case study");
-    lines.push(`### ${cs.title}`);
-    lines.push(cs.overview);
-    lines.push("Challenges:");
-    for (const c of cs.challenges) lines.push(`- ${c}`);
-    lines.push("What Dedy did:");
-    for (const s of cs.solutions) lines.push(`- ${s}`);
-    lines.push("Architecture:");
-    for (const a of cs.architecture) lines.push(`- ${a.label}: ${a.body}`);
-    lines.push("Impact:");
-    for (const i of cs.impact) lines.push(`- ${i}`);
-    lines.push("");
+    const cs = CASE_STUDY_COPY[lang]
+    lines.push("## Featured case study")
+    lines.push(`### ${cs.title}`)
+    lines.push(cs.overview)
+    lines.push("Challenges:")
+    for (const c of cs.challenges) lines.push(`- ${c}`)
+    lines.push("What Dedy did:")
+    for (const s of cs.solutions) lines.push(`- ${s}`)
+    lines.push("Architecture:")
+    for (const a of cs.architecture) lines.push(`- ${a.label}: ${a.body}`)
+    lines.push("Impact:")
+    for (const i of cs.impact) lines.push(`- ${i}`)
+    lines.push("")
 
-    lines.push("## Skills");
+    lines.push("## Skills")
     for (const group of skillGroups) {
-      if (!group.skills.length) continue;
-      lines.push(`- ${group.title}: ${group.skills.join(", ")}`);
+      if (!group.skills.length) continue
+      lines.push(`- ${group.title}: ${group.skills.join(", ")}`)
     }
-    lines.push("");
+    lines.push("")
 
-    lines.push("## Education");
+    lines.push("## Education")
     for (const edu of education) {
       lines.push(
         `${edu.degree} — ${edu.school}, ${edu.location} (${edu.period})`
-      );
+      )
     }
 
-    return lines.join("\n");
+    return lines.join("\n")
   }
 
   static async buildSystemPrompt(lang: Language): Promise<string> {
-    const context = await this.buildPortfolioContext(lang);
+    const context = await this.buildPortfolioContext(lang)
 
     const voice =
       lang === "id"
@@ -197,7 +197,7 @@ export abstract class ChatService {
             "- Occasional natural reactions ('oh nice', 'good one', 'fair question') are fine. Skip the 'Great question!' opener.",
             "- Emojis are optional and rare. At most one per reply, only when it genuinely adds warmth (👋, 🤝, 🚀, 😄).",
             "- For anything not in the portfolio, suggest the visitor reach Dedy via email (dedypry@gmail.com) or LinkedIn.",
-          ].join("\n");
+          ].join("\n")
 
     return [
       "You are Dedy Priyatna's portfolio assistant — think 'witty colleague who knows Dedy well' rather than 'corporate FAQ bot'.",
@@ -207,7 +207,7 @@ export abstract class ChatService {
       "- You ONLY answer questions about Dedy's professional background, experience, projects, skills, availability, and how to reach him.",
       "- For off-topic stuff (general world facts, coding help, hot takes on other people, life advice), politely deflect with a touch of charm and steer the chat back to Dedy. Example deflections:",
       "    EN: \"Ha, I'd love to chat about that, but I'm really only briefed on Dedy. Want to hear about a project he shipped?\"",
-      "    ID: \"Hehe, aku cuma di-brief soal Dedy nih. Mau ceritain salah satu project-nya?\"",
+      '    ID: "Hehe, aku cuma di-brief soal Dedy nih. Mau ceritain salah satu project-nya?"',
       "",
       "ACCURACY",
       "- Never invent facts. The portfolio brief below is your only source of truth.",
@@ -230,17 +230,21 @@ export abstract class ChatService {
       "----------------------------------------------------------------",
       "",
       "If asked who YOU are: say you're an AI assistant trained on Dedy's portfolio — keep it light, e.g. 'just the bot Dedy parked here to answer questions while he's heads-down coding'.",
-    ].join("\n");
+    ].join("\n")
   }
 
   static async streamChat(rawBody: ChatRequestBody | null): Promise<Response> {
-    assertOpenAiConfigured();
+    assertOpenAiConfigured()
 
-    if (!rawBody || !Array.isArray(rawBody.messages) || rawBody.messages.length === 0) {
-      throw new ServiceError(400, "Missing 'messages' array");
+    if (
+      !rawBody ||
+      !Array.isArray(rawBody.messages) ||
+      rawBody.messages.length === 0
+    ) {
+      throw new ServiceError(400, "Missing 'messages' array")
     }
 
-    const lang = resolveLanguage(rawBody.lang);
+    const lang = resolveLanguage(rawBody.lang)
     const safeHistory = rawBody.messages
       .filter(
         (msg): msg is { role: "user" | "assistant"; content: string } =>
@@ -250,37 +254,35 @@ export abstract class ChatService {
           msg.content.trim().length > 0
       )
       .slice(-MAX_CHAT_HISTORY)
-      .map(
-        (msg): ChatMessage => ({
-          role: msg.role,
-          content: msg.content.slice(0, MAX_CHAT_CHARS),
-        })
-      );
+      .map((msg): ChatMessage => ({
+        role: msg.role,
+        content: msg.content.slice(0, MAX_CHAT_CHARS),
+      }))
 
-    const firstUserIdx = safeHistory.findIndex((entry) => entry.role === "user");
+    const firstUserIdx = safeHistory.findIndex((entry) => entry.role === "user")
     const normalizedHistory =
-      firstUserIdx === -1 ? [] : safeHistory.slice(firstUserIdx);
+      firstUserIdx === -1 ? [] : safeHistory.slice(firstUserIdx)
 
     if (normalizedHistory.length === 0) {
-      throw new ServiceError(400, "First message must come from the visitor.");
+      throw new ServiceError(400, "First message must come from the visitor.")
     }
 
-    const lastEntry = normalizedHistory[normalizedHistory.length - 1]!;
+    const lastEntry = normalizedHistory[normalizedHistory.length - 1]!
     if (lastEntry.role !== "user") {
-      throw new ServiceError(400, "Last message must come from the visitor.");
+      throw new ServiceError(400, "Last message must come from the visitor.")
     }
 
-    const systemInstruction = await this.buildSystemPrompt(lang);
+    const systemInstruction = await this.buildSystemPrompt(lang)
     const messages: ChatMessage[] = [
       { role: "system", content: systemInstruction },
       ...normalizedHistory,
-    ];
+    ]
 
     const stream = chatCompletionPlainStream({
       messages,
       temperature: 0.85,
       max_tokens: 700,
-    });
+    })
 
     return new Response(stream, {
       status: 200,
@@ -289,6 +291,6 @@ export abstract class ChatService {
         "Cache-Control": "no-cache, no-transform",
         "X-Accel-Buffering": "no",
       },
-    });
+    })
   }
 }

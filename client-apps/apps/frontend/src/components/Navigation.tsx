@@ -82,11 +82,9 @@ export function Navigation(props: NavigationProps) {
   return (
     <header
       class={[
-        "fixed top-0 left-0 right-0 z-40 transition-all duration-300",
+        "fixed top-0 right-0 left-0 z-40 transition-all duration-300",
         isHome() && "page-enter-nav",
-        scrolled()
-          ? "bg-ink-950/80 backdrop-blur-xl"
-          : "bg-transparent",
+        scrolled() ? "bg-ink-950/80 backdrop-blur-xl" : "bg-transparent",
       ]}
     >
       <div class="container-x flex h-16 items-center justify-between gap-4 sm:h-20">
@@ -94,10 +92,10 @@ export function Navigation(props: NavigationProps) {
           href="/"
           class="group flex items-center gap-2.5 text-sm font-semibold tracking-tight text-white"
         >
-          <span class="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-accent to-cyan-neon font-display text-xs font-extrabold text-ink-950 shadow-glow transition group-hover:scale-105">
+          <span class="to-cyan-neon font-display text-ink-950 shadow-glow grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-accent text-xs font-extrabold transition group-hover:scale-105">
             {props.portfolio?.profile.initials ?? "DP"}
           </span>
-          <span class="hidden font-display text-base sm:inline">
+          <span class="font-display hidden text-base sm:inline">
             {props.portfolio?.profile.name ?? "Dedy Priyatna"}
           </span>
         </Link>
@@ -160,7 +158,11 @@ export function Navigation(props: NavigationProps) {
             title={dict().nav.themeLabel}
             aria-label={dict().nav.themeLabel}
           >
-            {theme() === "dark" ? <SunIcon size={15} /> : <MoonIcon size={15} />}
+            {theme() === "dark" ? (
+              <SunIcon size={15} />
+            ) : (
+              <MoonIcon size={15} />
+            )}
           </button>
 
           <button
@@ -188,7 +190,11 @@ export function Navigation(props: NavigationProps) {
             class="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/[0.03] text-white/80"
             aria-label={dict().nav.themeLabel}
           >
-            {theme() === "dark" ? <SunIcon size={15} /> : <MoonIcon size={15} />}
+            {theme() === "dark" ? (
+              <SunIcon size={15} />
+            ) : (
+              <MoonIcon size={15} />
+            )}
           </button>
           <button
             type="button"
@@ -202,7 +208,7 @@ export function Navigation(props: NavigationProps) {
       </div>
 
       <Show when={mobileOpen()}>
-        <div class="border-b border-white/10 bg-ink-950/95 px-5 py-4 backdrop-blur-xl md:hidden">
+        <div class="bg-ink-950/95 border-b border-white/10 px-5 py-4 backdrop-blur-xl md:hidden">
           <div class="flex flex-col gap-1">
             <For each={navLinks()}>
               {(item) => (
@@ -235,7 +241,7 @@ export function Navigation(props: NavigationProps) {
                 setMobileOpen(false)
                 void handleDownloadCv()
               }}
-              class="mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-accent to-cyan-neon px-4 py-2.5 text-sm font-semibold text-ink-950"
+              class="to-cyan-neon text-ink-950 mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-accent px-4 py-2.5 text-sm font-semibold"
             >
               <DownloadIcon size={14} />
               {downloadingCv() ? dict().nav.generating : dict().nav.downloadCV}

@@ -11,7 +11,9 @@ export type ToastRecord = {
 
 let nextId = 0
 
-export const [toastStore, setToastStore] = createStore<{ items: ToastRecord[] }>({
+export const [toastStore, setToastStore] = createStore<{
+  items: ToastRecord[]
+}>({
   items: [],
 })
 

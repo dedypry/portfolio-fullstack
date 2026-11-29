@@ -1,6 +1,7 @@
 import {
   httpClient,
   type AdminBlog,
+  type AdminBlogCategory,
   type AdminComment,
   type AdminDashboardStats,
   type AdminEducation,
@@ -28,7 +29,10 @@ import {
 } from "@repo/libs"
 import { finalizeAiAssistOutput } from "./aiOutput.ts"
 
-export function getErrorMessage(err: unknown, fallback = "Request failed"): string {
+export function getErrorMessage(
+  err: unknown,
+  fallback = "Request failed"
+): string {
   const apiErr = (err as { response?: { data?: { error?: string } } })?.response
     ?.data?.error
   if (apiErr) return apiErr
@@ -38,13 +42,29 @@ export function getErrorMessage(err: unknown, fallback = "Request failed"): stri
 
 /* ─── Auth ────────────────────────────────────────────────── */
 
-export async function loginAdmin(
+export type AdminLoginStart = {
+  requires2fa: true
+  challengeId: string
+}
+
+export async function startAdminLogin(
   email: string,
   password: string
-): Promise<AdminUser> {
-  const res = await httpClient.post<{ user: AdminUser }>("/auth/login", {
+): Promise<AdminLoginStart> {
+  const res = await httpClient.post<AdminLoginStart>("/auth/login", {
     email,
     password,
+  })
+  return res.data
+}
+
+export async function verifyAdminLogin(
+  challengeId: string,
+  code: string
+): Promise<AdminUser> {
+  const res = await httpClient.post<{ user: AdminUser }>("/auth/login/2fa", {
+    challengeId,
+    code,
   })
   return res.data.user
 }
@@ -102,6 +122,7 @@ export async function saveAdminProfile(payload: {
   linkedin: string
   github: string
   avatarUrl: string
+  coverUrl: string
   available: boolean
   translations: Translations<ProfileTx>
 }): Promise<AdminProfile> {
@@ -121,7 +142,9 @@ export async function fetchAdminExperiences(): Promise<AdminExperience[]> {
   return res.data.items
 }
 
-export async function fetchAdminExperience(id: string): Promise<AdminExperience> {
+export async function fetchAdminExperience(
+  id: string
+): Promise<AdminExperience> {
   const res = await httpClient.get<{ item: AdminExperience }>(
     `/admin/experiences/${id}`
   )
@@ -334,9 +357,36 @@ export async function deleteSkill(id: string): Promise<void> {
 
 /* ─── Blogs ───────────────────────────────────────────────── */
 
-export async function fetchAdminBlogs(): Promise<AdminBlog[]> {
-  const res = await httpClient.get<{ items: AdminBlog[] }>("/admin/blogs")
-  return res.data.items
+export interface AdminBlogListResponse {
+  items: AdminBlog[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+export async function fetchAdminBlogs(params?: {
+  page?: number
+  pageSize?: number
+}): Promise<AdminBlogListResponse> {
+  const res = await httpClient.get<AdminBlogListResponse>("/admin/blogs", {
+    params: {
+      page: params?.page ?? 1,
+      pageSize: params?.pageSize ?? 10,
+    },
+  })
+  return res.data
+}
+
+export async function patchAdminBlogStatus(
+  id: string,
+  status: BlogStatus
+): Promise<AdminBlog> {
+  const res = await httpClient.patch<{ item: AdminBlog }>(
+    `/admin/blogs/${id}/status`,
+    { status }
+  )
+  return res.data.item
 }
 
 export async function fetchAdminBlog(id: string): Promise<AdminBlog> {
@@ -346,6 +396,7 @@ export async function fetchAdminBlog(id: string): Promise<AdminBlog> {
 
 export interface BlogPayload {
   slug: string
+  categoryId?: string | null
   status: BlogStatus
   publishedAt: string | null
   coverImage: string
@@ -353,7 +404,48 @@ export interface BlogPayload {
   translations: Translations<BlogTx>
 }
 
-export async function createAdminBlog(payload: BlogPayload): Promise<AdminBlog> {
+export interface BlogCategoryPayload {
+  name: string
+  slug?: string
+  parentId?: string | null
+  order?: number
+}
+
+export async function fetchAdminBlogCategories(): Promise<AdminBlogCategory[]> {
+  const res = await httpClient.get<{ items: AdminBlogCategory[] }>(
+    "/admin/blog-categories"
+  )
+  return res.data.items
+}
+
+export async function createAdminBlogCategory(
+  payload: BlogCategoryPayload
+): Promise<AdminBlogCategory> {
+  const res = await httpClient.post<{ item: AdminBlogCategory }>(
+    "/admin/blog-categories",
+    payload
+  )
+  return res.data.item
+}
+
+export async function updateAdminBlogCategory(
+  id: string,
+  payload: BlogCategoryPayload
+): Promise<AdminBlogCategory> {
+  const res = await httpClient.put<{ item: AdminBlogCategory }>(
+    `/admin/blog-categories/${id}`,
+    payload
+  )
+  return res.data.item
+}
+
+export async function deleteAdminBlogCategory(id: string): Promise<void> {
+  await httpClient.delete(`/admin/blog-categories/${id}`)
+}
+
+export async function createAdminBlog(
+  payload: BlogPayload
+): Promise<AdminBlog> {
   const res = await httpClient.post<{ item: AdminBlog }>(
     "/admin/blogs",
     payload

@@ -15,6 +15,20 @@
       "when": 1795884226594,
       "tag": "0001_glossy_black_cat",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795888000000,
+      "tag": "0002_profile_cover_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795892000000,
+      "tag": "0003_blog_categories",
+      "breakpoints": true
     }
   ]
 }

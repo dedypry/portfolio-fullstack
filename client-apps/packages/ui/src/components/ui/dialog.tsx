@@ -40,7 +40,10 @@ export function Dialog(props: DialogProps) {
   )
 }
 
-export function DialogContent(props: { class?: string; children: JSX.Element }) {
+export function DialogContent(props: {
+  class?: string
+  children: JSX.Element
+}) {
   return (
     <div
       class={cn(
@@ -80,9 +83,7 @@ export function DialogDescription(props: {
 
 export function DialogFooter(props: { class?: string; children: JSX.Element }) {
   return (
-    <div
-      class={cn("mt-6 flex flex-wrap justify-end gap-2", props.class)}
-    >
+    <div class={cn("mt-6 flex flex-wrap justify-end gap-2", props.class)}>
       {props.children}
     </div>
   )

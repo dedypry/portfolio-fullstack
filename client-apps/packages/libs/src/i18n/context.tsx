@@ -37,7 +37,10 @@ function isSupportedLocale(value: string | null | undefined): value is Locale {
   return value === "id" || value === "en"
 }
 
-function resolveInitialLocale(preferred: Locale | undefined, storageKey: string): Locale {
+function resolveInitialLocale(
+  preferred: Locale | undefined,
+  storageKey: string
+): Locale {
   if (preferred) {
     return preferred
   }
@@ -111,7 +114,10 @@ export function createAppI18n<
   TDict extends i18n.BaseRecordDict,
 >(localeMap: Record<TLocale, TDict>, initialLocale: TLocale) {
   const flatMap = Object.fromEntries(
-    Object.entries(localeMap).map(([key, value]) => [key, i18n.flatten(value as TDict)])
+    Object.entries(localeMap).map(([key, value]) => [
+      key,
+      i18n.flatten(value as TDict),
+    ])
   ) as Record<TLocale, i18n.Flatten<TDict>>
 
   const [localeSignal, setLocaleSignal] = createSignal<string>(initialLocale)

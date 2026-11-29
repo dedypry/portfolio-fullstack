@@ -31,7 +31,10 @@ export function HomePage(props: HomePageProps) {
 
   return (
     <div class="relative min-h-screen">
-      <Navigation portfolio={props.portfolio} onOpenCommand={props.onOpenCommand} />
+      <Navigation
+        portfolio={props.portfolio}
+        onOpenCommand={props.onOpenCommand}
+      />
 
       <Show
         when={!props.loading || props.portfolio}

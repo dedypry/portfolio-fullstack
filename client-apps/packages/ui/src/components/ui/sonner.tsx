@@ -1,15 +1,19 @@
 import { For, Show } from "solid-js"
 import { cn } from "../../lib/utils.ts"
-import { dismissToast, toastStore, type ToastRecord } from "../../lib/toast-store.ts"
+import {
+  dismissToast,
+  toastStore,
+  type ToastRecord,
+} from "../../lib/toast-store.ts"
 import { Button } from "./button.tsx"
 
 const kindStyles: Record<ToastRecord["kind"], string> = {
   success:
-    "border-emerald-500/30 bg-slate-900 text-emerald-100 [.theme-light_&]:bg-white [.theme-light_&]:text-emerald-800",
+    "border-emerald-500/30 bg-slate-900 text-emerald-100 theme-light:bg-white theme-light:text-emerald-800",
   error:
-    "border-rose-500/30 bg-slate-900 text-rose-100 [.theme-light_&]:bg-white [.theme-light_&]:text-rose-800",
+    "border-rose-500/30 bg-slate-900 text-rose-100 theme-light:bg-white theme-light:text-rose-800",
   default:
-    "border-white/10 bg-slate-900 text-slate-100 [.theme-light_&]:border-slate-200 [.theme-light_&]:bg-white [.theme-light_&]:text-slate-800",
+    "border-white/10 bg-slate-900 text-slate-100 theme-light:border-slate-200 theme-light:bg-white theme-light:text-slate-800",
 }
 
 /** Solid 2–native toasts (replaces `solid-sonner`, which targets Solid 1 / `solid-js/store`). */
@@ -30,11 +34,9 @@ export function Toaster() {
             )}
           >
             <div class="min-w-0 flex-1">
-              <p class="text-sm font-medium leading-snug">{item.message}</p>
+              <p class="text-sm leading-snug font-medium">{item.message}</p>
               <Show when={item.description}>
-                {(desc) => (
-                  <p class="mt-1 text-xs opacity-80">{desc()}</p>
-                )}
+                {(desc) => <p class="mt-1 text-xs opacity-80">{desc()}</p>}
               </Show>
             </div>
             <Button

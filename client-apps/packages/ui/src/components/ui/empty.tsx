@@ -11,7 +11,7 @@ const Empty = (props: EmptyProps) => (
     data-slot="empty"
     {...props}
     class={cn(
-      "gap-4 rounded-xl border-dashed p-6 flex w-full min-w-0 flex-1 flex-col items-center justify-center text-center text-balance",
+      "flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-xl border-dashed p-6 text-center text-balance",
       props.class
     )}
   />
@@ -23,10 +23,7 @@ const EmptyHeader = (props: EmptyHeaderProps) => (
   <div
     data-slot="empty-header"
     {...props}
-    class={cn(
-      "gap-2 flex max-w-sm flex-col items-center",
-      props.class
-    )}
+    class={cn("flex max-w-sm flex-col items-center gap-2", props.class)}
   />
 )
 
@@ -36,12 +33,12 @@ const emptyMediaVariants = cva(
     variants: {
       variant: {
         default: "bg-transparent",
-        icon: "flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground [&_svg:not([class*='size-'])]:size-4"
-      }
+        icon: "flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground [&_svg:not([class*='size-'])]:size-4",
+      },
     },
     defaultVariants: {
-      variant: "default"
-    }
+      variant: "default",
+    },
   }
 )
 
@@ -91,7 +88,7 @@ const EmptyContent = (props: EmptyContentProps) => (
     data-slot="empty-content"
     {...props}
     class={cn(
-      "gap-2.5 text-sm flex w-full max-w-sm min-w-0 flex-col items-center text-balance",
+      "flex w-full max-w-sm min-w-0 flex-col items-center gap-2.5 text-sm text-balance",
       props.class
     )}
   />
@@ -110,5 +107,5 @@ export {
   type EmptyHeaderProps,
   type EmptyMediaProps,
   type EmptyProps,
-  type EmptyTitleProps
+  type EmptyTitleProps,
 }

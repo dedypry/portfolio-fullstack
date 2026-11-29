@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./cn": "./src/cn.ts",
-    "./format": "./src/format.ts"
+    "./format": "./src/format.ts",
+    "./assets": "./src/assets.ts",
+    "./assets/profile.webp": "./assets/profile.webp"
   },
   "scripts": {
     "typecheck": "bunx --package @typescript/native tsc --noEmit"

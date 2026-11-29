@@ -1,4 +1,4 @@
-import { createSignal, onSettled } from "solid-js"
+import { Show, createSignal, onSettled } from "solid-js"
 import { type AdminExperience } from "@repo/libs"
 import { DataTable, TableActions, type DataTableColumn } from "@repo/ui"
 import { LinkButton } from "../../components/AdminUi.tsx"
@@ -6,7 +6,11 @@ import { PageHeader } from "../../components/FormPrimitives.tsx"
 import { PlusIcon, TrashIcon } from "../../components/Icons.tsx"
 import { deleteAdminExperience, fetchAdminExperiences } from "../../lib/api.ts"
 
-export function ExperiencesListPage() {
+export function ExperiencesListPage(props: {
+  embedded?: boolean
+  basePath?: string
+}) {
+  const basePath = () => props.basePath ?? "/profile/experience"
   const [items, setItems] = createSignal<AdminExperience[]>([])
   const [loading, setLoading] = createSignal(true)
 
@@ -54,7 +58,7 @@ export function ExperiencesListPage() {
       cell: (exp) => (
         <TableActions
           actions={[
-            { label: "Edit", href: `/experiences/${exp.id}/edit` },
+            { label: "Edit", href: `${basePath()}/${exp.id}/edit` },
             {
               label: "Delete",
               destructive: true,
@@ -69,16 +73,44 @@ export function ExperiencesListPage() {
 
   return (
     <>
-      <PageHeader
-        title="Experiences"
-        subtitle="Career timeline entries displayed on your portfolio and CV."
-        actions={
-          <LinkButton href="/experiences/new" variant="gradient" size="lg">
+      <Show
+        when={props.embedded}
+        fallback={
+          <PageHeader
+            title="Experiences"
+            subtitle="Career timeline entries displayed on your portfolio and CV."
+            actions={
+              <LinkButton
+                href={`${basePath()}/new`}
+                variant="gradient"
+                size="lg"
+              >
+                <PlusIcon size={15} />
+                New experience
+              </LinkButton>
+            }
+          />
+        }
+      >
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold text-white">
+              Experience timeline
+            </h2>
+            <p class="mt-0.5 text-xs text-slate-400">
+              Shown on your portfolio and CV.
+            </p>
+          </div>
+          <LinkButton
+            href={`${basePath()}/new`}
+            variant="gradient"
+            size="default"
+          >
             <PlusIcon size={15} />
             New experience
           </LinkButton>
-        }
-      />
+        </div>
+      </Show>
 
       <DataTable
         columns={columns}

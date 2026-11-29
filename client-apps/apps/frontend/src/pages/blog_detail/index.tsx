@@ -336,7 +336,7 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
                     </Show>
                   </div>
 
-                  <h1 class="mt-4 font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
+                  <h1 class="font-display mt-4 text-4xl font-bold tracking-tight text-white sm:text-5xl">
                     {article().title}
                   </h1>
 
@@ -459,129 +459,126 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
                   </h2>
 
                   <Card class="glass mt-6 rounded-3xl border-white/10 bg-white/[0.04] p-2 ring-white/10">
-                  <CardContent class="space-y-4 p-4 sm:p-6">
-                  <Form
-                    onSubmit={handleCommentSubmit}
-                    class="space-y-4"
-                  >
-                    <div class="flex items-center justify-between gap-2">
-                      <h3 class="text-sm font-semibold text-white">
-                        <Show
-                          when={replyTo()}
-                          fallback={dict().blog.leaveComment}
-                        >
-                          {(target) => (
-                            <span>
-                              {dict().blog.replyTo}{" "}
-                              <span class="text-accent-soft">
-                                {target().authorName}
-                              </span>
-                            </span>
+                    <CardContent class="space-y-4 p-4 sm:p-6">
+                      <Form onSubmit={handleCommentSubmit} class="space-y-4">
+                        <div class="flex items-center justify-between gap-2">
+                          <h3 class="text-sm font-semibold text-white">
+                            <Show
+                              when={replyTo()}
+                              fallback={dict().blog.leaveComment}
+                            >
+                              {(target) => (
+                                <span>
+                                  {dict().blog.replyTo}{" "}
+                                  <span class="text-accent-soft">
+                                    {target().authorName}
+                                  </span>
+                                </span>
+                              )}
+                            </Show>
+                          </h3>
+                          <Show when={replyTo()}>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="xs"
+                              class="text-white/55 hover:text-white"
+                              onClick={() => setReplyTo(null)}
+                            >
+                              {dict().blog.cancelReply}
+                            </Button>
+                          </Show>
+                        </div>
+
+                        <div class="grid gap-3 sm:grid-cols-3">
+                          <Field name="authorName">
+                            {(field, fieldProps) => (
+                              <TextInput
+                                {...fieldProps}
+                                required
+                                value={field.value}
+                                isInvalid={Boolean(field.error)}
+                                errorMessage={field.error}
+                                placeholder={dict().blog.namePlaceholder}
+                                inputClass="bg-white/[0.04] border-white/10 focus:border-accent"
+                              />
+                            )}
+                          </Field>
+                          <Field name="authorEmail">
+                            {(field, fieldProps) => (
+                              <TextInput
+                                {...fieldProps}
+                                type="email"
+                                required
+                                value={field.value}
+                                isInvalid={Boolean(field.error)}
+                                errorMessage={field.error}
+                                placeholder={dict().blog.emailPlaceholder}
+                                inputClass="bg-white/[0.04] border-white/10 focus:border-accent"
+                              />
+                            )}
+                          </Field>
+                          <Field name="authorWebsite">
+                            {(field, fieldProps) => (
+                              <TextInput
+                                {...fieldProps}
+                                type="url"
+                                value={field.value}
+                                isInvalid={Boolean(field.error)}
+                                errorMessage={field.error}
+                                placeholder={dict().blog.websitePlaceholder}
+                                inputClass="bg-white/[0.04] border-white/10 focus:border-accent"
+                              />
+                            )}
+                          </Field>
+                        </div>
+
+                        <Field name="body">
+                          {(field, fieldProps) => (
+                            <TextArea
+                              {...fieldProps}
+                              required
+                              rows={4}
+                              value={field.value}
+                              isInvalid={Boolean(field.error)}
+                              errorMessage={field.error}
+                              placeholder={dict().blog.commentPlaceholder}
+                              textareaClass="bg-white/[0.04] border-white/10 focus:border-accent"
+                            />
+                          )}
+                        </Field>
+
+                        <Show when={commentNotice()}>
+                          {(msg) => (
+                            <Alert variant="success">
+                              <AlertDescription class="text-xs">
+                                {msg()}
+                              </AlertDescription>
+                            </Alert>
                           )}
                         </Show>
-                      </h3>
-                      <Show when={replyTo()}>
+
+                        <Show when={commentError()}>
+                          {(err) => (
+                            <Alert variant="destructive">
+                              <AlertDescription class="text-xs">
+                                {err()}
+                              </AlertDescription>
+                            </Alert>
+                          )}
+                        </Show>
+
                         <Button
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          class="text-white/55 hover:text-white"
-                          onClick={() => setReplyTo(null)}
+                          type="submit"
+                          variant="gradient"
+                          disabled={commentForm.submitting}
                         >
-                          {dict().blog.cancelReply}
+                          {commentForm.submitting
+                            ? dict().blog.posting
+                            : dict().blog.postComment}
                         </Button>
-                      </Show>
-                    </div>
-
-                    <div class="grid gap-3 sm:grid-cols-3">
-                      <Field name="authorName">
-                        {(field, fieldProps) => (
-                          <TextInput
-                            {...fieldProps}
-                            required
-                            value={field.value}
-                            isInvalid={Boolean(field.error)}
-                            errorMessage={field.error}
-                            placeholder={dict().blog.namePlaceholder}
-                            inputClass="bg-white/[0.04] border-white/10 focus:border-accent"
-                          />
-                        )}
-                      </Field>
-                      <Field name="authorEmail">
-                        {(field, fieldProps) => (
-                          <TextInput
-                            {...fieldProps}
-                            type="email"
-                            required
-                            value={field.value}
-                            isInvalid={Boolean(field.error)}
-                            errorMessage={field.error}
-                            placeholder={dict().blog.emailPlaceholder}
-                            inputClass="bg-white/[0.04] border-white/10 focus:border-accent"
-                          />
-                        )}
-                      </Field>
-                      <Field name="authorWebsite">
-                        {(field, fieldProps) => (
-                          <TextInput
-                            {...fieldProps}
-                            type="url"
-                            value={field.value}
-                            isInvalid={Boolean(field.error)}
-                            errorMessage={field.error}
-                            placeholder={dict().blog.websitePlaceholder}
-                            inputClass="bg-white/[0.04] border-white/10 focus:border-accent"
-                          />
-                        )}
-                      </Field>
-                    </div>
-
-                    <Field name="body">
-                      {(field, fieldProps) => (
-                        <TextArea
-                          {...fieldProps}
-                          required
-                          rows={4}
-                          value={field.value}
-                          isInvalid={Boolean(field.error)}
-                          errorMessage={field.error}
-                          placeholder={dict().blog.commentPlaceholder}
-                          textareaClass="bg-white/[0.04] border-white/10 focus:border-accent"
-                        />
-                      )}
-                    </Field>
-
-                    <Show when={commentNotice()}>
-                      {(msg) => (
-                        <Alert variant="success">
-                          <AlertDescription class="text-xs">
-                            {msg()}
-                          </AlertDescription>
-                        </Alert>
-                      )}
-                    </Show>
-
-                    <Show when={commentError()}>
-                      {(err) => (
-                        <Alert variant="destructive">
-                          <AlertDescription class="text-xs">
-                            {err()}
-                          </AlertDescription>
-                        </Alert>
-                      )}
-                    </Show>
-
-                    <Button
-                      type="submit"
-                      variant="gradient"
-                      disabled={commentForm.submitting}
-                    >
-                      {commentForm.submitting
-                        ? dict().blog.posting
-                        : dict().blog.postComment}
-                    </Button>
-                  </Form>
-                  </CardContent>
+                      </Form>
+                    </CardContent>
                   </Card>
 
                   <div class="mt-8 space-y-4">

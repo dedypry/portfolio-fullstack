@@ -26,16 +26,16 @@ const TABS: ("ALL" | CommentStatus)[] = [
   "SPAM",
 ]
 
+function statusFromQuery(q: string | null): "ALL" | CommentStatus {
+  return q === "PENDING" || q === "APPROVED" || q === "REJECTED" || q === "SPAM"
+    ? q
+    : "ALL"
+}
+
 export function CommentsPage() {
   const router = useRouter()
-  const initialStatus = (): "ALL" | CommentStatus => {
-    const q = router.searchParams().get("status")
-    return q === "PENDING" || q === "APPROVED" || q === "REJECTED" || q === "SPAM"
-      ? q
-      : "ALL"
-  }
 
-  const [status, setStatus] = createSignal<"ALL" | CommentStatus>(initialStatus())
+  const [status, setStatus] = createSignal<"ALL" | CommentStatus>("ALL")
   const [items, setItems] = createSignal<AdminComment[]>([])
   const [loading, setLoading] = createSignal(true)
 
@@ -45,6 +45,13 @@ export function CommentsPage() {
       .then((res) => setItems(res))
       .finally(() => setLoading(false))
   }
+
+  createEffect(
+    () => router.searchParams().get("status"),
+    (q) => {
+      setStatus(statusFromQuery(q))
+    }
+  )
 
   createEffect(
     () => status(),
@@ -73,9 +80,7 @@ export function CommentsPage() {
 
       <Tabs
         value={status()}
-        onValueChange={(value) =>
-          setStatus(value as "ALL" | CommentStatus)
-        }
+        onValueChange={(value) => setStatus(value as "ALL" | CommentStatus)}
       >
         <TabsList class="mb-6 flex-wrap">
           <For each={TABS}>
@@ -110,75 +115,75 @@ export function CommentsPage() {
               {(c) => (
                 <Card class="border-white/10 bg-white/[0.03] ring-white/10">
                   <CardContent class="p-5">
-                  <div class="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                      <div class="flex flex-wrap items-center gap-2">
-                        <span class="text-sm font-semibold text-white">
-                          {c.authorName}
-                        </span>
-                        <span class="text-xs text-slate-400">
-                          &lt;{c.authorEmail}&gt;
-                        </span>
-                        <Badge variant="outline" class="text-[10px]">
-                          {c.status}
-                        </Badge>
-                        <Show when={c.isAiReply}>
-                          <Badge class="gap-1 border-cyan-400/30 bg-cyan-500/10 text-[10px] text-cyan-300">
-                            <SparklesIcon size={10} />
-                            AI Reply
+                    <div class="flex flex-wrap items-start justify-between gap-4">
+                      <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                          <span class="text-sm font-semibold text-white">
+                            {c.authorName}
+                          </span>
+                          <span class="text-xs text-slate-400">
+                            &lt;{c.authorEmail}&gt;
+                          </span>
+                          <Badge variant="outline" class="text-[10px]">
+                            {c.status}
                           </Badge>
-                        </Show>
+                          <Show when={c.isAiReply}>
+                            <Badge class="gap-1 border-cyan-400/30 bg-cyan-500/10 text-[10px] text-cyan-300">
+                              <SparklesIcon size={10} />
+                              AI Reply
+                            </Badge>
+                          </Show>
+                        </div>
+                        <div class="mt-1 text-xs text-indigo-300">
+                          On: {c.blogTitle} (/blog/{c.blogSlug})
+                        </div>
                       </div>
-                      <div class="mt-1 text-xs text-indigo-300">
-                        On: {c.blogTitle} (/blog/{c.blogSlug})
+
+                      <div class="text-xs text-slate-500">
+                        {new Date(c.createdAt).toLocaleString()}
                       </div>
                     </div>
 
-                    <div class="text-xs text-slate-500">
-                      {new Date(c.createdAt).toLocaleString()}
+                    <p class="mt-3 text-sm leading-relaxed whitespace-pre-wrap text-slate-300">
+                      {c.body}
+                    </p>
+
+                    <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void setCommentStatus(c.id, "APPROVED")}
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void setCommentStatus(c.id, "REJECTED")}
+                      >
+                        Reject
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void setCommentStatus(c.id, "SPAM")}
+                      >
+                        Mark spam
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        class="ml-auto"
+                        onClick={() => void handleDelete(c.id)}
+                      >
+                        <TrashIcon size={13} />
+                        Delete
+                      </Button>
                     </div>
-                  </div>
-
-                  <p class="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-300">
-                    {c.body}
-                  </p>
-
-                  <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => void setCommentStatus(c.id, "APPROVED")}
-                    >
-                      Approve
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => void setCommentStatus(c.id, "REJECTED")}
-                    >
-                      Reject
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => void setCommentStatus(c.id, "SPAM")}
-                    >
-                      Mark spam
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      class="ml-auto"
-                      onClick={() => void handleDelete(c.id)}
-                    >
-                      <TrashIcon size={13} />
-                      Delete
-                    </Button>
-                  </div>
                   </CardContent>
                 </Card>
               )}

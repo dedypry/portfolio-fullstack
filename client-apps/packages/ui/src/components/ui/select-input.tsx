@@ -1,4 +1,13 @@
-import { For, Show, createMemo, createSignal, onSettled } from "solid-js"
+import { Portal } from "@solidjs/web"
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  onSettled,
+} from "solid-js"
 import { cn } from "../../lib/utils.ts"
 
 export type SelectOptionObject = Record<string, unknown>
@@ -60,7 +69,24 @@ export function SelectInput<T extends SelectOption = SelectOption>(
   props: SelectInputProps<T>
 ) {
   const [open, setOpen] = createSignal(false)
+  const [menuPos, setMenuPos] = createSignal<{
+    top: number
+    left: number
+    width: number
+  } | null>(null)
   let containerRef: HTMLDivElement | undefined
+  let triggerRef: HTMLButtonElement | undefined
+  let menuRef: HTMLDivElement | undefined
+
+  const syncMenuPosition = () => {
+    if (!triggerRef) return
+    const rect = triggerRef.getBoundingClientRect()
+    setMenuPos({
+      top: rect.bottom + 6,
+      left: rect.left,
+      width: rect.width,
+    })
+  }
 
   const invalid = () => Boolean(props.isInvalid || props.errorMessage)
 
@@ -75,12 +101,32 @@ export function SelectInput<T extends SelectOption = SelectOption>(
     return normalizedOptions().find((opt) => opt.value === props.value)
   })
 
+  createEffect(
+    () => open(),
+    (isOpen) => {
+      if (!isOpen) {
+        setMenuPos(null)
+        return
+      }
+      syncMenuPosition()
+      const onReposition = () => syncMenuPosition()
+      window.addEventListener("scroll", onReposition, true)
+      window.addEventListener("resize", onReposition)
+      onCleanup(() => {
+        window.removeEventListener("scroll", onReposition, true)
+        window.removeEventListener("resize", onReposition)
+      })
+    }
+  )
+
   onSettled(() => {
     const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node
       if (
         open() &&
         containerRef &&
-        !containerRef.contains(e.target as Node)
+        !containerRef.contains(target) &&
+        !menuRef?.contains(target)
       ) {
         setOpen(false)
         props.onBlur?.()
@@ -115,7 +161,7 @@ export function SelectInput<T extends SelectOption = SelectOption>(
       class={cn("relative flex flex-col gap-1.5", props.class)}
     >
       <Show when={props.label}>
-        <label class="text-xs font-medium leading-none text-slate-300 [.theme-light_&]:text-slate-700">
+        <label class="text-xs leading-none font-medium text-slate-300 theme-light:text-slate-700">
           {props.label}
           <Show when={props.required}>
             <span class="ml-0.5 text-rose-400">*</span>
@@ -128,6 +174,9 @@ export function SelectInput<T extends SelectOption = SelectOption>(
       </Show>
 
       <button
+        ref={(el) => {
+          triggerRef = el
+        }}
         type="button"
         disabled={props.disabled}
         aria-haspopup="listbox"
@@ -137,7 +186,7 @@ export function SelectInput<T extends SelectOption = SelectOption>(
           if (!props.disabled) setOpen((v) => !v)
         }}
         class={cn(
-          "flex w-full items-center justify-between gap-2 rounded-xl border bg-slate-900/80 px-3.5 py-2.5 text-left text-sm transition outline-none disabled:cursor-not-allowed disabled:opacity-50 [.theme-light_&]:border-slate-200 [.theme-light_&]:bg-white/90 [.theme-light_&]:text-slate-900",
+          "flex w-full items-center justify-between gap-2 rounded-xl border bg-slate-900/80 px-3.5 py-2.5 text-left text-sm transition outline-none disabled:cursor-not-allowed disabled:opacity-50 theme-light:border-slate-200 theme-light:bg-white/90 theme-light:text-slate-900",
           invalid()
             ? "border-rose-500/70 focus:border-rose-400 focus:ring-2 focus:ring-rose-500/20"
             : open()
@@ -149,9 +198,7 @@ export function SelectInput<T extends SelectOption = SelectOption>(
         <span
           class={cn(
             "truncate",
-            selectedOption()
-              ? "text-slate-100 [.theme-light_&]:text-slate-900"
-              : "text-slate-500"
+            !selectedOption() && "text-slate-500 theme-light:text-slate-400"
           )}
         >
           {selectedOption()?.label ?? props.placeholder ?? "Select option"}
@@ -174,48 +221,61 @@ export function SelectInput<T extends SelectOption = SelectOption>(
         </svg>
       </button>
 
-      <Show when={open()}>
-        <div
-          role="listbox"
-          class="absolute top-full right-0 left-0 z-50 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-white/15 bg-slate-900 p-1.5 shadow-2xl ring-1 ring-black/40 [.theme-light_&]:border-slate-200 [.theme-light_&]:bg-white"
-        >
-          <For each={normalizedOptions()}>
-            {(opt) => {
-              const isSelected = () => opt.value === props.value
-              return (
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected() ? "true" : "false"}
-                  onClick={() => handleSelect(opt.value)}
-                  class={cn(
-                    "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition",
-                    isSelected()
-                      ? "bg-indigo-500/20 font-medium text-indigo-200 [.theme-light_&]:bg-indigo-50 [.theme-light_&]:text-indigo-700"
-                      : "text-slate-200 hover:bg-white/10 [.theme-light_&]:text-slate-700 [.theme-light_&]:hover:bg-slate-100"
-                  )}
-                >
-                  <span class="truncate">{opt.label}</span>
-                  <Show when={isSelected()}>
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2.4"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      class="shrink-0 text-indigo-400"
+      <Show when={open() && menuPos()}>
+        {(pos) => (
+          <Portal>
+            <div
+              ref={(el) => {
+                menuRef = el
+              }}
+              role="listbox"
+              style={{
+                position: "fixed",
+                top: `${pos().top}px`,
+                left: `${pos().left}px`,
+                width: `${pos().width}px`,
+              }}
+              class="z-300 max-h-60 overflow-y-auto rounded-xl border border-white/15 bg-slate-900 p-1.5 shadow-2xl ring-1 ring-black/40 theme-light:border-slate-200 theme-light:bg-white"
+            >
+              <For each={normalizedOptions()}>
+                {(opt) => {
+                  const isSelected = () => opt.value === props.value
+                  return (
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected() ? "true" : "false"}
+                      onClick={() => handleSelect(opt.value)}
+                      class={cn(
+                        "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition",
+                        isSelected()
+                          ? "bg-indigo-500/20 font-medium text-indigo-200 theme-light:bg-indigo-50 theme-light:text-indigo-700"
+                          : "text-slate-200 hover:bg-white/10 theme-light:text-slate-700 theme-light:hover:bg-slate-100"
+                      )}
                     >
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
-                  </Show>
-                </button>
-              )
-            }}
-          </For>
-        </div>
+                      <span class="truncate">{opt.label}</span>
+                      <Show when={isSelected()}>
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2.4"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          class="shrink-0 text-indigo-400"
+                        >
+                          <path d="M20 6 9 17l-5-5" />
+                        </svg>
+                      </Show>
+                    </button>
+                  )
+                }}
+              </For>
+            </div>
+          </Portal>
+        )}
       </Show>
 
       <Show when={props.description}>
@@ -223,7 +283,7 @@ export function SelectInput<T extends SelectOption = SelectOption>(
       </Show>
 
       <Show when={props.errorMessage}>
-        <p class="text-xs font-medium text-rose-400 [.theme-light_&]:text-rose-600">
+        <p class="text-xs font-medium text-rose-400 theme-light:text-rose-600">
           {props.errorMessage}
         </p>
       </Show>

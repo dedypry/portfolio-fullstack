@@ -13,6 +13,7 @@ export interface DropzoneProps {
   error?: string | null
   title?: string
   description?: string
+  previewBadge?: string
   class?: string
 }
 
@@ -161,9 +162,11 @@ export function Dropzone(props: DropzoneProps) {
         onDrop={handleDrop}
         class={cn(
           "group relative overflow-hidden rounded-2xl border transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60",
-          props.previewUrl
-            ? "border-white/10 bg-slate-900/60 hover:border-indigo-400/40"
-            : "border-dashed border-white/15 bg-slate-900/45 hover:border-indigo-400/50 hover:bg-indigo-500/[0.04]",
+          variant() === "avatar" && props.previewUrl
+            ? "border-white/15 bg-slate-950 p-0 hover:border-indigo-400/40"
+            : props.previewUrl
+              ? "border-white/10 bg-slate-900/60 hover:border-indigo-400/40"
+              : "border-dashed border-white/15 bg-slate-900/45 hover:border-indigo-400/50 hover:bg-indigo-500/[0.04]",
           dragging() &&
             "border-solid border-indigo-400 bg-indigo-500/10 ring-4 ring-indigo-500/15",
           isDisabled() ? "cursor-not-allowed opacity-70" : "cursor-pointer"
@@ -238,38 +241,38 @@ export function Dropzone(props: DropzoneProps) {
                 </div>
               }
             >
-              <div class="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-                <div class="relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-slate-950">
-                  <img
-                    src={url()}
-                    alt="Avatar preview"
-                    class="h-full w-full object-cover object-top"
-                  />
-                </div>
-
-                <div class="min-w-0 flex-1 space-y-2">
-                  <div class="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
-                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                    Photo uploaded
-                  </div>
-                  <p class="text-xs text-slate-400">
-                    Drag &amp; drop a new image here or choose a file to replace.
-                  </p>
-                  <div class="flex flex-wrap items-center gap-2 pt-0.5">
-                    <span class="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 transition group-hover:border-indigo-400/40 group-hover:bg-indigo-500/10">
-                      Replace photo
-                    </span>
-                    <Show when={props.onRemove}>
-                      <button
-                        type="button"
-                        onClick={handleRemove}
-                        class="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20"
-                      >
-                        Remove
-                      </button>
-                    </Show>
-                  </div>
-                </div>
+              <div class="relative aspect-[4/5] min-h-72 w-full">
+                <img
+                  src={url()}
+                  alt="Profile photo"
+                  class="absolute inset-0 h-full w-full object-cover object-top"
+                />
+                <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-slate-950/10" />
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    openPicker()
+                  }}
+                  class="absolute right-3 bottom-3 grid h-10 w-10 place-items-center rounded-full border border-white/25 bg-slate-950/75 text-white shadow-lg backdrop-blur-md transition hover:border-indigo-300/50 hover:bg-indigo-500/90 focus-visible:ring-2 focus-visible:ring-indigo-400/70 focus-visible:outline-none"
+                  aria-label="Change profile photo"
+                  title="Change profile photo"
+                >
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                    <path d="m15 5 4 4" />
+                  </svg>
+                </button>
               </div>
             </Show>
           )}

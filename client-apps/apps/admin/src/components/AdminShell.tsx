@@ -6,7 +6,8 @@ import {
   onSettled,
   type ParentComponent,
 } from "solid-js"
-import { Link, resolveAssetUrl, useRouter, type AdminNotifications } from "@repo/libs"
+import { Link, useRouter, type AdminNotifications } from "@repo/libs"
+import { resolveProfileAvatarUrl } from "@repo/utils"
 import {
   Avatar,
   AvatarFallback,
@@ -25,17 +26,14 @@ import { fetchAdminProfile, fetchNotifications } from "../lib/api.ts"
 import {
   BellIcon,
   BlogIcon,
-  BriefcaseIcon,
+  CategoryIcon,
   CommentIcon,
   DashboardIcon,
-  GraduationIcon,
   InboxIcon,
   LogoutIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
-  ProjectIcon,
   SettingsIcon,
-  SkillsIcon,
   UserIcon,
 } from "./Icons.tsx"
 
@@ -57,7 +55,9 @@ interface NavItem {
 const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "Overview",
-    items: [{ href: "/", label: "Dashboard", icon: DashboardIcon, exact: true }],
+    items: [
+      { href: "/", label: "Dashboard", icon: DashboardIcon, exact: true },
+    ],
   },
   {
     title: "Engagement",
@@ -80,16 +80,11 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     title: "Content",
     items: [
       { href: "/blogs", label: "Blog posts", icon: BlogIcon },
-      { href: "/projects", label: "Projects", icon: ProjectIcon },
-    ],
-  },
-  {
-    title: "Portfolio",
-    items: [
-      { href: "/profile", label: "Profile", icon: UserIcon },
-      { href: "/experiences", label: "Experience", icon: BriefcaseIcon },
-      { href: "/education", label: "Education", icon: GraduationIcon },
-      { href: "/skills", label: "Skills", icon: SkillsIcon },
+      {
+        href: "/blogs/categories",
+        label: "Blog categories",
+        icon: CategoryIcon,
+      },
     ],
   },
 ]
@@ -143,7 +138,7 @@ export const AdminShell: ParentComponent = (props) => {
   )
 
   const avatarSrc = () =>
-    resolveAssetUrl(profileAvatarUrl() ?? user()?.avatarUrl)
+    resolveProfileAvatarUrl(profileAvatarUrl() ?? user()?.avatarUrl)
 
   const userInitials = () => {
     const source = (user()?.name ?? user()?.email ?? "AD").trim()
@@ -154,10 +149,23 @@ export const AdminShell: ParentComponent = (props) => {
     return source.slice(0, 2).toUpperCase()
   }
 
-  const isActive = (href: string, exact?: boolean) => {
-    const path = router.pathname()
+  const pathMatchesNav = (path: string, href: string, exact?: boolean) => {
     if (exact) return path === href
-    return path === href || path.startsWith(href + "/")
+    return path === href || path.startsWith(`${href}/`)
+  }
+
+  const isActive = (href: string, exact?: boolean, siblingHrefs?: string[]) => {
+    const path = router.pathname()
+    if (!pathMatchesNav(path, href, exact)) return false
+
+    const peers = siblingHrefs ?? []
+    const moreSpecificMatch = peers.some(
+      (other) =>
+        other !== href &&
+        other.length > href.length &&
+        pathMatchesNav(path, other)
+    )
+    return !moreSpecificMatch
   }
 
   const badgeCount = (key?: "pendingComments" | "unreadMessages") => {
@@ -234,7 +242,12 @@ export const AdminShell: ParentComponent = (props) => {
                   <ul class="space-y-0.5">
                     <For each={group.items}>
                       {(item) => {
-                        const active = () => isActive(item.href, item.exact)
+                        const active = () =>
+                          isActive(
+                            item.href,
+                            item.exact,
+                            group.items.map((nav) => nav.href)
+                          )
                         const count = () => badgeCount(item.badgeKey)
                         const IconComp = item.icon
                         return (
@@ -266,7 +279,9 @@ export const AdminShell: ParentComponent = (props) => {
                                 </Show>
                               </span>
                               <Show when={!sidebarCollapsed()}>
-                                <span class="flex-1 truncate">{item.label}</span>
+                                <span class="flex-1 truncate">
+                                  {item.label}
+                                </span>
                                 <Show when={count() > 0}>
                                   <span class="grid h-5 min-w-[20px] shrink-0 place-items-center rounded-full bg-rose-500/90 px-1.5 text-[10px] font-semibold text-white tabular-nums">
                                     {count() > 99 ? "99+" : count()}
@@ -330,7 +345,9 @@ export const AdminShell: ParentComponent = (props) => {
                   aria-label="Notifications"
                 >
                   <BellIcon size={16} />
-                  <Show when={(notifications()?.counts.actionableTotal ?? 0) > 0}>
+                  <Show
+                    when={(notifications()?.counts.actionableTotal ?? 0) > 0}
+                  >
                     <span class="absolute -top-1 -right-1 grid h-4 min-w-[16px] place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
                       {notifications()!.counts.actionableTotal}
                     </span>
@@ -385,15 +402,11 @@ export const AdminShell: ParentComponent = (props) => {
                   class="rounded-full transition hover:opacity-95 focus-visible:ring-2 focus-visible:ring-indigo-400/60"
                 >
                   <Avatar class="h-9 w-9 border border-white/15 bg-gradient-to-br from-indigo-500/30 to-violet-500/30 ring-1 ring-white/10 transition hover:ring-indigo-400/60">
-                    <Show when={avatarSrc()}>
-                      {(src) => (
-                        <AvatarImage
-                          src={src()}
-                          alt={user()?.name ?? "Admin"}
-                          class="object-top"
-                        />
-                      )}
-                    </Show>
+                    <AvatarImage
+                      src={avatarSrc()}
+                      alt={user()?.name ?? "Admin"}
+                      class="object-top"
+                    />
                     <AvatarFallback>{userInitials()}</AvatarFallback>
                   </Avatar>
                 </DropdownMenuTrigger>
@@ -419,12 +432,16 @@ export const AdminShell: ParentComponent = (props) => {
 
                   <DropdownMenuSeparator />
 
-                  <DropdownMenuItem onSelect={() => router.navigate("/profile")}>
+                  <DropdownMenuItem
+                    onSelect={() => router.navigate("/profile")}
+                  >
                     <UserIcon size={14} class="text-slate-400" />
                     <span>Profile</span>
                   </DropdownMenuItem>
 
-                  <DropdownMenuItem onSelect={() => router.navigate("/settings")}>
+                  <DropdownMenuItem
+                    onSelect={() => router.navigate("/settings")}
+                  >
                     <SettingsIcon size={14} class="text-slate-400" />
                     <span>Settings</span>
                   </DropdownMenuItem>
@@ -443,7 +460,7 @@ export const AdminShell: ParentComponent = (props) => {
             </div>
           </header>
 
-          <div class="mx-auto w-full max-w-6xl flex-1 px-6 py-8 lg:px-10 lg:py-10">
+          <div class="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-5 lg:px-6 lg:py-6">
             {props.children}
           </div>
         </main>

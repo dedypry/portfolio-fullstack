@@ -16,6 +16,7 @@
     "typecheck": "bunx --package @typescript/native tsc --noEmit"
   },
   "dependencies": {
+    "@repo/utils": "workspace:*",
     "@solid-primitives/i18n": "^3.0.1",
     "aos": "^2.3.4",
     "axios": "^1.13.2",

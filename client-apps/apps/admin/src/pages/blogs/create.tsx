@@ -37,6 +37,7 @@ import {
   getErrorMessage,
   updateAdminBlog,
 } from "../../lib/api.ts"
+import { BlogCategorySelect } from "./BlogCategorySelect.tsx"
 
 const BlogTxSchema = v.object({
   title: v.pipe(v.string(), v.trim(), v.nonEmpty("Title is required")),
@@ -46,6 +47,7 @@ const BlogTxSchema = v.object({
 
 const BlogSchema = v.object({
   slug: v.string(),
+  categoryId: v.string(),
   status: v.picklist(["DRAFT", "PUBLISHED", "ARCHIVED"]),
   publishedAt: v.string(),
   coverImage: v.string(),
@@ -60,6 +62,7 @@ type BlogFormValues = v.InferInput<typeof BlogSchema>
 
 const emptyBlog = (): BlogFormValues => ({
   slug: "",
+  categoryId: "",
   status: "DRAFT",
   publishedAt: "",
   coverImage: "",
@@ -106,6 +109,7 @@ export function BlogFormPage(props: { id?: string }) {
         .then((blog) => {
           setValues(blogForm, {
             slug: blog.slug,
+            categoryId: blog.categoryId ?? "",
             status: blog.status,
             publishedAt: blog.publishedAt ? blog.publishedAt.slice(0, 16) : "",
             coverImage: blog.coverImage ?? "",
@@ -113,7 +117,9 @@ export function BlogFormPage(props: { id?: string }) {
             translations: blog.translations,
           })
         })
-        .catch((err) => setFormError(getErrorMessage(err, "Failed to load post")))
+        .catch((err) =>
+          setFormError(getErrorMessage(err, "Failed to load post"))
+        )
         .finally(() => setLoading(false))
     }
   )
@@ -135,6 +141,7 @@ export function BlogFormPage(props: { id?: string }) {
 
       const payload = {
         slug,
+        categoryId: values.categoryId.trim() || null,
         status: values.status,
         publishedAt: values.publishedAt
           ? new Date(values.publishedAt).toISOString()
@@ -167,181 +174,219 @@ export function BlogFormPage(props: { id?: string }) {
 
       <Show when={!loading()} fallback={<Skeleton class="h-64 w-full" />}>
         <Form onSubmit={handleSubmit} class="space-y-6">
-          <FormCard title="Post Settings">
-            <div class="grid gap-4 sm:grid-cols-2">
-              <Field name="status">
-                {(field) => (
-                  <SelectInput
-                    label="Status"
-                    required
-                    options={["DRAFT", "PUBLISHED", "ARCHIVED"]}
-                    value={field.value}
-                    onValueChange={(val) =>
-                      setValue(blogForm, "status", val as BlogStatus)
-                    }
-                    isInvalid={Boolean(field.error)}
-                    errorMessage={field.error}
-                  />
-                )}
-              </Field>
-
-              <Field name="publishedAt">
-                {(field) => (
-                  <DateTimePicker
-                    label="Publish date (optional)"
-                    placeholder="Pick date & time"
-                    value={field.value}
-                    onValueChange={(next) =>
-                      setValue(blogForm, "publishedAt", next)
-                    }
-                    isInvalid={Boolean(field.error)}
-                    errorMessage={field.error}
-                    description="Leave empty to publish immediately when status is PUBLISHED."
-                  />
-                )}
-              </Field>
-            </div>
-
+          <FormCard title="Cover image">
             <Field name="coverImage">
               {(field) => (
-                <FormField label="Cover image">
-                  <ImageUpload
-                    value={field.value}
-                    onChange={(url) => setValue(blogForm, "coverImage", url)}
-                  />
-                </FormField>
-              )}
-            </Field>
-
-            <Field name="tags">
-              {(field) => (
-                <FormField label="Tags">
-                  <TagInput
-                    values={field.value}
-                    onChange={(next) => setValue(blogForm, "tags", next)}
-                    placeholder="Add tag (e.g. architecture, bun)"
-                  />
-                </FormField>
+                <ImageUpload
+                  value={field.value}
+                  onChange={(url) => setValue(blogForm, "coverImage", url)}
+                />
               )}
             </Field>
           </FormCard>
 
-          <FormCard
-            title="Article Content"
-            actions={<LocaleTabs active={lang()} onChange={setLang} />}
-          >
-            <Show when={hasOtherLangErrors()}>
-              <Alert variant="warning">
-                <AlertDescription class="text-xs">
-                  Please check required fields in {otherLang().toUpperCase()} tab as
-                  well.
-                </AlertDescription>
-              </Alert>
-            </Show>
+          <div class="grid items-start gap-6 lg:grid-cols-12">
+            <div class="lg:col-span-8">
+              <FormCard
+                title="Article Content"
+                actions={<LocaleTabs active={lang()} onChange={setLang} />}
+              >
+                <Show when={hasOtherLangErrors()}>
+                  <Alert variant="warning">
+                    <AlertDescription class="text-xs">
+                      Please check required fields in{" "}
+                      {otherLang().toUpperCase()} tab as well.
+                    </AlertDescription>
+                  </Alert>
+                </Show>
 
-            <Field name={`translations.${lang()}.title`}>
-              {(field, fieldProps) => (
-                <FormField
-                  label="Title"
-                  actions={
-                    <AiAssistBar
-                      fieldType="blog.title"
-                      lang={lang()}
-                      value={field.value}
-                      otherValue={blogForm.values.translations[otherLang()].title}
-                      context={() => ({ tags: blogForm.values.tags })}
-                      onResult={(res) =>
-                        setValue(blogForm, `translations.${lang()}.title`, res)
+                <Field name={`translations.${lang()}.title`}>
+                  {(field, fieldProps) => (
+                    <FormField
+                      label="Title"
+                      actions={
+                        <AiAssistBar
+                          fieldType="blog.title"
+                          lang={lang()}
+                          value={field.value}
+                          otherValue={
+                            blogForm.values.translations[otherLang()].title
+                          }
+                          context={() => ({ tags: blogForm.values.tags })}
+                          onResult={(res) =>
+                            setValue(
+                              blogForm,
+                              `translations.${lang()}.title`,
+                              res
+                            )
+                          }
+                        />
                       }
-                    />
-                  }
-                >
-                  <TextInput
-                    {...fieldProps}
-                    required
-                    value={field.value}
-                    isInvalid={Boolean(field.error)}
-                    errorMessage={field.error}
-                  />
-                </FormField>
-              )}
-            </Field>
+                    >
+                      <TextInput
+                        {...fieldProps}
+                        required
+                        value={field.value}
+                        isInvalid={Boolean(field.error)}
+                        errorMessage={field.error}
+                      />
+                    </FormField>
+                  )}
+                </Field>
 
-            <Field name={`translations.${lang()}.excerpt`}>
-              {(field, fieldProps) => (
-                <FormField
-                  label="Excerpt"
-                  actions={
-                    <AiAssistBar
-                      fieldType="blog.excerpt"
-                      lang={lang()}
-                      value={field.value}
-                      otherValue={
-                        blogForm.values.translations[otherLang()].excerpt
+                <Field name={`translations.${lang()}.excerpt`}>
+                  {(field, fieldProps) => (
+                    <FormField
+                      label="Excerpt"
+                      actions={
+                        <AiAssistBar
+                          fieldType="blog.excerpt"
+                          lang={lang()}
+                          value={field.value}
+                          otherValue={
+                            blogForm.values.translations[otherLang()].excerpt
+                          }
+                          context={() => ({
+                            title: blogForm.values.translations[lang()].title,
+                            tags: blogForm.values.tags,
+                          })}
+                          onResult={(res) =>
+                            setValue(
+                              blogForm,
+                              `translations.${lang()}.excerpt`,
+                              res
+                            )
+                          }
+                        />
                       }
-                      context={() => ({
-                        title: blogForm.values.translations[lang()].title,
-                        tags: blogForm.values.tags,
-                      })}
-                      onResult={(res) =>
-                        setValue(blogForm, `translations.${lang()}.excerpt`, res)
-                      }
-                    />
-                  }
-                >
-                  <TextArea
-                    {...fieldProps}
-                    rows={2}
-                    required
-                    value={field.value}
-                    isInvalid={Boolean(field.error)}
-                    errorMessage={field.error}
-                  />
-                </FormField>
-              )}
-            </Field>
+                    >
+                      <TextArea
+                        {...fieldProps}
+                        rows={2}
+                        required
+                        value={field.value}
+                        isInvalid={Boolean(field.error)}
+                        errorMessage={field.error}
+                      />
+                    </FormField>
+                  )}
+                </Field>
 
-            <Field name={`translations.${lang()}.content`}>
-              {(field) => (
-                <FormField
-                  label="Body (HTML)"
-                  labelBusy={contentAiStreaming()}
-                  actions={
-                    <AiAssistBar
-                      fieldType="blog.content"
-                      lang={lang()}
-                      value={field.value}
-                      otherValue={
-                        blogForm.values.translations[otherLang()].content
+                <Field name={`translations.${lang()}.content`}>
+                  {(field) => (
+                    <FormField
+                      label="Body (HTML)"
+                      labelBusy={contentAiStreaming()}
+                      actions={
+                        <AiAssistBar
+                          fieldType="blog.content"
+                          lang={lang()}
+                          value={field.value}
+                          otherValue={
+                            blogForm.values.translations[otherLang()].content
+                          }
+                          context={() => ({
+                            title: blogForm.values.translations[lang()].title,
+                            excerpt:
+                              blogForm.values.translations[lang()].excerpt,
+                            tags: blogForm.values.tags,
+                          })}
+                          onStreaming={setContentAiStreaming}
+                          onResult={(res) =>
+                            setValue(
+                              blogForm,
+                              `translations.${lang()}.content`,
+                              res
+                            )
+                          }
+                        />
                       }
-                      context={() => ({
-                        title: blogForm.values.translations[lang()].title,
-                        excerpt: blogForm.values.translations[lang()].excerpt,
-                        tags: blogForm.values.tags,
-                      })}
-                      onStreaming={setContentAiStreaming}
-                      onResult={(res) =>
-                        setValue(blogForm, `translations.${lang()}.content`, res)
-                      }
-                    />
-                  }
-                >
-                  <RichEditor
-                    value={field.value}
-                    streaming={contentAiStreaming()}
-                    onChange={(html) =>
-                      setValue(blogForm, `translations.${lang()}.content`, html)
-                    }
-                  />
-                  <Show when={field.error}>
-                    <p class="mt-1 text-xs font-medium text-rose-400">
-                      {field.error}
-                    </p>
-                  </Show>
-                </FormField>
-              )}
-            </Field>
-          </FormCard>
+                    >
+                      <RichEditor
+                        value={field.value}
+                        streaming={contentAiStreaming()}
+                        onChange={(html) =>
+                          setValue(
+                            blogForm,
+                            `translations.${lang()}.content`,
+                            html
+                          )
+                        }
+                      />
+                      <Show when={field.error}>
+                        <p class="mt-1 text-xs font-medium text-rose-400">
+                          {field.error}
+                        </p>
+                      </Show>
+                    </FormField>
+                  )}
+                </Field>
+              </FormCard>
+            </div>
+
+            <div class="lg:col-span-4">
+              <FormCard title="Post Settings">
+                <div class="space-y-4">
+                  <Field name="categoryId">
+                    {(field) => (
+                      <BlogCategorySelect
+                        value={field.value ? field.value : null}
+                        onValueChange={(id) =>
+                          setValue(blogForm, "categoryId", id ?? "")
+                        }
+                        isInvalid={Boolean(field.error)}
+                        errorMessage={field.error}
+                      />
+                    )}
+                  </Field>
+
+                  <Field name="status">
+                    {(field) => (
+                      <SelectInput
+                        label="Status"
+                        required
+                        options={["DRAFT", "PUBLISHED", "ARCHIVED"]}
+                        value={field.value}
+                        onValueChange={(val) =>
+                          setValue(blogForm, "status", val as BlogStatus)
+                        }
+                        isInvalid={Boolean(field.error)}
+                        errorMessage={field.error}
+                      />
+                    )}
+                  </Field>
+
+                  <Field name="publishedAt">
+                    {(field) => (
+                      <DateTimePicker
+                        label="Publish date (optional)"
+                        placeholder="Pick date & time"
+                        value={field.value}
+                        onValueChange={(next) =>
+                          setValue(blogForm, "publishedAt", next)
+                        }
+                        isInvalid={Boolean(field.error)}
+                        errorMessage={field.error}
+                        description="Leave empty to publish immediately when status is PUBLISHED."
+                      />
+                    )}
+                  </Field>
+
+                  <Field name="tags">
+                    {(field) => (
+                      <FormField label="Tags">
+                        <TagInput
+                          values={field.value}
+                          onChange={(next) => setValue(blogForm, "tags", next)}
+                          placeholder="Add tag (e.g. architecture, bun)"
+                        />
+                      </FormField>
+                    )}
+                  </Field>
+                </div>
+              </FormCard>
+            </div>
+          </div>
 
           <Show when={formError()}>
             {(err) => (

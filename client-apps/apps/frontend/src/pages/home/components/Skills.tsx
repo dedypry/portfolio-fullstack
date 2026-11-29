@@ -15,11 +15,7 @@ export function Skills(props: SkillsProps) {
   onSettled(() => initSpotlightContainer(sectionRef))
 
   return (
-    <section
-      ref={sectionRef}
-      id="skills"
-      class="section-block"
-    >
+    <section ref={sectionRef} id="skills" class="section-block">
       <div class="container-x">
         <div class="max-w-3xl" data-aos="fade-up">
           <span class="section-eyebrow">{dict().skills.eyebrow}</span>
@@ -52,7 +48,9 @@ export function Skills(props: SkillsProps) {
 
         <Show when={props.education.length > 0}>
           <div class="mt-6" data-aos="fade-up" data-aos-delay="120">
-            <span class="section-eyebrow">{dict().skills.educationEyebrow}</span>
+            <span class="section-eyebrow">
+              {dict().skills.educationEyebrow}
+            </span>
             <div class="mt-3 grid gap-6 md:grid-cols-2">
               <For each={props.education}>
                 {(edu, i) => (
@@ -67,9 +65,8 @@ export function Skills(props: SkillsProps) {
                       </h3>
                       <span class="chip font-mono">{edu.period}</span>
                     </div>
-                    <p class="mt-1.5 text-sm text-accent-soft">
-                      {edu.school}{" "}
-                      <span class="text-white/40">·</span>{" "}
+                    <p class="text-accent-soft mt-1.5 text-sm">
+                      {edu.school} <span class="text-white/40">·</span>{" "}
                       <span class="text-white/65">{edu.location}</span>
                     </p>
                     <Show when={edu.description}>

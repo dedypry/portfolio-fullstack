@@ -1,8 +1,6 @@
 import { For, Show, createSignal, onSettled } from "solid-js"
-import { type AdminDashboardStats } from "@repo/libs"
+import { Link, type AdminDashboardStats } from "@repo/libs"
 import { Skeleton } from "@repo/ui"
-import { LinkButton } from "../../components/AdminUi.tsx"
-import { PageHeader } from "../../components/FormPrimitives.tsx"
 import {
   ArrowRightIcon,
   BlogIcon,
@@ -70,7 +68,7 @@ export function DashboardPage() {
         value: s.experiences,
         sublabel: "career timeline",
         icon: BriefcaseIcon,
-        href: "/experiences",
+        href: "/profile/experience",
         color: "from-emerald-500 to-teal-500",
       },
       {
@@ -78,7 +76,7 @@ export function DashboardPage() {
         value: s.education,
         sublabel: "degrees & courses",
         icon: GraduationIcon,
-        href: "/education",
+        href: "/profile/education",
         color: "from-amber-500 to-orange-500",
       },
       {
@@ -86,7 +84,7 @@ export function DashboardPage() {
         value: s.projects,
         sublabel: "portfolio entries",
         icon: ProjectIcon,
-        href: "/projects",
+        href: "/profile/projects",
         color: "from-rose-500 to-pink-500",
       },
       {
@@ -94,7 +92,7 @@ export function DashboardPage() {
         value: s.skills,
         sublabel: "across all groups",
         icon: SkillsIcon,
-        href: "/skills",
+        href: "/profile/skills",
         color: "from-cyan-500 to-blue-500",
       },
       {
@@ -112,60 +110,120 @@ export function DashboardPage() {
 
   return (
     <>
-      <PageHeader
-        title={`Welcome back, ${firstName()}.`}
-        subtitle="Snapshot of everything you currently manage."
-      />
+      <section class="relative mb-8 overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-700 p-6 shadow-xl shadow-indigo-950/25 sm:p-8 lg:p-10">
+        <div
+          aria-hidden="true"
+          class="absolute -top-28 -right-16 h-80 w-80 rounded-full border border-white/10"
+        />
+        <div
+          aria-hidden="true"
+          class="absolute -top-16 -right-4 h-56 w-56 rounded-full border border-white/10"
+        />
+        <div
+          aria-hidden="true"
+          class="absolute right-24 bottom-0 h-48 w-48 rounded-full bg-fuchsia-300/20 blur-3xl"
+        />
+        <div class="relative flex flex-wrap items-end justify-between gap-6">
+          <div class="max-w-2xl">
+            <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-indigo-50 backdrop-blur">
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-300" /> Admin
+              workspace
+            </div>
+            <h1 class="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+              Welcome back, {firstName()}.
+            </h1>
+            <p class="mt-3 max-w-xl text-sm leading-6 text-indigo-100/80 sm:text-base">
+              Your portfolio at a glance. Keep your work fresh and stay on top
+              of conversations.
+            </p>
+          </div>
+          <div class="relative rounded-2xl border border-white/15 bg-white/10 px-5 py-4 backdrop-blur-sm">
+            <p class="text-xs font-medium tracking-wider text-indigo-100/70 uppercase">
+              Unread messages
+            </p>
+            <div class="mt-1 flex items-baseline gap-2">
+              <Show
+                when={!loading()}
+                fallback={
+                  <span class="h-9 w-12 animate-pulse rounded bg-white/20" />
+                }
+              >
+                <span class="text-3xl font-semibold text-white">
+                  {stats()?.unreadMessages ?? 0}
+                </span>
+              </Show>
+              <span class="text-xs text-indigo-100/70">
+                needs your attention
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="mb-5 flex items-end justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-semibold tracking-tight text-white">
+            Workspace overview
+          </h2>
+          <p class="mt-1 text-sm text-slate-400">
+            A quick look at the content you manage.
+          </p>
+        </div>
+        <span class="hidden text-xs text-slate-500 sm:block">Live data</span>
+      </div>
 
       <Show
         when={!loading()}
         fallback={
-          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Skeleton class="h-40 w-full rounded-2xl" />
-            <Skeleton class="h-40 w-full rounded-2xl" />
-            <Skeleton class="h-40 w-full rounded-2xl" />
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <For each={[1, 2, 3, 4, 5, 6, 7, 8]}>
+              {() => (
+                <Skeleton class="h-44 min-h-44 w-full min-w-0 rounded-2xl" />
+              )}
+            </For>
           </div>
         }
       >
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           <For each={tiles()}>
             {(tile) => {
               const IconComp = tile.icon
               return (
-                <LinkButton
+                <Link
                   href={tile.href}
-                  variant="ghost"
-                  class="group relative h-auto w-full overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-5 text-left transition hover:border-white/20 hover:bg-white/10"
+                  class="group relative flex min-h-44 min-w-0 flex-col overflow-hidden rounded-2xl border border-white/[0.07] bg-slate-900/70 p-5 text-left shadow-lg shadow-black/10 transition duration-200 hover:-translate-y-0.5 hover:border-white/15 hover:bg-slate-800/80"
                 >
                   <div
-                    class={`absolute -top-6 -right-6 h-20 w-20 rounded-full bg-gradient-to-br ${tile.color} opacity-20 blur-2xl transition group-hover:opacity-40`}
+                    class={`pointer-events-none absolute -top-6 -right-6 h-20 w-20 rounded-full bg-gradient-to-br ${tile.color} opacity-20 blur-2xl transition group-hover:opacity-40`}
                   />
-                  <div class="flex items-start justify-between">
-                    <div>
+                  <div class="relative flex min-w-0 items-start justify-between gap-3">
+                    <div class="min-w-0 flex-1">
                       <div class="text-xs font-medium tracking-wider text-slate-400 uppercase">
                         {tile.label}
                       </div>
-                      <div class="mt-2 text-3xl font-semibold tracking-tight text-white">
+                      <div class="mt-3 text-3xl font-semibold tracking-tight text-white tabular-nums sm:text-4xl">
                         {tile.value}
                       </div>
-                      <div class="mt-1 text-xs text-slate-400">
+                      <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-400">
                         {tile.sublabel}
-                      </div>
+                      </p>
                     </div>
                     <div
-                      class={`grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br ${tile.color} text-white shadow-lg`}
+                      class={`grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br ${tile.color} text-white shadow-lg`}
                     >
-                      {IconComp({ size: 17 }) as never}
+                      <IconComp size={17} />
                     </div>
                   </div>
-                  <div class="mt-6 flex items-center gap-2 text-xs text-slate-400 transition group-hover:text-white">
-                    Manage
+                  <div class="relative mt-auto flex items-center justify-between gap-2 border-t border-white/[0.07] pt-4 text-xs text-slate-400 transition group-hover:text-white">
+                    <span class="truncate">
+                      Manage {tile.label.toLowerCase()}
+                    </span>
                     <ArrowRightIcon
                       size={12}
-                      class="transition group-hover:translate-x-0.5"
+                      class="shrink-0 transition group-hover:translate-x-0.5"
                     />
                   </div>
-                </LinkButton>
+                </Link>
               )
             }}
           </For>

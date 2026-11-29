@@ -12,7 +12,10 @@ const Card = (props: CardProps) => {
   const others = omit(props, "class", "size")
   return (
     <div
-      class={cn("gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl group/card flex flex-col", local.class)}
+      class={cn(
+        "group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+        local.class
+      )}
       data-size={local.size}
       data-slot="card"
       {...others}
@@ -25,7 +28,7 @@ const CardHeader = (props: ComponentProps<"div">) => (
     data-slot="card-header"
     {...props}
     class={cn(
-      "gap-1 rounded-t-xl px-(--card-spacing) [.border-b]:pb-(--card-spacing) group/card-header @container/card-header grid auto-rows-min items-start has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto]",
+      "group/card-header @container/card-header grid auto-rows-min items-start gap-1 rounded-t-xl px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-(--card-spacing)",
       props.class
     )}
   />
@@ -35,7 +38,10 @@ const CardTitle = (props: ComponentProps<"div">) => (
   <div
     data-slot="card-title"
     {...props}
-    class={cn("text-base leading-snug font-medium group-data-[size=sm]/card:text-sm", props.class)}
+    class={cn(
+      "text-base leading-snug font-medium group-data-[size=sm]/card:text-sm",
+      props.class
+    )}
   />
 )
 
@@ -70,7 +76,10 @@ const CardFooter = (props: ComponentProps<"div">) => (
   <div
     data-slot="card-footer"
     {...props}
-    class={cn("rounded-b-xl border-t bg-muted/50 p-(--card-spacing) flex items-center", props.class)}
+    class={cn(
+      "flex items-center rounded-b-xl border-t bg-muted/50 p-(--card-spacing)",
+      props.class
+    )}
   />
 )
 
@@ -82,5 +91,5 @@ export {
   CardFooter,
   CardHeader,
   CardTitle,
-  type CardProps
+  type CardProps,
 }

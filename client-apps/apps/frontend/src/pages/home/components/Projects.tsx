@@ -1,4 +1,11 @@
-import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js"
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  onSettled,
+} from "solid-js"
 import { refreshAos } from "../../../lib/aos.ts"
 import { resolveAssetUrl, type ProjectView } from "@repo/libs"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
@@ -40,11 +47,7 @@ export function Projects(props: ProjectsProps) {
   onSettled(() => initSpotlightContainer(sectionRef))
 
   return (
-    <section
-      ref={sectionRef}
-      id="projects"
-      class="section-block"
-    >
+    <section ref={sectionRef} id="projects" class="section-block">
       <div class="container-x">
         <div
           class="flex flex-wrap items-end justify-between gap-6"
@@ -67,7 +70,7 @@ export function Projects(props: ProjectsProps) {
                   class={[
                     "rounded-full border px-4 py-1.5 text-xs font-medium transition",
                     filter() === cat
-                      ? "border-accent bg-accent text-white shadow-glow"
+                      ? "shadow-glow border-accent bg-accent text-white"
                       : "border-white/10 bg-white/[0.03] text-white/65 hover:border-white/25 hover:text-white",
                   ]}
                 >
@@ -117,10 +120,10 @@ export function Projects(props: ProjectsProps) {
                     </Show>
                   </div>
 
-                  <h3 class="mt-4 font-display text-xl font-bold text-white">
+                  <h3 class="font-display mt-4 text-xl font-bold text-white">
                     {item.name}
                   </h3>
-                  <p class="mt-1 text-xs font-medium text-accent-soft">
+                  <p class="text-accent-soft mt-1 text-xs font-medium">
                     {item.tagline}
                   </p>
                   <p class="text-body-muted mt-3 flex-1 text-sm leading-relaxed">
@@ -128,8 +131,8 @@ export function Projects(props: ProjectsProps) {
                   </p>
 
                   <Show when={item.impact?.trim()}>
-                    <div class="mt-4 rounded-2xl border border-cyan-neon/20 bg-cyan-neon/5 px-3.5 py-2.5">
-                      <div class="font-mono text-[10px] font-semibold uppercase tracking-wider text-cyan-neon">
+                    <div class="border-cyan-neon/20 bg-cyan-neon/5 mt-4 rounded-2xl border px-3.5 py-2.5">
+                      <div class="text-cyan-neon font-mono text-[10px] font-semibold tracking-wider uppercase">
                         {dict().projects.impactLabel}
                       </div>
                       <p class="text-body mt-1 text-xs leading-relaxed">
@@ -156,7 +159,7 @@ export function Projects(props: ProjectsProps) {
                         href={href()}
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-neon hover:underline"
+                        class="text-cyan-neon mt-5 inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
                       >
                         {dict().projects.visitProject}
                         <ArrowUpRightIcon size={14} />

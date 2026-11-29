@@ -32,6 +32,3 @@
 
 - Keep `.env` and `.env.example` at the root of `client-apps/` (alongside `apps/` and `packages/`), NOT inside individual `apps/*/`.
 - Both `apps/frontend/vite.config.ts` and `apps/admin/vite.config.ts` set `envDir: path.resolve(import.meta.dirname, "../..")` to read from `client-apps/`.
-
-
-

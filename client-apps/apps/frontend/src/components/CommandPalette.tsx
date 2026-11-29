@@ -1,4 +1,11 @@
-import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js"
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  onSettled,
+} from "solid-js"
 import { useRouter, type PortfolioResponse } from "@repo/libs"
 import { useTheme } from "../context/ThemeContext.tsx"
 import { useFrontendI18n } from "../i18n/context.tsx"
@@ -144,7 +151,7 @@ export function CommandPalette(props: CommandPaletteProps) {
           if (e.target === e.currentTarget) props.onClose()
         }}
       >
-        <div class="w-full max-w-lg overflow-hidden rounded-3xl border border-white/15 bg-ink-900 shadow-2xl">
+        <div class="bg-ink-900 w-full max-w-lg overflow-hidden rounded-3xl border border-white/15 shadow-2xl">
           <div class="flex items-center gap-3 border-b border-white/10 px-4 py-3">
             <input
               ref={(el) => {

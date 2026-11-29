@@ -6,18 +6,18 @@ import type {
   ProjectTx,
   SkillGroupTx,
   Translations,
-} from "./schema";
+} from "./schema"
 
 export const SEED_PROFILE: {
-  name: string;
-  initials: string;
-  email: string;
-  phone: string;
-  location: string;
-  linkedin: string;
-  github: string;
-  available: boolean;
-  translations: Translations<ProfileTx>;
+  name: string
+  initials: string
+  email: string
+  phone: string
+  location: string
+  linkedin: string
+  github: string
+  available: boolean
+  translations: Translations<ProfileTx>
 } = {
   name: "Dedy Priyatna",
   initials: "DP",
@@ -47,17 +47,17 @@ export const SEED_PROFILE: {
       headlineHighlight: "berperforma tinggi yang siap production.",
     },
   },
-};
+}
 
 export interface SeedExperienceItem {
-  key: string;
-  company: string;
-  location: string;
-  period: string;
-  type: "FULL_TIME" | "CONTRACT" | "FREELANCE" | "INTERNSHIP";
-  stack: string[];
-  order: number;
-  translations: Translations<ExperienceTx>;
+  key: string
+  company: string
+  location: string
+  period: string
+  type: "FULL_TIME" | "CONTRACT" | "FREELANCE" | "INTERNSHIP"
+  stack: string[]
+  order: number
+  translations: Translations<ExperienceTx>
 }
 
 export const SEED_EXPERIENCES: SeedExperienceItem[] = [
@@ -290,17 +290,17 @@ export const SEED_EXPERIENCES: SeedExperienceItem[] = [
       },
     },
   },
-];
+]
 
 export interface SeedProjectItem {
-  category: string;
-  accent: string;
-  link: string | null;
-  stack: string[];
-  coverImage: string | null;
-  order: number;
-  featured: boolean;
-  translations: Translations<ProjectTx>;
+  category: string
+  accent: string
+  link: string | null
+  stack: string[]
+  coverImage: string | null
+  order: number
+  featured: boolean
+  translations: Translations<ProjectTx>
 }
 
 export const SEED_PROJECTS: SeedProjectItem[] = [
@@ -592,14 +592,14 @@ export const SEED_PROJECTS: SeedProjectItem[] = [
       },
     },
   },
-];
+]
 
 export const SEED_EDUCATIONS: {
-  school: string;
-  location: string;
-  period: string;
-  order: number;
-  translations: Translations<EducationTx>;
+  school: string
+  location: string
+  period: string
+  order: number
+  translations: Translations<EducationTx>
 }[] = [
   {
     school: "Universitas Pamulang",
@@ -617,13 +617,13 @@ export const SEED_EDUCATIONS: {
       },
     },
   },
-];
+]
 
 export interface SeedSkillGroupItem {
-  key: string;
-  order: number;
-  translations: Translations<SkillGroupTx>;
-  skills: string[];
+  key: string
+  order: number
+  translations: Translations<SkillGroupTx>
+  skills: string[]
 }
 
 export const SEED_SKILL_GROUPS: SeedSkillGroupItem[] = [
@@ -643,7 +643,14 @@ export const SEED_SKILL_GROUPS: SeedSkillGroupItem[] = [
       en: { title: "Frontend" },
       id: { title: "Frontend" },
     },
-    skills: ["React", "Vue.js", "Vite", "Tailwind CSS", "React Native", "Flutter"],
+    skills: [
+      "React",
+      "Vue.js",
+      "Vite",
+      "Tailwind CSS",
+      "React Native",
+      "Flutter",
+    ],
   },
   {
     key: "backend",
@@ -694,13 +701,13 @@ export const SEED_SKILL_GROUPS: SeedSkillGroupItem[] = [
       "CI/CD",
     ],
   },
-];
+]
 
 export const SEED_SAMPLE_BLOG: {
-  slug: string;
-  tags: string[];
-  readingTime: number;
-  translations: Translations<BlogTx>;
+  slug: string
+  tags: string[]
+  readingTime: number
+  translations: Translations<BlogTx>
 } = {
   slug: "welcome-to-the-blog",
   tags: ["meta", "intro"],
@@ -721,4 +728,4 @@ export const SEED_SAMPLE_BLOG: {
         "<p>Halo! Saya akan berbagi tulisan engineering praktis di sini — arsitektur backend, kerajinan frontend, kepemimpinan tim, dan sesekali cerita perang. Mampir lagi untuk artikel baru.</p>",
     },
   },
-};
+}

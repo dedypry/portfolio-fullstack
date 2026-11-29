@@ -144,12 +144,8 @@
           "name": "blogs_author_id_users_id_fk",
           "tableFrom": "blogs",
           "tableTo": "users",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -159,9 +155,7 @@
         "blogs_slug_unique": {
           "name": "blogs_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
@@ -353,12 +347,8 @@
           "name": "comments_blog_id_blogs_id_fk",
           "tableFrom": "comments",
           "tableTo": "blogs",
-          "columnsFrom": [
-            "blog_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["blog_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -366,12 +356,8 @@
           "name": "comments_parent_id_comments_id_fk",
           "tableFrom": "comments",
           "tableTo": "comments",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -937,9 +923,7 @@
         "skill_groups_key_unique": {
           "name": "skill_groups_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "key"
-          ]
+          "columns": ["key"]
         }
       },
       "policies": {},
@@ -1024,12 +1008,8 @@
           "name": "skills_group_id_skill_groups_id_fk",
           "tableFrom": "skills",
           "tableTo": "skill_groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1104,9 +1084,7 @@
         "users_email_unique": {
           "name": "users_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -1118,48 +1096,27 @@
     "public.blog_status": {
       "name": "blog_status",
       "schema": "public",
-      "values": [
-        "DRAFT",
-        "PUBLISHED",
-        "ARCHIVED"
-      ]
+      "values": ["DRAFT", "PUBLISHED", "ARCHIVED"]
     },
     "public.comment_status": {
       "name": "comment_status",
       "schema": "public",
-      "values": [
-        "PENDING",
-        "APPROVED",
-        "REJECTED",
-        "SPAM"
-      ]
+      "values": ["PENDING", "APPROVED", "REJECTED", "SPAM"]
     },
     "public.experience_type": {
       "name": "experience_type",
       "schema": "public",
-      "values": [
-        "FULL_TIME",
-        "CONTRACT",
-        "FREELANCE",
-        "INTERNSHIP"
-      ]
+      "values": ["FULL_TIME", "CONTRACT", "FREELANCE", "INTERNSHIP"]
     },
     "public.message_status": {
       "name": "message_status",
       "schema": "public",
-      "values": [
-        "UNREAD",
-        "READ",
-        "ARCHIVED"
-      ]
+      "values": ["UNREAD", "READ", "ARCHIVED"]
     },
     "public.user_role": {
       "name": "user_role",
       "schema": "public",
-      "values": [
-        "ADMIN",
-        "EDITOR"
-      ]
+      "values": ["ADMIN", "EDITOR"]
     }
   },
   "schemas": {},

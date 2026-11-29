@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations } from "drizzle-orm"
 import {
   boolean,
   index,
@@ -9,69 +9,69 @@ import {
   text,
   timestamp,
   type AnyPgColumn,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/pg-core"
 
-export type Language = "en" | "id";
-export type Translations<T> = Record<Language, T>;
+export type Language = "en" | "id"
+export type Translations<T> = Record<Language, T>
 
 export interface ProfileTx {
-  role: string;
-  tagline: string;
-  description: string;
-  headlineLine1: string;
-  headlineHighlight: string;
+  role: string
+  tagline: string
+  description: string
+  headlineLine1: string
+  headlineHighlight: string
 }
 
 export interface ExperienceTx {
-  role: string;
-  highlights: string[];
+  role: string
+  highlights: string[]
 }
 
 export interface EducationTx {
-  degree: string;
-  description?: string;
+  degree: string
+  description?: string
 }
 
 export interface ProjectTx {
-  name: string;
-  tagline: string;
-  description: string;
-  impact?: string;
+  name: string
+  tagline: string
+  description: string
+  impact?: string
 }
 
 export interface SkillGroupTx {
-  title: string;
+  title: string
 }
 
 export interface BlogTx {
-  title: string;
-  excerpt: string;
-  content: string;
+  title: string
+  excerpt: string
+  content: string
 }
 
-export const userRoleEnum = pgEnum("user_role", ["ADMIN", "EDITOR"]);
+export const userRoleEnum = pgEnum("user_role", ["ADMIN", "EDITOR"])
 export const experienceTypeEnum = pgEnum("experience_type", [
   "FULL_TIME",
   "CONTRACT",
   "FREELANCE",
   "INTERNSHIP",
-]);
+])
 export const blogStatusEnum = pgEnum("blog_status", [
   "DRAFT",
   "PUBLISHED",
   "ARCHIVED",
-]);
+])
 export const commentStatusEnum = pgEnum("comment_status", [
   "PENDING",
   "APPROVED",
   "REJECTED",
   "SPAM",
-]);
+])
 export const messageStatusEnum = pgEnum("message_status", [
   "UNREAD",
   "READ",
   "ARCHIVED",
-]);
+])
 
 export const users = pgTable("users", {
   id: text("id")
@@ -87,7 +87,7 @@ export const users = pgTable("users", {
     .defaultNow()
     .$onUpdate(() => new Date())
     .notNull(),
-});
+})
 
 export const profiles = pgTable("profiles", {
   id: text("id")
@@ -101,14 +101,17 @@ export const profiles = pgTable("profiles", {
   linkedin: text("linkedin").notNull(),
   github: text("github").notNull(),
   avatarUrl: text("avatar_url"),
+  coverUrl: text("cover_url"),
   available: boolean("available").default(true).notNull(),
-  translations: jsonb("translations").$type<Translations<ProfileTx>>().notNull(),
+  translations: jsonb("translations")
+    .$type<Translations<ProfileTx>>()
+    .notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()
     .$onUpdate(() => new Date())
     .notNull(),
-});
+})
 
 export const experiences = pgTable(
   "experiences",
@@ -132,7 +135,7 @@ export const experiences = pgTable(
       .notNull(),
   },
   (table) => [index("experiences_order_idx").on(table.order)]
-);
+)
 
 export const educations = pgTable(
   "educations",
@@ -154,7 +157,7 @@ export const educations = pgTable(
       .notNull(),
   },
   (table) => [index("educations_order_idx").on(table.order)]
-);
+)
 
 export const projects = pgTable(
   "projects",
@@ -182,7 +185,7 @@ export const projects = pgTable(
     index("projects_order_idx").on(table.order),
     index("projects_featured_idx").on(table.featured),
   ]
-);
+)
 
 export const skillGroups = pgTable(
   "skill_groups",
@@ -202,7 +205,7 @@ export const skillGroups = pgTable(
       .notNull(),
   },
   (table) => [index("skill_groups_order_idx").on(table.order)]
-);
+)
 
 export const skills = pgTable(
   "skills",
@@ -223,7 +226,31 @@ export const skills = pgTable(
       .notNull(),
   },
   (table) => [index("skills_group_order_idx").on(table.groupId, table.order)]
-);
+)
+
+export const blogCategories = pgTable(
+  "blog_categories",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    name: text("name").notNull(),
+    slug: text("slug").notNull().unique(),
+    parentId: text("parent_id").references(
+      (): AnyPgColumn => blogCategories.id,
+      {
+        onDelete: "set null",
+      }
+    ),
+    order: integer("order").default(0).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [index("blog_categories_parent_idx").on(table.parentId)]
+)
 
 export const blogs = pgTable(
   "blogs",
@@ -232,6 +259,9 @@ export const blogs = pgTable(
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
     slug: text("slug").notNull().unique(),
+    categoryId: text("category_id").references(() => blogCategories.id, {
+      onDelete: "set null",
+    }),
     status: blogStatusEnum("status").default("DRAFT").notNull(),
     publishedAt: timestamp("published_at"),
     coverImage: text("cover_image"),
@@ -254,7 +284,7 @@ export const blogs = pgTable(
     index("blogs_status_published_idx").on(table.status, table.publishedAt),
     index("blogs_slug_idx").on(table.slug),
   ]
-);
+)
 
 export const messages = pgTable(
   "messages",
@@ -277,8 +307,10 @@ export const messages = pgTable(
       .notNull(),
     readAt: timestamp("read_at"),
   },
-  (table) => [index("messages_status_created_idx").on(table.status, table.createdAt)]
-);
+  (table) => [
+    index("messages_status_created_idx").on(table.status, table.createdAt),
+  ]
+)
 
 export const comments = pgTable(
   "comments",
@@ -318,32 +350,51 @@ export const comments = pgTable(
     index("comments_status_created_idx").on(table.status, table.createdAt),
     index("comments_is_ai_reply_idx").on(table.isAiReply),
   ]
-);
+)
 
 /* ─── Relations ───────────────────────────────────────────── */
 
 export const usersRelations = relations(users, ({ many }) => ({
   blogs: many(blogs),
-}));
+}))
 
 export const skillGroupsRelations = relations(skillGroups, ({ many }) => ({
   skills: many(skills),
-}));
+}))
 
 export const skillsRelations = relations(skills, ({ one }) => ({
   group: one(skillGroups, {
     fields: [skills.groupId],
     references: [skillGroups.id],
   }),
-}));
+}))
+
+export const blogCategoriesRelations = relations(
+  blogCategories,
+  ({ one, many }) => ({
+    parent: one(blogCategories, {
+      fields: [blogCategories.parentId],
+      references: [blogCategories.id],
+      relationName: "blog_category_children",
+    }),
+    children: many(blogCategories, {
+      relationName: "blog_category_children",
+    }),
+    blogs: many(blogs),
+  })
+)
 
 export const blogsRelations = relations(blogs, ({ one, many }) => ({
   author: one(users, {
     fields: [blogs.authorId],
     references: [users.id],
   }),
+  category: one(blogCategories, {
+    fields: [blogs.categoryId],
+    references: [blogCategories.id],
+  }),
   comments: many(comments),
-}));
+}))
 
 export const commentsRelations = relations(comments, ({ one, many }) => ({
   blog: one(blogs, {
@@ -358,4 +409,4 @@ export const commentsRelations = relations(comments, ({ one, many }) => ({
   replies: many(comments, {
     relationName: "comment_replies",
   }),
-}));
+}))

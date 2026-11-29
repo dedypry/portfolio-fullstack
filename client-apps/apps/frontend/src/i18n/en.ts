@@ -66,7 +66,8 @@ export const frontendEn = {
   },
   experience: {
     eyebrow: "Experience",
-    title: "Six years, twelve stacks, one consistent goal: ship the right thing.",
+    title:
+      "Six years, twelve stacks, one consistent goal: ship the right thing.",
     description:
       "A short timeline of where I've been — from full-stack freelancer to engineering lead — and the kinds of problems I've enjoyed solving along the way.",
     types: {
@@ -256,7 +257,8 @@ export const frontendEn = {
       },
       {
         label: "Stack vibes",
-        prompt: "What's Dedy's go-to stack, and what does he actually enjoy working with?",
+        prompt:
+          "What's Dedy's go-to stack, and what does he actually enjoy working with?",
       },
       {
         label: "Can I hire him?",

@@ -10,7 +10,7 @@ export function MessageGroup(
     <div
       {...props}
       data-slot="message-group"
-      class={cn("gap-2 flex min-w-0 flex-col", props.class)}
+      class={cn("flex min-w-0 flex-col gap-2", props.class)}
     />
   )
 }
@@ -28,7 +28,7 @@ export function Message(
       data-slot="message"
       data-align={props.align ?? "start"}
       class={cn(
-        "gap-2 text-sm group/message relative flex w-full min-w-0 data-[align=end]:flex-row-reverse",
+        "group/message relative flex w-full min-w-0 gap-2 text-sm data-[align=end]:flex-row-reverse",
         props.class
       )}
     />
@@ -43,7 +43,7 @@ export function MessageAvatar(
       {...props}
       data-slot="message-avatar"
       class={cn(
-        "min-w-8 group-has-data-[slot=message-footer]/message:-translate-y-8 flex w-fit shrink-0 items-center justify-center self-end overflow-hidden rounded-full bg-muted",
+        "flex w-fit min-w-8 shrink-0 items-center justify-center self-end overflow-hidden rounded-full bg-muted group-has-data-[slot=message-footer]/message:-translate-y-8",
         props.class
       )}
     />
@@ -58,7 +58,7 @@ export function MessageContent(
       {...props}
       data-slot="message-content"
       class={cn(
-        "gap-2.5 group-data-[align=end]/message:*:data-slot:self-end flex w-full min-w-0 flex-col wrap-break-word",
+        "flex w-full min-w-0 flex-col gap-2.5 wrap-break-word group-data-[align=end]/message:*:data-slot:self-end",
         props.class
       )}
     />
@@ -73,7 +73,7 @@ export function MessageHeader(
       {...props}
       data-slot="message-header"
       class={cn(
-        "px-3 text-xs font-medium text-muted-foreground group-has-data-[variant=ghost]/message:px-0 flex max-w-full min-w-0 items-center",
+        "flex max-w-full min-w-0 items-center px-3 text-xs font-medium text-muted-foreground group-has-data-[variant=ghost]/message:px-0",
         props.class
       )}
     />
@@ -88,7 +88,7 @@ export function MessageFooter(
       {...props}
       data-slot="message-footer"
       class={cn(
-        "px-3 text-xs font-medium text-muted-foreground group-has-data-[variant=ghost]/message:px-0 flex max-w-full min-w-0 items-center group-data-[align=end]/message:justify-end",
+        "flex max-w-full min-w-0 items-center px-3 text-xs font-medium text-muted-foreground group-has-data-[variant=ghost]/message:px-0 group-data-[align=end]/message:justify-end",
         props.class
       )}
     />

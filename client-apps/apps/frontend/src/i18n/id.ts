@@ -80,7 +80,8 @@ export const frontendId: FrontendDictionary = {
   },
   projects: {
     eyebrow: "Karya Pilihan",
-    title: "Produk yang saya kirim, tim yang saya bantu, masalah yang saya pecahkan.",
+    title:
+      "Produk yang saya kirim, tim yang saya bantu, masalah yang saya pecahkan.",
     description:
       "Tur singkat ke berbagai platform, aplikasi mobile, dan tools internal di bidang e-commerce, B2B, finance, dan edukasi.",
     filters: {

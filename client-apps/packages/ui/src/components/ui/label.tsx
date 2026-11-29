@@ -11,7 +11,7 @@ export function Label(props: LabelProps) {
   return (
     <label
       class={cn(
-        "text-xs font-semibold leading-none tracking-wider text-slate-300 uppercase peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
+        "text-xs leading-none font-semibold tracking-wider text-slate-300 uppercase peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
         props.class
       )}
       {...others}

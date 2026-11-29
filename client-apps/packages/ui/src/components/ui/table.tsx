@@ -29,10 +29,7 @@ export function TableHeader(
 export function TableBody(props: ComponentProps<"tbody"> & { class?: string }) {
   const others = omit(props, "class")
   return (
-    <tbody
-      class={cn("[&_tr:last-child]:border-0", props.class)}
-      {...others}
-    />
+    <tbody class={cn("[&_tr:last-child]:border-0", props.class)} {...others} />
   )
 }
 
