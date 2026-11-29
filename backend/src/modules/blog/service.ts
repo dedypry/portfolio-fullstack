@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, lte, ne, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gte, ilike, lte, ne, or, sql } from "drizzle-orm"
 import { db } from "../../db"
 import {
   blogCategories,
@@ -168,8 +168,184 @@ function publicCommentPayload(c: {
   }
 }
 
+function buildPublishedBlogWhere(args: {
+  now: Date
+  categorySlug?: string
+  tag?: string
+  titleQuery?: string
+}) {
+  const conditions = [
+    eq(blogs.status, "PUBLISHED"),
+    lte(blogs.publishedAt, args.now),
+  ]
+
+  if (args.categorySlug?.trim()) {
+    conditions.push(eq(blogCategories.slug, args.categorySlug.trim()))
+  }
+
+  const tag = args.tag?.trim()
+  if (tag) {
+    conditions.push(
+      sql`exists (
+        select 1
+        from unnest(${blogs.tags}) as tag_item
+        where lower(trim(tag_item)) = lower(${tag})
+      )`
+    )
+  }
+
+  const title = args.titleQuery?.trim()
+  if (title) {
+    const pattern = `%${title}%`
+    conditions.push(
+      or(
+        ilike(sql`${blogs.translations} #>> '{en,title}'`, pattern),
+        ilike(sql`${blogs.translations} #>> '{id,title}'`, pattern)
+      )!
+    )
+  }
+
+  return and(...conditions)
+}
+
+async function mapPublishedRowsWithComments(
+  rows: Parameters<typeof mapPublishedRowToListItem>[0][],
+  lang: Language
+): Promise<BlogListItem[]> {
+  if (rows.length === 0) return []
+
+  const approvedCounts = await db
+    .select({
+      blogId: comments.blogId,
+      total: count(),
+    })
+    .from(comments)
+    .where(eq(comments.status, "APPROVED"))
+    .groupBy(comments.blogId)
+
+  const countMap = new Map(
+    approvedCounts.map((r) => [r.blogId, Number(r.total)])
+  )
+
+  return rows.map((b) =>
+    mapPublishedRowToListItem(
+      {
+        ...b,
+        categorySlug: b.categorySlug ?? null,
+        categoryName: b.categoryName ?? null,
+      },
+      lang,
+      countMap.get(b.id) ?? 0
+    )
+  )
+}
+
 export abstract class BlogService {
   /* ─── Public Queries & Engagement ───────────────────────── */
+
+  static async listPublishedBlogs(args: {
+    lang: Language
+    page?: number
+    pageSize?: number
+    categorySlug?: string
+    tag?: string
+    titleQuery?: string
+  }): Promise<{
+    posts: BlogListItem[]
+    page: number
+    pageSize: number
+    total: number
+    totalPages: number
+  }> {
+    const now = new Date()
+    const pageSize = Math.min(24, Math.max(1, args.pageSize ?? 12))
+    const page = Math.max(1, args.page ?? 1)
+    const where = buildPublishedBlogWhere({
+      now,
+      categorySlug: args.categorySlug,
+      tag: args.tag,
+      titleQuery: args.titleQuery,
+    })
+
+    try {
+      const [{ total: totalRaw }] = await db
+        .select({ total: count() })
+        .from(blogs)
+        .leftJoin(blogCategories, eq(blogs.categoryId, blogCategories.id))
+        .where(where)
+
+      const total = Number(totalRaw ?? 0)
+      const totalPages = Math.max(1, Math.ceil(total / pageSize))
+      const safePage = Math.min(page, totalPages)
+      const offset = (safePage - 1) * pageSize
+
+      const rows = await db
+        .select({
+          id: blogs.id,
+          slug: blogs.slug,
+          categoryId: blogs.categoryId,
+          publishedAt: blogs.publishedAt,
+          readingTime: blogs.readingTime,
+          coverImage: blogs.coverImage,
+          tags: blogs.tags,
+          viewCount: blogs.viewCount,
+          favoriteCount: blogs.favoriteCount,
+          shareCount: blogs.shareCount,
+          translations: blogs.translations,
+          categorySlug: blogCategories.slug,
+          categoryName: blogCategories.name,
+        })
+        .from(blogs)
+        .leftJoin(blogCategories, eq(blogs.categoryId, blogCategories.id))
+        .where(where)
+        .orderBy(desc(blogs.publishedAt))
+        .limit(pageSize)
+        .offset(offset)
+
+      const posts = await mapPublishedRowsWithComments(rows, args.lang)
+
+      return {
+        posts,
+        page: safePage,
+        pageSize,
+        total,
+        totalPages,
+      }
+    } catch (err) {
+      if (process.env.NODE_ENV !== "production") {
+        console.warn("[blog.listPublishedBlogs] DB query failed:", err)
+      }
+      return {
+        posts: [],
+        page: 1,
+        pageSize,
+        total: 0,
+        totalPages: 1,
+      }
+    }
+  }
+
+  static async getPublishedBlogTags(): Promise<string[]> {
+    const now = new Date()
+    const rows = await db
+      .select({ tags: blogs.tags })
+      .from(blogs)
+      .where(
+        and(eq(blogs.status, "PUBLISHED"), lte(blogs.publishedAt, now))
+      )
+
+    const set = new Set<string>()
+    for (const row of rows) {
+      for (const tag of row.tags) {
+        const trimmed = tag.trim()
+        if (trimmed) set.add(trimmed)
+      }
+    }
+
+    return [...set].sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: "base" })
+    )
+  }
 
   static async getPublishedBlogs(lang: Language): Promise<BlogListItem[]> {
     try {
@@ -195,32 +371,7 @@ export abstract class BlogService {
         .where(and(eq(blogs.status, "PUBLISHED"), lte(blogs.publishedAt, now)))
         .orderBy(desc(blogs.publishedAt))
 
-      if (rows.length === 0) return []
-
-      const approvedCounts = await db
-        .select({
-          blogId: comments.blogId,
-          total: count(),
-        })
-        .from(comments)
-        .where(eq(comments.status, "APPROVED"))
-        .groupBy(comments.blogId)
-
-      const countMap = new Map(
-        approvedCounts.map((r) => [r.blogId, Number(r.total)])
-      )
-
-      return rows.map((b) =>
-        mapPublishedRowToListItem(
-          {
-            ...b,
-            categorySlug: b.categorySlug ?? null,
-            categoryName: b.categoryName ?? null,
-          },
-          lang,
-          countMap.get(b.id) ?? 0
-        )
-      )
+      return mapPublishedRowsWithComments(rows, lang)
     } catch (err) {
       if (process.env.NODE_ENV !== "production") {
         console.warn("[blog.getPublishedBlogs] DB query failed:", err)

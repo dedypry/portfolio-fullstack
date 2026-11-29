@@ -24,9 +24,25 @@ import { BlogService } from "./service"
 const publicBlogRoutes = new Elysia({ prefix: "/blogs" })
   .get("/", async ({ query }) => {
     const lang = resolveLanguage(query.lang)
-    const posts = await BlogService.getPublishedBlogs(lang)
-    return { lang, posts }
+    const page = Number(query.page) || 1
+    const pageSize = Number(query.pageSize) || 12
+    const category =
+      typeof query.category === "string" ? query.category : undefined
+    const tag = typeof query.tag === "string" ? query.tag : undefined
+    const q = typeof query.q === "string" ? query.q : undefined
+    const result = await BlogService.listPublishedBlogs({
+      lang,
+      page,
+      pageSize,
+      categorySlug: category,
+      tag,
+      titleQuery: q,
+    })
+    return { lang, ...result }
   })
+  .get("/tags", async () => ({
+    tags: await BlogService.getPublishedBlogTags(),
+  }))
   .get("/categories", async () => ({
     categories: await BlogService.getPublicBlogCategories(),
   }))

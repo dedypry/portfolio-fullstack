@@ -13,6 +13,9 @@ export type PaginationProps = {
   /** Pages shown on each side of current page */
   siblingCount?: number
   showEdges?: boolean
+  previousLabel?: string
+  nextLabel?: string
+  ariaLabel?: string
 }
 
 function pageRange(
@@ -71,7 +74,7 @@ export function Pagination(props: PaginationProps) {
   return (
     <nav
       role="navigation"
-      aria-label="Pagination"
+      aria-label={props.ariaLabel ?? "Pagination"}
       class={cn(
         "flex flex-wrap items-center justify-center gap-1",
         props.class
@@ -83,9 +86,9 @@ export function Pagination(props: PaginationProps) {
         size="sm"
         disabled={current() <= 1}
         onClick={() => go(current() - 1)}
-        aria-label="Previous page"
+        aria-label={props.previousLabel ?? "Previous page"}
       >
-        Previous
+        {props.previousLabel ?? "Previous"}
       </Button>
 
       <For each={pages()}>
@@ -117,9 +120,9 @@ export function Pagination(props: PaginationProps) {
         size="sm"
         disabled={current() >= total()}
         onClick={() => go(current() + 1)}
-        aria-label="Next page"
+        aria-label={props.nextLabel ?? "Next page"}
       >
-        Next
+        {props.nextLabel ?? "Next"}
       </Button>
     </nav>
   )

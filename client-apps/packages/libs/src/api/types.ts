@@ -117,6 +117,15 @@ export interface PublicBlogCategory {
   parentId: string | null
 }
 
+export interface BlogListPageResponse {
+  lang: Language
+  page: number
+  pageSize: number
+  total: number
+  totalPages: number
+  posts: BlogListItem[]
+}
+
 export interface BlogListItem {
   id: string
   slug: string

@@ -242,6 +242,10 @@ export const frontendId: FrontendDictionary = {
     allTags: "Semua tag",
     noResultsFiltered: "Tidak ada artikel yang cocok dengan filter.",
     resultsCount: "{count} artikel ditemukan",
+    paginationLabel: "Paginasi daftar blog",
+    paginationMeta: "Halaman {page} dari {totalPages} · {count} artikel",
+    paginationPrev: "Sebelumnya",
+    paginationNext: "Berikutnya",
   },
   command: {
     placeholder: "Ketik command atau lompat ke section...",

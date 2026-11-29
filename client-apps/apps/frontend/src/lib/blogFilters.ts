@@ -4,6 +4,7 @@ export interface BlogListFilters {
   category?: string
   tag?: string
   q?: string
+  page?: number
 }
 
 export function blogListQueryString(query?: BlogListFilters): string {
@@ -12,6 +13,8 @@ export function blogListQueryString(query?: BlogListFilters): string {
   if (query?.tag) sp.set("tag", query.tag)
   const title = query?.q?.trim()
   if (title) sp.set("q", title)
+  const page = query?.page
+  if (page && page > 1) sp.set("page", String(page))
   const qs = sp.toString()
   return qs ? `?${qs}` : ""
 }

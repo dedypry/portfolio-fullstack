@@ -1,20 +1,15 @@
 import { Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
-import {
-  useRouter,
-  type BlogListItem,
-  type PublicBlogCategory,
-} from "@repo/libs"
+import { useRouter, type PublicBlogCategory } from "@repo/libs"
 import { Button, SelectInput, TextInput } from "@repo/ui"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
 import {
   blogListUrl,
   buildCategorySelectOptions,
-  collectTagOptions,
   hasBlogListFilters,
 } from "../../../lib/blogFilters.ts"
 
 interface BlogIndexFiltersProps {
-  posts: BlogListItem[]
+  tags: string[]
   categories: PublicBlogCategory[]
   resultCount: number
 }
@@ -47,13 +42,10 @@ export function BlogIndexFilters(props: BlogIndexFiltersProps) {
     )
   )
 
-  const tagOptions = createMemo(() => {
-    const tags = collectTagOptions(props.posts)
-    return [
-      { value: "", label: dict().blog.allTags },
-      ...tags.map((tag) => ({ value: tag, label: tag })),
-    ]
-  })
+  const tagOptions = createMemo(() => [
+    { value: "", label: dict().blog.allTags },
+    ...props.tags.map((tag) => ({ value: tag, label: tag })),
+  ])
 
   const filtersActive = createMemo(() =>
     hasBlogListFilters({

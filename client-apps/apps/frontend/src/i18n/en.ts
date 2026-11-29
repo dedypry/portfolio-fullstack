@@ -237,6 +237,10 @@ export const frontendEn = {
     allTags: "All tags",
     noResultsFiltered: "No posts match your filters.",
     resultsCount: "{count} posts found",
+    paginationLabel: "Blog list pagination",
+    paginationMeta: "Page {page} of {totalPages} · {count} posts",
+    paginationPrev: "Previous",
+    paginationNext: "Next",
   },
   command: {
     placeholder: "Type a command or jump to a section...",

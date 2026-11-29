@@ -16,8 +16,13 @@ import {
 } from "../../components/Icons.tsx"
 import { Navigation } from "../../components/Navigation.tsx"
 import { useFrontendI18n } from "../../i18n/context.tsx"
-import { filterBlogPosts } from "../../lib/blogFilters.ts"
-import { fetchBlogCategories, fetchBlogs } from "../../lib/api.ts"
+import { blogListUrl } from "../../lib/blogFilters.ts"
+import {
+  fetchBlogCategories,
+  fetchBlogListPage,
+  fetchBlogTags,
+} from "../../lib/api.ts"
+import { Pagination } from "@repo/ui"
 import { BlogIndexFilters } from "./components/BlogIndexFilters.tsx"
 
 interface BlogIndexPageProps {
@@ -25,12 +30,18 @@ interface BlogIndexPageProps {
   onOpenCommand: () => void
 }
 
+const BLOG_PAGE_SIZE = 12
+
 export function BlogIndexPage(props: BlogIndexPageProps) {
   const { locale, dict } = useFrontendI18n()
   const router = useRouter()
   const [posts, setPosts] = createSignal<BlogListItem[]>([])
   const [categories, setCategories] = createSignal<PublicBlogCategory[]>([])
+  const [tagOptions, setTagOptions] = createSignal<string[]>([])
   const [loading, setLoading] = createSignal(true)
+  const [total, setTotal] = createSignal(0)
+  const [totalPages, setTotalPages] = createSignal(1)
+  const [listPage, setListPage] = createSignal(1)
 
   const categorySlug = createMemo(
     () => router.searchParams().get("category") ?? ""
@@ -39,30 +50,95 @@ export function BlogIndexPage(props: BlogIndexPageProps) {
   const tagFilter = createMemo(() => router.searchParams().get("tag") ?? "")
   const titleQuery = createMemo(() => router.searchParams().get("q") ?? "")
 
-  const visiblePosts = createMemo(() =>
-    filterBlogPosts(posts(), {
-      categorySlug: categorySlug() || undefined,
-      tag: tagFilter() || undefined,
-      titleQuery: titleQuery() || undefined,
+  const listQuery = createMemo(() => ({
+    category: categorySlug() || undefined,
+    tag: tagFilter() || undefined,
+    q: titleQuery() || undefined,
+  }))
+
+  const page = createMemo(() => {
+    const raw = Number(router.searchParams().get("page") ?? "1")
+    return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 1
+  })
+
+  const goToPage = (next: number) => {
+    const safe = Math.min(Math.max(1, next), Math.max(1, totalPages()))
+    router.navigate(
+      blogListUrl({
+        ...listQuery(),
+        page: safe > 1 ? safe : undefined,
+      }),
+      { replace: true, scroll: false }
+    )
+    requestAnimationFrame(() => {
+      document.getElementById("blog-posts")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      })
     })
-  )
+  }
 
   createEffect(
     () => locale(),
-    (lang) => {
+    () => {
+      let cancelled = false
+      void Promise.all([fetchBlogCategories(), fetchBlogTags()])
+        .then(([cats, tags]) => {
+          if (!cancelled) {
+            setCategories(cats)
+            setTagOptions(tags)
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setCategories([])
+            setTagOptions([])
+          }
+        })
+      return () => {
+        cancelled = true
+      }
+    }
+  )
+
+  createEffect(
+    () =>
+      [locale(), page(), listQuery().category, listQuery().tag, listQuery().q] as const,
+    ([lang, p, category, tag, q]) => {
       let cancelled = false
       setLoading(true)
-      void Promise.all([fetchBlogs(lang), fetchBlogCategories()])
-        .then(([blogList, cats]) => {
-          if (!cancelled) {
-            setPosts(blogList)
-            setCategories(cats)
+      void fetchBlogListPage({
+        lang,
+        page: p,
+        pageSize: BLOG_PAGE_SIZE,
+        category,
+        tag,
+        q,
+      })
+        .then((res) => {
+          if (cancelled) return
+          setPosts(res.posts)
+          setTotal(res.total)
+          setTotalPages(res.totalPages)
+          setListPage(res.page)
+          if (res.page !== p && res.page > 1) {
+            router.navigate(
+              blogListUrl({
+                category,
+                tag,
+                q,
+                page: res.page > 1 ? res.page : undefined,
+              }),
+              { replace: true, scroll: false }
+            )
           }
         })
         .catch(() => {
           if (!cancelled) {
             setPosts([])
-            setCategories([])
+            setTotal(0)
+            setTotalPages(1)
+            setListPage(1)
           }
         })
         .finally(() => {
@@ -102,9 +178,9 @@ export function BlogIndexPage(props: BlogIndexPageProps) {
         </header>
 
         <BlogIndexFilters
-          posts={posts()}
+          tags={tagOptions()}
           categories={categories()}
-          resultCount={visiblePosts().length}
+          resultCount={total()}
         />
 
         <Show
@@ -117,17 +193,20 @@ export function BlogIndexPage(props: BlogIndexPageProps) {
           }
         >
           <Show
-            when={visiblePosts().length > 0}
+            when={posts().length > 0}
             fallback={
               <div class="mt-12 rounded-3xl border border-dashed border-white/10 bg-white/[0.02] px-6 py-20 text-center text-sm text-white/50">
-                {posts().length > 0
+                {total() > 0 || categorySlug() || tagFilter() || titleQuery()
                   ? dict().blog.noResultsFiltered
                   : dict().blog.empty}
               </div>
             }
           >
-            <ul class="mt-12 grid gap-6 md:grid-cols-2">
-              <For each={visiblePosts()}>
+            <ul
+              id="blog-posts"
+              class="mt-12 grid scroll-mt-32 gap-6 md:grid-cols-2"
+            >
+              <For each={posts()}>
                 {(post) => (
                   <li>
                     <Link
@@ -198,6 +277,24 @@ export function BlogIndexPage(props: BlogIndexPageProps) {
                 )}
               </For>
             </ul>
+
+            <div class="glass mt-10 grid grid-cols-1 items-center gap-4 rounded-2xl border-white/10 px-4 py-4 sm:grid-cols-2 sm:px-5">
+              <p class="text-center text-xs text-white/50 sm:text-left">
+                {dict().blog.paginationMeta
+                  .replace("{page}", String(listPage()))
+                  .replace("{totalPages}", String(Math.max(1, totalPages())))
+                  .replace("{count}", String(total()))}
+              </p>
+              <Pagination
+                class="justify-center sm:justify-end [&_button]:text-white/75 [&_button]:hover:bg-white/[0.06] [&_button]:hover:text-white [&_button[aria-current=page]]:border-white/20 [&_button[aria-current=page]]:bg-white/10 [&_button[aria-current=page]]:text-white"
+                page={listPage()}
+                pageCount={totalPages()}
+                onPageChange={goToPage}
+                previousLabel={dict().blog.paginationPrev}
+                nextLabel={dict().blog.paginationNext}
+                ariaLabel={dict().blog.paginationLabel}
+              />
+            </div>
           </Show>
         </Show>
       </main>

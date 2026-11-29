@@ -2,6 +2,7 @@ import {
   httpClient,
   type BlogDetail,
   type BlogListItem,
+  type BlogListPageResponse,
   type CommentNode,
   type Language,
   type PortfolioResponse,
@@ -17,11 +18,30 @@ export async function fetchPortfolio(
   return res.data
 }
 
-export async function fetchBlogs(lang: Language): Promise<BlogListItem[]> {
-  const res = await httpClient.get<{ posts: BlogListItem[] }>("/blogs", {
-    params: { lang },
+export async function fetchBlogListPage(args: {
+  lang: Language
+  page?: number
+  pageSize?: number
+  category?: string
+  tag?: string
+  q?: string
+}): Promise<BlogListPageResponse> {
+  const res = await httpClient.get<BlogListPageResponse>("/blogs", {
+    params: {
+      lang: args.lang,
+      page: args.page ?? 1,
+      pageSize: args.pageSize ?? 12,
+      category: args.category || undefined,
+      tag: args.tag || undefined,
+      q: args.q?.trim() || undefined,
+    },
   })
-  return res.data.posts
+  return res.data
+}
+
+export async function fetchBlogTags(): Promise<string[]> {
+  const res = await httpClient.get<{ tags: string[] }>("/blogs/tags")
+  return res.data.tags
 }
 
 export async function fetchBlogCategories(): Promise<PublicBlogCategory[]> {
