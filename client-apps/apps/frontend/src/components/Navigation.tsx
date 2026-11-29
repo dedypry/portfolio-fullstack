@@ -1,4 +1,11 @@
-import { For, Show, createMemo, createSignal, onSettled } from "solid-js"
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  onSettled,
+} from "solid-js"
 import { Link, useRouter, type PortfolioResponse } from "@repo/libs"
 import { resolveProfileAvatarUrl } from "@repo/utils"
 import { useTheme } from "../context/ThemeContext.tsx"
@@ -38,6 +45,13 @@ export function Navigation(props: NavigationProps) {
   const [mobileOpen, setMobileOpen] = createSignal(false)
   const [downloadingCv, setDownloadingCv] = createSignal(false)
   const [activeSection, setActiveSection] = createSignal("")
+  const [navIndicator, setNavIndicator] = createSignal({
+    left: 0,
+    width: 0,
+    visible: false,
+  })
+
+  let navLinksWrapRef: HTMLDivElement | undefined
 
   const isHome = createMemo(() => {
     const p = router.pathname()
@@ -89,6 +103,61 @@ export function Navigation(props: NavigationProps) {
       { id: "skills", label: d.nav.skills, href: "/#skills" },
       { id: "contact", label: d.nav.contact, href: "/#contact" },
     ]
+  })
+
+  const activeNavId = createMemo(() => {
+    if (isBlog()) return "blog"
+    if (!isHome()) return ""
+    return activeSection()
+  })
+
+  const syncNavIndicator = () => {
+    const wrap = navLinksWrapRef
+    const id = activeNavId()
+    if (!wrap || !id) {
+      setNavIndicator({ left: 0, width: 0, visible: false })
+      return
+    }
+    const el = wrap.querySelector<HTMLElement>(`[data-nav-id="${id}"]`)
+    if (!el) {
+      setNavIndicator({ left: 0, width: 0, visible: false })
+      return
+    }
+    const labelEl =
+      el.querySelector<HTMLElement>("[data-nav-label]") ?? el
+    const wrapRect = wrap.getBoundingClientRect()
+    const labelRect = labelEl.getBoundingClientRect()
+    const inset = 4
+    const width = Math.max(12, labelRect.width - inset * 2)
+    const left = labelRect.left - wrapRect.left + (labelRect.width - width) / 2
+    setNavIndicator({
+      left,
+      width,
+      visible: true,
+    })
+  }
+
+  createEffect(
+    () => [activeNavId(), locale(), navLinks().map((l) => l.label).join("|")] as const,
+    () => {
+      requestAnimationFrame(syncNavIndicator)
+    }
+  )
+
+  onSettled(() => {
+    const onResize = () => syncNavIndicator()
+    window.addEventListener("resize", onResize, { passive: true })
+    const wrap = navLinksWrapRef
+    let ro: ResizeObserver | undefined
+    if (wrap && typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(onResize)
+      ro.observe(wrap)
+    }
+    requestAnimationFrame(syncNavIndicator)
+    return () => {
+      window.removeEventListener("resize", onResize)
+      ro?.disconnect()
+    }
   })
 
   const handleDownloadCv = async () => {
@@ -146,33 +215,51 @@ export function Navigation(props: NavigationProps) {
           </span>
         </Link>
 
-        <nav class="hidden items-center gap-1 md:flex" aria-label="Primary">
-          <For each={navLinks()}>
-            {(item) => (
-              <Link
-                href={item.href}
-                class={[
-                  "rounded-full px-3.5 py-1.5 text-sm transition",
-                  isHome() && activeSection() === item.id
-                    ? "bg-white/10 text-white"
-                    : "text-white/65 hover:bg-white/[0.04] hover:text-white",
-                ]}
-              >
-                {item.label}
-              </Link>
-            )}
-          </For>
-          <Link
-            href="/blog"
-            class={[
-              "rounded-full px-3.5 py-1.5 text-sm transition",
-              isBlog()
-                ? "bg-white/10 text-white"
-                : "text-white/65 hover:bg-white/[0.04] hover:text-white",
-            ]}
+        <nav class="hidden md:flex" aria-label="Primary">
+          <div
+            ref={(el) => {
+              navLinksWrapRef = el
+            }}
+            class="relative flex items-center gap-1 pb-0.5"
           >
-            {dict().nav.blog}
-          </Link>
+            <For each={navLinks()}>
+              {(item) => (
+                <Link
+                  href={item.href}
+                  data-nav-id={item.id}
+                  class={[
+                    "relative z-[1] px-3.5 py-2 text-sm transition-colors duration-300",
+                    isHome() && activeSection() === item.id
+                      ? "text-white"
+                      : "text-white/65 hover:text-white",
+                  ]}
+                >
+                  <span data-nav-label>{item.label}</span>
+                </Link>
+              )}
+            </For>
+            <Link
+              href="/blog"
+              data-nav-id="blog"
+              class={[
+                "relative z-[1] px-3.5 py-2 text-sm transition-colors duration-300",
+                isBlog()
+                  ? "text-white"
+                  : "text-white/65 hover:text-white",
+              ]}
+            >
+              <span data-nav-label>{dict().nav.blog}</span>
+            </Link>
+            <span
+              class="bg-accent pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full transition-[left,width,opacity] duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+              style={{
+                left: `${navIndicator().left}px`,
+                width: `${navIndicator().width}px`,
+                opacity: navIndicator().visible ? 1 : 0,
+              }}
+              aria-hidden="true"
+            />
+          </div>
         </nav>
 
         <div class="hidden items-center gap-2 md:flex">
