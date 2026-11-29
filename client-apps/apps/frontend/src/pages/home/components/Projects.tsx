@@ -1,8 +1,9 @@
-import { For, Show, createEffect, createMemo, createSignal } from "solid-js"
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js"
 import { refreshAos } from "../../../lib/aos.ts"
 import { resolveAssetUrl, type ProjectView } from "@repo/libs"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
 import { ArrowUpRightIcon } from "../../../components/Icons.tsx"
+import { initSpotlightContainer } from "../../../lib/spotlight.ts"
 
 interface ProjectsProps {
   items: ProjectView[]
@@ -21,6 +22,7 @@ const CATEGORIES = ["all", "Web", "Mobile", "Backend", "Landing"] as const
 export function Projects(props: ProjectsProps) {
   const { dict } = useFrontendI18n()
   const [filter, setFilter] = createSignal<(typeof CATEGORIES)[number]>("all")
+  let sectionRef!: HTMLElement
 
   const filtered = createMemo(() => {
     const f = filter()
@@ -35,8 +37,14 @@ export function Projects(props: ProjectsProps) {
     }
   )
 
+  onSettled(() => initSpotlightContainer(sectionRef))
+
   return (
-    <section id="projects" class="scroll-mt-24 py-20 sm:py-28">
+    <section
+      ref={sectionRef}
+      id="projects"
+      class="section-block"
+    >
       <div class="container-x">
         <div
           class="flex flex-wrap items-end justify-between gap-6"
@@ -70,13 +78,13 @@ export function Projects(props: ProjectsProps) {
           </div>
         </div>
 
-        <div class="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div class="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           <For each={filtered()}>
             {(item, i) => (
               <article
                 data-aos="fade-up"
                 data-aos-delay={String(40 + (i() % 6) * 70)}
-                class="glass group relative flex flex-col overflow-hidden rounded-3xl transition hover:-translate-y-1 hover:border-white/25"
+                class="spotlight-card glass group relative flex flex-col overflow-hidden rounded-3xl transition duration-300 hover:-translate-y-1"
               >
                 <div
                   class={[
@@ -115,14 +123,29 @@ export function Projects(props: ProjectsProps) {
                   <p class="mt-1 text-xs font-medium text-accent-soft">
                     {item.tagline}
                   </p>
-                  <p class="mt-3 flex-1 text-sm leading-relaxed text-white/70">
+                  <p class="text-body-muted mt-3 flex-1 text-sm leading-relaxed">
                     {item.description}
                   </p>
+
+                  <Show when={item.impact?.trim()}>
+                    <div class="mt-4 rounded-2xl border border-cyan-neon/20 bg-cyan-neon/5 px-3.5 py-2.5">
+                      <div class="font-mono text-[10px] font-semibold uppercase tracking-wider text-cyan-neon">
+                        {dict().projects.impactLabel}
+                      </div>
+                      <p class="text-body mt-1 text-xs leading-relaxed">
+                        {item.impact}
+                      </p>
+                    </div>
+                  </Show>
 
                   <Show when={item.stack.length > 0}>
                     <div class="mt-5 flex flex-wrap gap-1.5">
                       <For each={item.stack}>
-                        {(tech) => <span class="chip">{tech}</span>}
+                        {(tech) => (
+                          <span class="chip border-accent/20 bg-accent/10 font-mono text-[11px]">
+                            {tech}
+                          </span>
+                        )}
                       </For>
                     </div>
                   </Show>

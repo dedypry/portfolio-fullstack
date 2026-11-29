@@ -29,8 +29,8 @@ export const frontendId: FrontendDictionary = {
     statusOpen: "Terbuka untuk peluang baru",
     statusBusy: "Sedang sibuk",
     greeting: "Halo, saya",
-    headlineLine1: "Saya membangun software",
-    headlineHighlight: "yang benar-benar dirilis.",
+    headlineLine1: "Merancang & membangun sistem e-commerce",
+    headlineHighlight: "berperforma tinggi yang siap production.",
     primaryCta: "Mari bangun sesuatu",
     seeWork: "Lihat karya saya",
     portraitNowLabel: "Saat ini",
@@ -50,7 +50,7 @@ export const frontendId: FrontendDictionary = {
     eyebrow: "Tentang",
     title: "Engineer pragmatis yang memimpin langsung dari keyboard.",
     description:
-      "Saya memimpin tim engineering yang merilis fitur dengan cepat tanpa merusak yang sudah ada. Mulai dari platform e-commerce yang melayani ribuan pengguna sampai tools internal yang menghemat ratusan jam kerja, saya fokus pada detail yang berdampak besar — kode yang mudah dibaca, arsitektur yang dipikirkan matang, dan pengalaman pengguna yang menghargai waktu mereka.",
+      "Bukan sekadar menulis kode, saya berfokus menghubungkan kebutuhan bisnis dengan teknologi yang tepat — mulai dari mengurasi arsitektur database hingga memastikan alur checkout terasa instan bagi pengguna.",
     items: [
       {
         title: "Arsitektur yang tumbuh bersama tim",
@@ -92,6 +92,7 @@ export const frontendId: FrontendDictionary = {
     },
     visitProject: "Lihat proyek",
     featured: "Unggulan",
+    impactLabel: "Dampak",
   },
   skills: {
     eyebrow: "Toolkit",
@@ -274,7 +275,7 @@ export const frontendId: FrontendDictionary = {
     stop: "Hentikan",
     reset: "Mulai dari awal",
     typing: "Lagi mikir…",
-    poweredBy: "Didukung Gemini",
+    poweredBy: "Didukung AI",
     disclaimer: "Jawaban AI bisa keliru — verifikasi info penting.",
     errorGeneric:
       "Ada gangguan saat menghubungi AI. Silakan coba sebentar lagi.",

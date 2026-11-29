@@ -211,6 +211,7 @@ export abstract class PortfolioService {
             name: "",
             tagline: "",
             description: "",
+            impact: "",
           });
           return {
             id: item.id,

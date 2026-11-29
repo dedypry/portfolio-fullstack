@@ -26,6 +26,7 @@ import {
   type SkillGroupTx,
   type Translations,
 } from "@repo/libs"
+import { finalizeAiAssistOutput } from "./aiOutput.ts"
 
 export function getErrorMessage(err: unknown, fallback = "Request failed"): string {
   const apiErr = (err as { response?: { data?: { error?: string } } })?.response
@@ -55,6 +56,14 @@ export async function logoutAdmin(): Promise<void> {
 export async function fetchCurrentAdmin(): Promise<AdminUser> {
   const res = await httpClient.get<{ user: AdminUser }>("/auth/me")
   return res.data.user
+}
+
+export async function changeAdminPassword(payload: {
+  currentPassword: string
+  newPassword: string
+  confirmPassword: string
+}): Promise<void> {
+  await httpClient.post("/auth/change-password", payload)
 }
 
 /* ─── Dashboard & Notifications ───────────────────────────── */
@@ -436,28 +445,96 @@ export async function uploadAdminImage(
   return res.data
 }
 
+export type AiAssistPayload =
+  | {
+      action: "improve"
+      text: string
+      lang: Language
+      fieldType: AiFieldType
+    }
+  | {
+      action: "translate"
+      text: string
+      fromLang: Language
+      toLang: Language
+      fieldType: AiFieldType
+    }
+  | {
+      action: "generate"
+      fieldType: AiFieldType
+      lang: Language
+      context?: Record<string, string | string[] | undefined>
+    }
+
+function getAdminApiBase(): string {
+  const base = httpClient.defaults.baseURL ?? "http://localhost:6756"
+  return base.replace(/\/$/, "")
+}
+
+function rafProgress(
+  onProgress?: (accumulated: string) => void
+): ((accumulated: string) => void) | undefined {
+  if (!onProgress) return undefined
+  let pending = ""
+  let rafId: number | null = null
+  const flush = () => {
+    rafId = null
+    onProgress(pending)
+  }
+  return (accumulated: string) => {
+    pending = accumulated
+    if (rafId === null) {
+      rafId = requestAnimationFrame(flush)
+    }
+  }
+}
+
 export async function requestAiAssist(
-  payload:
-    | {
-        action: "improve"
-        text: string
-        lang: Language
-        fieldType: AiFieldType
-      }
-    | {
-        action: "translate"
-        text: string
-        fromLang: Language
-        toLang: Language
-        fieldType: AiFieldType
-      }
-    | {
-        action: "generate"
-        fieldType: AiFieldType
-        lang: Language
-        context?: Record<string, string | string[] | undefined>
-      }
+  payload: AiAssistPayload,
+  opts?: { onProgress?: (accumulated: string) => void }
 ): Promise<string> {
-  const res = await httpClient.post<{ result: string }>("/admin/ai", payload)
-  return res.data.result
+  const response = await fetch(`${getAdminApiBase()}/admin/ai/stream`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  })
+
+  if (!response.ok) {
+    const errBody = (await response.json().catch(() => null)) as {
+      error?: string
+    } | null
+    throw new Error(errBody?.error ?? `AI request failed (${response.status})`)
+  }
+
+  if (!response.body) {
+    throw new Error("AI stream missing response body")
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let accumulated = ""
+  const emitProgress = rafProgress(opts?.onProgress)
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    const chunk = decoder.decode(value, { stream: true })
+    accumulated += chunk
+
+    const errIdx = accumulated.indexOf("__ERROR__:")
+    if (errIdx !== -1) {
+      const errMsg = accumulated.slice(errIdx + "__ERROR__:".length).trim()
+      throw new Error(errMsg || "AI assist failed")
+    }
+
+    emitProgress?.(accumulated)
+  }
+
+  const result = finalizeAiAssistOutput(accumulated, payload.fieldType)
+  if (!result.trim()) {
+    throw new Error("AI returned an empty response. Try again.")
+  }
+  opts?.onProgress?.(result)
+  return result
 }

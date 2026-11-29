@@ -1,5 +1,15 @@
 import { For, Show, createEffect, createSignal } from "solid-js"
 import { useRouter, type AdminMessage, type MessageStatus } from "@repo/libs"
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  Skeleton,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from "@repo/ui"
 import { PageHeader } from "../../components/FormPrimitives.tsx"
 import { TrashIcon } from "../../components/Icons.tsx"
 import {
@@ -58,60 +68,62 @@ export function MessagesPage() {
         title="Inbox"
         subtitle="Direct contact messages sent by visitors."
         actions={
-          <button
+          <Button
             type="button"
+            variant="secondary"
             onClick={() => void handleMarkAllRead()}
-            class="admin-btn-secondary"
           >
             Mark all read
-          </button>
+          </Button>
         }
       />
 
-      <div class="mb-6 flex flex-wrap gap-2">
-        <For each={TABS}>
-          {(tab) => (
-            <button
-              type="button"
-              onClick={() => setStatus(tab)}
-              class={[
-                "rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition",
-                status() === tab
-                  ? "border-indigo-500 bg-indigo-500 text-white"
-                  : "border-white/10 bg-white/5 text-slate-400 hover:text-white",
-              ]}
-            >
-              {tab}
-            </button>
-          )}
-        </For>
-      </div>
+      <Tabs
+        value={status()}
+        onValueChange={(value) =>
+          setStatus(value as "ALL" | MessageStatus)
+        }
+      >
+        <TabsList class="mb-6 flex-wrap">
+          <For each={TABS}>
+            {(tab) => <TabsTrigger value={tab}>{tab}</TabsTrigger>}
+          </For>
+        </TabsList>
+      </Tabs>
 
       <Show
         when={!loading()}
         fallback={
-          <div class="h-48 animate-pulse rounded-2xl border border-white/10 bg-white/5" />
+          <Card class="border-white/10 bg-white/[0.03] ring-white/10">
+            <CardContent class="space-y-3 p-6">
+              <Skeleton class="h-28 w-full rounded-xl" />
+              <Skeleton class="h-28 w-full rounded-xl" />
+            </CardContent>
+          </Card>
         }
       >
         <Show
           when={items().length > 0}
           fallback={
-            <div class="rounded-2xl border border-dashed border-white/10 p-12 text-center text-sm text-slate-500">
-              No messages in this view.
-            </div>
+            <Card class="border-dashed border-white/10 bg-transparent ring-white/10">
+              <CardContent class="p-12 text-center text-sm text-slate-500">
+                No messages in this view.
+              </CardContent>
+            </Card>
           }
         >
           <div class="space-y-4">
             <For each={items()}>
               {(msg) => (
-                <article
+                <Card
                   class={[
-                    "rounded-2xl border p-5 transition",
+                    "ring-white/10",
                     msg.status === "UNREAD"
                       ? "border-indigo-500/40 bg-indigo-500/5"
                       : "border-white/10 bg-white/[0.03]",
                   ]}
                 >
+                  <CardContent class="p-5">
                   <div class="flex flex-wrap items-start justify-between gap-4">
                     <div>
                       <div class="flex flex-wrap items-center gap-2">
@@ -121,9 +133,9 @@ export function MessagesPage() {
                         <span class="text-xs text-slate-400">
                           &lt;{msg.email}&gt;
                         </span>
-                        <span class="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+                        <Badge variant="outline" class="text-[10px]">
                           {msg.status}
-                        </span>
+                        </Badge>
                       </div>
                       <Show when={msg.subject}>
                         {(subj) => (
@@ -147,55 +159,62 @@ export function MessagesPage() {
                     <Show
                       when={msg.status === "UNREAD"}
                       fallback={
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
+                          size="sm"
                           onClick={() => void handleSetStatus(msg.id, "UNREAD")}
-                          class="admin-btn-secondary py-1.5 text-xs"
                         >
                           Mark unread
-                        </button>
+                        </Button>
                       }
                     >
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => void handleSetStatus(msg.id, "READ")}
-                        class="admin-btn-secondary py-1.5 text-xs"
                       >
                         Mark read
-                      </button>
+                      </Button>
                     </Show>
 
                     <Show
                       when={msg.status !== "ARCHIVED"}
                       fallback={
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
+                          size="sm"
                           onClick={() => void handleSetStatus(msg.id, "UNREAD")}
-                          class="admin-btn-secondary py-1.5 text-xs"
                         >
                           Restore
-                        </button>
+                        </Button>
                       }
                     >
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => void handleSetStatus(msg.id, "ARCHIVED")}
-                        class="admin-btn-secondary py-1.5 text-xs"
                       >
                         Archive
-                      </button>
+                      </Button>
                     </Show>
 
-                    <button
+                    <Button
                       type="button"
+                      variant="destructive"
+                      size="sm"
+                      class="ml-auto"
                       onClick={() => void handleDelete(msg.id)}
-                      class="admin-btn-danger ml-auto"
                     >
                       <TrashIcon size={13} />
                       Delete
-                    </button>
+                    </Button>
                   </div>
-                </article>
+                  </CardContent>
+                </Card>
               )}
             </For>
           </div>

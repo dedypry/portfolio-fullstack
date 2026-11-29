@@ -29,22 +29,22 @@ export const SEED_PROFILE: {
   available: true,
   translations: {
     en: {
-      role: "Engineering Lead · Full-Stack Architect",
+      role: "Full-Stack Architect & Lead Engineer",
       tagline:
-        "Turning complex business problems into clean, scalable products that real people love to use.",
+        "Full-Stack Architect & Lead Engineer with 6+ years leading teams, optimizing system architecture, and shipping digital products that scale and stay user-centered.",
       description:
-        "I lead engineering teams that ship fast without breaking things. From e-commerce platforms serving thousands of users to internal tools that quietly save hundreds of work-hours, I focus on the details that compound — readable code, thoughtful architecture, and humans who feel respected by the software they touch.",
-      headlineLine1: "I build software",
-      headlineHighlight: "that ships.",
+        "More than writing code, I connect business needs with the right technology — from curating database architecture to making checkout flows feel instant.",
+      headlineLine1: "I design & build high-performance",
+      headlineHighlight: "e-commerce systems ready for production.",
     },
     id: {
-      role: "Engineering Lead · Full-Stack Architect",
+      role: "Full-Stack Architect & Lead Engineer",
       tagline:
-        "Mengubah masalah bisnis yang rumit menjadi produk bersih dan scalable yang dicintai penggunanya.",
+        "Full-Stack Architect & Lead Engineer dengan pengalaman 6+ tahun memimpin tim, mengoptimalkan arsitektur sistem, dan menghadirkan produk digital yang scalable serta berpusat pada pengguna.",
       description:
-        "Saya memimpin tim engineering yang merilis fitur dengan cepat tanpa merusak yang sudah ada. Mulai dari platform e-commerce yang melayani ribuan pengguna sampai tools internal yang menghemat ratusan jam kerja, saya fokus pada detail yang berdampak besar — kode yang mudah dibaca, arsitektur yang dipikirkan matang, dan pengalaman pengguna yang menghargai waktu mereka.",
-      headlineLine1: "Saya membangun software",
-      headlineHighlight: "yang benar-benar dirilis.",
+        "Bukan sekadar menulis kode, saya berfokus menghubungkan kebutuhan bisnis dengan teknologi yang tepat — mulai dari mengurasi arsitektur database hingga memastikan alur checkout terasa instan bagi pengguna.",
+      headlineLine1: "Merancang & membangun sistem e-commerce",
+      headlineHighlight: "berperforma tinggi yang siap production.",
     },
   },
 };
@@ -318,12 +318,16 @@ export const SEED_PROJECTS: SeedProjectItem[] = [
         tagline: "B2B platform under Mayapada Group",
         description:
           "An enterprise B2B web application built for Mayapada Group — combining a React front-end with a Node.js backend to streamline business workflows at scale.",
+        impact:
+          "Streamlined enterprise B2B workflows with modular architecture built for long-term scale.",
       },
       id: {
         name: "Elefin",
         tagline: "Platform B2B di bawah Mayapada Group",
         description:
           "Aplikasi web B2B enterprise yang dibangun untuk Mayapada Group — memadukan front-end React dengan backend Node.js untuk menyederhanakan workflow bisnis dalam skala besar.",
+        impact:
+          "Menyederhanakan workflow B2B enterprise dengan arsitektur modular yang siap diskalakan.",
       },
     },
   },
@@ -341,12 +345,16 @@ export const SEED_PROJECTS: SeedProjectItem[] = [
         tagline: "B2B marketplace for construction materials",
         description:
           "A startup connecting Indonesian SMEs with building-material vendors nationwide. Powered by flexible pay-later partnerships (Paper, Coint Work, Credilink) and integrated logistics.",
+        impact:
+          "Faster checkout journeys and stable order handling during daily traffic peaks.",
       },
       id: {
         name: "Juragan Material",
         tagline: "Marketplace B2B untuk bahan bangunan",
         description:
           "Startup yang menghubungkan UKM Indonesia dengan vendor bahan bangunan se-nusantara. Didukung kemitraan pay-later fleksibel (Paper, Coint Work, Credilink) dan logistik terintegrasi.",
+        impact:
+          "Mempercepat alur checkout dan menstabilkan transaksi saat lonjakan traffic harian.",
       },
     },
   },
@@ -364,12 +372,16 @@ export const SEED_PROJECTS: SeedProjectItem[] = [
         tagline: "Paperless office in one click",
         description:
           "A management system that replaces signature-heavy manual workflows with a single click — approvals, requests, and tracking all in one place.",
+        impact:
+          "Cut multi-hour manual approvals down to minutes with a unified digital workflow.",
       },
       id: {
         name: "JOM — Jafra Office Management",
         tagline: "Kantor tanpa kertas dalam satu klik",
         description:
           "Sistem manajemen yang menggantikan workflow manual penuh tanda tangan dengan satu klik — approval, request, dan tracking dalam satu tempat.",
+        impact:
+          "Mengurangi approval manual berjam-jam menjadi proses digital dalam hitungan menit.",
       },
     },
   },

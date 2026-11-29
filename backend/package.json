@@ -3,6 +3,7 @@
   "type": "module",
   "version": "1.0.50",
   "scripts": {
+    "lint": "eslint . --fix",
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "bun run --watch src/index.ts",
     "build": "rm -rf dist && bun build src/index.ts --outdir dist --target bun --external sharp --minify",
@@ -17,7 +18,6 @@
   "dependencies": {
     "@elysiajs/cors": "^1.4.3",
     "@elysiajs/jwt": "^1.4.2",
-    "@google/generative-ai": "^0.24.1",
     "drizzle-orm": "^0.45.4",
     "elysia": "latest",
     "pg": "^8.23.1",
@@ -26,7 +26,12 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/pg": "^8.23.1",
+    "eslint": "^10.15.0",
+    "eslint-plugin-unused-imports": "^4.4.1",
+    "globals": "^17.4.0",
+    "typescript-eslint": "^8.73.0",
     "bun-types": "latest",
     "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11"

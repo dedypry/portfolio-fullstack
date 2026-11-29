@@ -53,14 +53,14 @@ export function ChatMarkdown(props: ChatMarkdownProps) {
   const lines = () => props.text.split("\n")
 
   return (
-    <div class="space-y-1.5 text-sm leading-relaxed">
+    <div class="chat-markdown space-y-1.5 text-sm leading-relaxed">
       <For each={lines()}>
         {(line) => (
           <p class="break-words">
             <For each={parseInline(line)}>
               {(seg) => {
                 if (seg.type === "bold") {
-                  return <strong class="font-semibold text-white">{seg.content}</strong>
+                  return <strong class="font-semibold">{seg.content}</strong>
                 }
                 if (seg.type === "code") {
                   return (
@@ -75,7 +75,7 @@ export function ChatMarkdown(props: ChatMarkdownProps) {
                       href={seg.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="text-accent-soft underline underline-offset-2 hover:text-white"
+                      class="text-accent-soft underline underline-offset-2 hover:text-accent-glow"
                     >
                       {seg.content}
                     </a>

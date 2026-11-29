@@ -130,3 +130,40 @@ export const SparklesIcon = (props: IconProps) => (
     <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
   </Svg>
 )
+
+export const PanelLeftCloseIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <rect width="18" height="18" x="3" y="3" rx="2" />
+    <path d="M9 3v18" />
+    <path d="m16 15-3-3 3-3" />
+  </Svg>
+)
+
+export const SettingsIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+    <circle cx="12" cy="12" r="3" />
+  </Svg>
+)
+
+export const PanelLeftOpenIcon = (props: IconProps) => (
+  <Svg size={props.size} class={props.class}>
+    <rect width="18" height="18" x="3" y="3" rx="2" />
+    <path d="M9 3v18" />
+    <path d="m13 9 3 3-3 3" />
+  </Svg>
+)
+
+export function SpinnerIcon(props: IconProps) {
+  const s = () => props.size ?? 12
+  return (
+    <span
+      class={[
+        "inline-block shrink-0 animate-spin rounded-full border border-current border-t-transparent",
+        props.class,
+      ]}
+      style={{ width: `${s()}px`, height: `${s()}px` }}
+      aria-hidden="true"
+    />
+  )
+}

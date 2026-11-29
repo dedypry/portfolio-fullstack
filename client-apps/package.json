@@ -18,15 +18,22 @@
     "preview:frontend": "bun run --filter @repo/frontend preview",
     "preview:admin": "bun run --filter @repo/admin preview",
     "typecheck": "bun run --filter '*' typecheck",
+    "lint": "eslint . --fix",
     "ui:add": "bunx --bun --cwd packages/ui solidui-cli@latest add"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@solidjs/vite-plugin": "^3.0.1",
+    "eslint": "^10.15.0",
+    "eslint-plugin-unused-imports": "^4.4.1",
+    "globals": "^17.4.0",
+    "typescript-eslint": "^8.73.0",
     "@tailwindcss/vite": "^4.1.0",
     "@types/aos": "^3.0.8",
     "@types/node": "^26.6.6",
     "tailwindcss": "^4.1.0",
-    "typescript": "~7.0.2",
+    "@typescript/native": "npm:typescript@~7.0.2",
+    "typescript": "npm:typescript@6.0.3",
     "vite": "^8.4.0"
   }
 }

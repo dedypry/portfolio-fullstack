@@ -9,7 +9,7 @@
     "./format": "./src/format.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bunx --package @typescript/native tsc --noEmit"
   },
   "dependencies": {
     "clsx": "^2.1.1",

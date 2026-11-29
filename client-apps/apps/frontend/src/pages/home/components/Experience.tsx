@@ -10,7 +10,7 @@ export function Experience(props: ExperienceProps) {
   const { dict } = useFrontendI18n()
 
   return (
-    <section id="experience" class="scroll-mt-24 py-20 sm:py-28">
+    <section id="experience" class="section-block">
       <div class="container-x">
         <div class="max-w-3xl" data-aos="fade-up">
           <span class="section-eyebrow">{dict().experience.eyebrow}</span>
@@ -20,7 +20,7 @@ export function Experience(props: ExperienceProps) {
           </p>
         </div>
 
-        <div class="relative mt-12 space-y-6 before:absolute before:top-2 before:bottom-2 before:left-3 before:hidden before:w-px before:bg-white/10 md:pl-10 md:before:block">
+        <div class="relative mt-6 space-y-5 before:absolute before:top-2 before:bottom-2 before:left-3 before:hidden before:w-px before:bg-white/10 md:pl-10 md:before:block">
           <For each={props.items}>
             {(item, i) => (
               <article

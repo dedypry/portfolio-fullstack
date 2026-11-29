@@ -13,7 +13,7 @@
     "./router": "./src/router/index.tsx"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bunx --package @typescript/native tsc --noEmit"
   },
   "dependencies": {
     "@solid-primitives/i18n": "^3.0.1",

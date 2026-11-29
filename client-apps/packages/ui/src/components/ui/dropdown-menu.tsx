@@ -121,6 +121,7 @@ export function DropdownMenuLabel(props: {
 export function DropdownMenuItem(props: {
   variant?: "default" | "destructive"
   disabled?: boolean
+  href?: string
   onSelect?: () => void
   class?: string
   children: JSX.Element
@@ -133,19 +134,34 @@ export function DropdownMenuItem(props: {
     props.onSelect?.()
   }
 
+  const className = cn(
+    "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium transition outline-none disabled:pointer-events-none disabled:opacity-50",
+    props.variant === "destructive"
+      ? "text-rose-300 hover:bg-rose-500/15 hover:text-rose-200 [.theme-light_&]:text-rose-600 [.theme-light_&]:hover:bg-rose-50"
+      : "text-slate-200 hover:bg-white/10 hover:text-white [.theme-light_&]:text-slate-700 [.theme-light_&]:hover:bg-slate-100",
+    props.class
+  )
+
+  if (props.href) {
+    return (
+      <a
+        href={props.href}
+        role="menuitem"
+        class={className}
+        onClick={handleClick}
+      >
+        {props.children}
+      </a>
+    )
+  }
+
   return (
     <button
       type="button"
       role="menuitem"
       disabled={props.disabled}
       onClick={handleClick}
-      class={cn(
-        "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium transition outline-none disabled:pointer-events-none disabled:opacity-50",
-        props.variant === "destructive"
-          ? "text-rose-300 hover:bg-rose-500/15 hover:text-rose-200 [.theme-light_&]:text-rose-600 [.theme-light_&]:hover:bg-rose-50"
-          : "text-slate-200 hover:bg-white/10 hover:text-white [.theme-light_&]:text-slate-700 [.theme-light_&]:hover:bg-slate-100",
-        props.class
-      )}
+      class={className}
     >
       {props.children}
     </button>

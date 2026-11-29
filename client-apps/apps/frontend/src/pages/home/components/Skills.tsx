@@ -1,6 +1,7 @@
-import { For, Show } from "solid-js"
+import { For, Show, onSettled } from "solid-js"
 import type { EducationView, SkillGroupView } from "@repo/libs"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
+import { initSpotlightContainer } from "../../../lib/spotlight.ts"
 
 interface SkillsProps {
   groups: SkillGroupView[]
@@ -9,25 +10,32 @@ interface SkillsProps {
 
 export function Skills(props: SkillsProps) {
   const { dict } = useFrontendI18n()
+  let sectionRef!: HTMLElement
+
+  onSettled(() => initSpotlightContainer(sectionRef))
 
   return (
-    <section id="skills" class="scroll-mt-24 py-20 sm:py-28">
+    <section
+      ref={sectionRef}
+      id="skills"
+      class="section-block"
+    >
       <div class="container-x">
         <div class="max-w-3xl" data-aos="fade-up">
           <span class="section-eyebrow">{dict().skills.eyebrow}</span>
           <h2 class="section-title text-white">{dict().skills.title}</h2>
-          <p class="mt-4 text-base leading-relaxed text-white/70">
+          <p class="text-body-muted mt-4 text-base leading-relaxed">
             {dict().skills.description}
           </p>
         </div>
 
-        <div class="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <For each={props.groups}>
             {(group, i) => (
               <div
                 data-aos="fade-up"
                 data-aos-delay={String(50 + i() * 70)}
-                class="glass rounded-3xl p-6"
+                class="spotlight-card glass rounded-3xl p-6 transition duration-300 hover:-translate-y-1"
               >
                 <h3 class="font-display text-base font-semibold text-white">
                   {group.title}
@@ -43,7 +51,7 @@ export function Skills(props: SkillsProps) {
         </div>
 
         <Show when={props.education.length > 0}>
-          <div class="mt-12" data-aos="fade-up" data-aos-delay="120">
+          <div class="mt-6" data-aos="fade-up" data-aos-delay="120">
             <span class="section-eyebrow">{dict().skills.educationEyebrow}</span>
             <div class="mt-3 grid gap-6 md:grid-cols-2">
               <For each={props.education}>
@@ -51,7 +59,7 @@ export function Skills(props: SkillsProps) {
                   <div
                     data-aos="fade-up"
                     data-aos-delay={String(150 + i() * 90)}
-                    class="glass rounded-3xl p-6"
+                    class="spotlight-card glass rounded-3xl p-6 transition duration-300 hover:-translate-y-1"
                   >
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <h3 class="font-display text-lg font-bold text-white">

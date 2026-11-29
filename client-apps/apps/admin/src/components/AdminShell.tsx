@@ -1,10 +1,18 @@
-import { For, Show, createEffect, createSignal, onSettled, type ParentComponent } from "solid-js"
+import {
+  For,
+  Show,
+  createEffect,
+  createSignal,
+  onSettled,
+  type ParentComponent,
+} from "solid-js"
 import { Link, resolveAssetUrl, useRouter, type AdminNotifications } from "@repo/libs"
 import {
   Avatar,
   AvatarFallback,
   AvatarImage,
   Badge,
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -23,10 +31,20 @@ import {
   GraduationIcon,
   InboxIcon,
   LogoutIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
   ProjectIcon,
+  SettingsIcon,
   SkillsIcon,
   UserIcon,
 } from "./Icons.tsx"
+
+const SIDEBAR_COLLAPSED_KEY = "dedypry:admin-sidebar-collapsed"
+
+function readSidebarCollapsed(): boolean {
+  if (typeof window === "undefined") return false
+  return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1"
+}
 
 interface NavItem {
   href: string
@@ -36,9 +54,9 @@ interface NavItem {
   badgeKey?: "pendingComments" | "unreadMessages"
 }
 
-const NAV_GROUPS: { title: string | null; items: NavItem[] }[] = [
+const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
-    title: null,
+    title: "Overview",
     items: [{ href: "/", label: "Dashboard", icon: DashboardIcon, exact: true }],
   },
   {
@@ -66,7 +84,7 @@ const NAV_GROUPS: { title: string | null; items: NavItem[] }[] = [
     ],
   },
   {
-    title: "Identity",
+    title: "Portfolio",
     items: [
       { href: "/profile", label: "Profile", icon: UserIcon },
       { href: "/experiences", label: "Experience", icon: BriefcaseIcon },
@@ -87,6 +105,17 @@ export const AdminShell: ParentComponent = (props) => {
   const [profileAvatarUrl, setProfileAvatarUrl] = createSignal<string | null>(
     null
   )
+  const [sidebarCollapsed, setSidebarCollapsed] = createSignal(
+    readSidebarCollapsed()
+  )
+
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0")
+      return next
+    })
+  }
 
   const loadNotifications = () => {
     fetchNotifications()
@@ -144,37 +173,63 @@ export const AdminShell: ParentComponent = (props) => {
   return (
     <div class="min-h-screen bg-slate-950 text-slate-100">
       <div class="flex">
-        <aside class="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-white/10 bg-slate-950/95 backdrop-blur">
-          <div class="px-5 py-5">
+        <aside
+          class={[
+            "sticky top-0 flex h-screen shrink-0 flex-col border-r border-white/10 bg-slate-950/95 backdrop-blur transition-[width] duration-300 ease-out",
+            sidebarCollapsed() ? "w-[4.5rem]" : "w-60",
+          ]}
+          aria-expanded={sidebarCollapsed() ? "false" : "true"}
+        >
+          <div
+            class={[
+              "py-5 transition-[padding] duration-300",
+              sidebarCollapsed() ? "px-2.5" : "px-5",
+            ]}
+          >
             <Link
               href="/"
-              class="flex items-center gap-3 text-sm font-semibold tracking-tight"
+              title="dedypry Admin"
+              class={[
+                "flex items-center text-sm font-semibold tracking-tight",
+                sidebarCollapsed() ? "justify-center" : "gap-3",
+              ]}
             >
-              <span class="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-white shadow-lg shadow-indigo-900/30">
+              <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-white shadow-lg shadow-indigo-900/30">
                 DP
               </span>
-              <span class="leading-tight">
-                dedypry
-                <span class="block text-xs font-normal text-slate-400">
-                  Admin Panel
+              <Show when={!sidebarCollapsed()}>
+                <span class="leading-tight">
+                  dedypry
+                  <span class="block text-xs font-normal text-slate-400">
+                    Admin Panel
+                  </span>
                 </span>
-              </span>
+              </Show>
             </Link>
           </div>
 
           <nav
             aria-label="Admin sections"
-            class="flex-1 overflow-y-auto px-3 pt-2 pb-6"
+            class={[
+              "flex-1 overflow-x-hidden overflow-y-auto pt-2 pb-5",
+              sidebarCollapsed() ? "px-2" : "px-3",
+            ]}
           >
             <For each={NAV_GROUPS}>
               {(group) => (
                 <div class="mb-4 last:mb-0">
-                  <Show when={group.title}>
-                    {(title) => (
-                      <div class="px-3 pt-2 pb-1.5 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
-                        {title()}
-                      </div>
-                    )}
+                  <Show
+                    when={!sidebarCollapsed()}
+                    fallback={
+                      <div
+                        class="mx-auto my-2 h-px w-8 bg-white/10"
+                        aria-hidden="true"
+                      />
+                    }
+                  >
+                    <div class="px-3 pt-1 pb-2 text-[10px] font-semibold tracking-[0.14em] text-slate-500 uppercase select-none">
+                      {group.title}
+                    </div>
                   </Show>
                   <ul class="space-y-0.5">
                     <For each={group.items}>
@@ -186,8 +241,12 @@ export const AdminShell: ParentComponent = (props) => {
                           <li>
                             <Link
                               href={item.href}
+                              title={item.label}
                               class={[
-                                "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition",
+                                "group relative flex items-center rounded-lg py-2 text-sm transition",
+                                sidebarCollapsed()
+                                  ? "justify-center px-2"
+                                  : "gap-3 px-3",
                                 active()
                                   ? "bg-white/10 text-white shadow-inner"
                                   : "text-slate-400 hover:bg-white/5 hover:text-white",
@@ -195,19 +254,24 @@ export const AdminShell: ParentComponent = (props) => {
                             >
                               <span
                                 class={[
-                                  "shrink-0 transition",
+                                  "relative shrink-0 transition",
                                   active()
                                     ? "text-indigo-300"
                                     : "text-slate-500 group-hover:text-slate-300",
                                 ]}
                               >
                                 {IconComp({ size: 15 }) as never}
+                                <Show when={sidebarCollapsed() && count() > 0}>
+                                  <span class="absolute -top-1.5 -right-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-slate-950" />
+                                </Show>
                               </span>
-                              <span class="flex-1">{item.label}</span>
-                              <Show when={count() > 0}>
-                                <span class="grid h-5 min-w-[20px] place-items-center rounded-full bg-rose-500/90 px-1.5 text-[10px] font-semibold text-white tabular-nums">
-                                  {count() > 99 ? "99+" : count()}
-                                </span>
+                              <Show when={!sidebarCollapsed()}>
+                                <span class="flex-1 truncate">{item.label}</span>
+                                <Show when={count() > 0}>
+                                  <span class="grid h-5 min-w-[20px] shrink-0 place-items-center rounded-full bg-rose-500/90 px-1.5 text-[10px] font-semibold text-white tabular-nums">
+                                    {count() > 99 ? "99+" : count()}
+                                  </span>
+                                </Show>
                               </Show>
                             </Link>
                           </li>
@@ -222,15 +286,40 @@ export const AdminShell: ParentComponent = (props) => {
         </aside>
 
         <main class="flex min-h-screen min-w-0 flex-1 flex-col">
-          <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-white/10 bg-slate-950/85 px-6 backdrop-blur lg:px-10">
-            <div class="text-xs text-slate-400">
-              Portfolio &amp; Blog CMS
+          <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-white/10 bg-slate-950/85 px-4 backdrop-blur sm:px-6 lg:px-10">
+            <div class="flex min-w-0 items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={toggleSidebar}
+                class="shrink-0 border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white"
+                aria-label={
+                  sidebarCollapsed() ? "Expand sidebar" : "Collapse sidebar"
+                }
+                title={
+                  sidebarCollapsed() ? "Expand sidebar" : "Collapse sidebar"
+                }
+              >
+                <Show
+                  when={sidebarCollapsed()}
+                  fallback={<PanelLeftCloseIcon size={18} />}
+                >
+                  <PanelLeftOpenIcon size={18} />
+                </Show>
+              </Button>
+              <span class="hidden truncate text-xs text-slate-400 sm:block">
+                Portfolio &amp; Blog CMS
+              </span>
             </div>
 
             <div class="flex items-center gap-3">
               <div class="relative">
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="icon"
+                  class="relative border-white/10 bg-white/5 text-slate-300 hover:text-white"
                   onClick={() => {
                     setBellOpen((v) => {
                       const next = !v
@@ -238,7 +327,6 @@ export const AdminShell: ParentComponent = (props) => {
                       return next
                     })
                   }}
-                  class="relative grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/10 hover:text-white"
                   aria-label="Notifications"
                 >
                   <BellIcon size={16} />
@@ -247,7 +335,7 @@ export const AdminShell: ParentComponent = (props) => {
                       {notifications()!.counts.actionableTotal}
                     </span>
                   </Show>
-                </button>
+                </Button>
 
                 <Show when={bellOpen()}>
                   <div class="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-2xl">
@@ -334,6 +422,11 @@ export const AdminShell: ParentComponent = (props) => {
                   <DropdownMenuItem onSelect={() => router.navigate("/profile")}>
                     <UserIcon size={14} class="text-slate-400" />
                     <span>Profile</span>
+                  </DropdownMenuItem>
+
+                  <DropdownMenuItem onSelect={() => router.navigate("/settings")}>
+                    <SettingsIcon size={14} class="text-slate-400" />
+                    <span>Settings</span>
                   </DropdownMenuItem>
 
                   <DropdownMenuSeparator />

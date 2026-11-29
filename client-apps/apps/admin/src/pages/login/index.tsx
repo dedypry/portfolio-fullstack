@@ -108,14 +108,16 @@ export function LoginPage() {
                   disabled={loginForm.submitting}
                   placeholder="••••••••"
                   rightElement={
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="xs"
                       tabindex={-1}
+                      class="h-auto px-1.5 py-0.5 text-slate-400 hover:text-slate-200"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      class="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-400 hover:text-slate-200"
                     >
                       {showPassword() ? "Hide" : "Show"}
-                    </button>
+                    </Button>
                   }
                 />
               )}

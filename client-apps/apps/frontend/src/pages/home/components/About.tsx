@@ -1,6 +1,7 @@
-import { For } from "solid-js"
+import { For, onSettled } from "solid-js"
 import type { ProfileView } from "@repo/libs"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
+import { initSpotlightContainer } from "../../../lib/spotlight.ts"
 
 interface AboutProps {
   profile: ProfileView
@@ -8,25 +9,32 @@ interface AboutProps {
 
 export function About(props: AboutProps) {
   const { dict } = useFrontendI18n()
+  let sectionRef!: HTMLElement
+
+  onSettled(() => initSpotlightContainer(sectionRef))
 
   return (
-    <section id="about" class="scroll-mt-24 py-20 sm:py-28">
+    <section
+      ref={sectionRef}
+      id="about"
+      class="section-block"
+    >
       <div class="container-x">
         <div class="max-w-3xl" data-aos="fade-up">
           <span class="section-eyebrow">{dict().about.eyebrow}</span>
           <h2 class="section-title text-white">{dict().about.title}</h2>
-          <p class="mt-4 text-base leading-relaxed text-white/70 sm:text-lg">
+          <p class="text-body mt-4 text-base leading-relaxed sm:text-lg">
             {props.profile.description || dict().about.description}
           </p>
         </div>
 
-        <div class="mt-12 grid gap-6 md:grid-cols-3">
+        <div class="mt-6 grid gap-5 md:grid-cols-3">
           <For each={dict().about.items}>
             {(item, i) => (
               <div
                 data-aos="fade-up"
                 data-aos-delay={String(80 + i() * 80)}
-                class="glass rounded-3xl p-6 transition hover:-translate-y-1 hover:border-white/20"
+                class="spotlight-card glass rounded-3xl p-6 transition duration-300 hover:-translate-y-1"
               >
                 <div class="font-mono text-xs font-semibold text-accent-soft">
                   0{i() + 1}

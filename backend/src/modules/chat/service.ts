@@ -1,7 +1,10 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
 import { ServiceError } from "../../utils/errors";
+import {
+  assertOpenAiConfigured,
+  chatCompletionPlainStream,
+  type ChatMessage,
+} from "../../utils/openaiCompat";
 import { resolveLanguage, type Language } from "../../utils/translations";
-import { AiService } from "../ai/service";
 import { PortfolioService } from "../portfolio/service";
 import type { ChatRequestBody } from "./model";
 
@@ -231,13 +234,7 @@ export abstract class ChatService {
   }
 
   static async streamChat(rawBody: ChatRequestBody | null): Promise<Response> {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      throw new ServiceError(
-        500,
-        "GEMINI_API_KEY is not configured on the server. Add it to backend/.env."
-      );
-    }
+    assertOpenAiConfigured();
 
     if (!rawBody || !Array.isArray(rawBody.messages) || rawBody.messages.length === 0) {
       throw new ServiceError(400, "Missing 'messages' array");
@@ -253,10 +250,12 @@ export abstract class ChatService {
           msg.content.trim().length > 0
       )
       .slice(-MAX_CHAT_HISTORY)
-      .map((msg) => ({
-        role: msg.role === "assistant" ? ("model" as const) : ("user" as const),
-        parts: [{ text: msg.content.slice(0, MAX_CHAT_CHARS) }],
-      }));
+      .map(
+        (msg): ChatMessage => ({
+          role: msg.role,
+          content: msg.content.slice(0, MAX_CHAT_CHARS),
+        })
+      );
 
     const firstUserIdx = safeHistory.findIndex((entry) => entry.role === "user");
     const normalizedHistory =
@@ -271,42 +270,16 @@ export abstract class ChatService {
       throw new ServiceError(400, "Last message must come from the visitor.");
     }
 
-    const history = normalizedHistory.slice(0, -1);
-    const lastUserText = lastEntry.parts[0]!.text;
     const systemInstruction = await this.buildSystemPrompt(lang);
+    const messages: ChatMessage[] = [
+      { role: "system", content: systemInstruction },
+      ...normalizedHistory,
+    ];
 
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({
-      model: AiService.getModelName(),
-      systemInstruction,
-      generationConfig: {
-        temperature: 0.85,
-        topP: 0.95,
-        maxOutputTokens: 700,
-      },
-    });
-
-    const chat = model.startChat({ history });
-    const encoder = new TextEncoder();
-
-    const stream = new ReadableStream<Uint8Array>({
-      async start(controller) {
-        try {
-          const result = await chat.sendMessageStream(lastUserText);
-          for await (const chunk of result.stream) {
-            const text = chunk.text();
-            if (text) controller.enqueue(encoder.encode(text));
-          }
-          controller.close();
-        } catch (err) {
-          const message =
-            err instanceof Error ? err.message : "Unexpected upstream error";
-          controller.enqueue(
-            encoder.encode(`\n\n__ERROR__:${message.replace(/\n/g, " ")}`)
-          );
-          controller.close();
-        }
-      },
+    const stream = chatCompletionPlainStream({
+      messages,
+      temperature: 0.85,
+      max_tokens: 700,
     });
 
     return new Response(stream, {

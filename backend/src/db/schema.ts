@@ -36,6 +36,7 @@ export interface ProjectTx {
   name: string;
   tagline: string;
   description: string;
+  impact?: string;
 }
 
 export interface SkillGroupTx {

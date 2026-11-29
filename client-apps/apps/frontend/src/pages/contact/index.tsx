@@ -8,7 +8,18 @@ import {
   type PortfolioResponse,
   type SubmitHandler,
 } from "@repo/libs"
-import { Alert, AlertDescription, TextArea, TextInput } from "@repo/ui"
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  TextArea,
+  TextInput,
+  notify,
+} from "@repo/ui"
 import { Footer } from "../../components/Footer.tsx"
 import {
   ArrowLeftIcon,
@@ -73,6 +84,7 @@ export function ContactPage(props: ContactPageProps) {
       })
       setSent(true)
       reset(contactForm)
+      notify(dict().message.successTitle)
     } catch (err) {
       const msg =
         (err as { response?: { data?: { error?: string } } })?.response?.data
@@ -117,31 +129,36 @@ export function ContactPage(props: ContactPageProps) {
             <Show
               when={!sent()}
               fallback={
-                <div class="glass rounded-3xl p-8">
-                  <h2 class="font-display text-2xl font-bold text-white">
-                    {dict().message.successTitle}
-                  </h2>
-                  <p class="mt-2 text-sm text-white/70">
-                    {dict().message.successBody}
-                  </p>
-                  <div class="mt-6 flex flex-wrap gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setSent(false)}
-                      class="btn-primary"
-                    >
-                      {dict().message.sendAnother}
-                    </button>
-                    <Link href="/" class="btn-ghost">
-                      {dict().message.backHome}
-                    </Link>
-                  </div>
-                </div>
+                <Card class="glass rounded-3xl border-white/10 bg-white/[0.04] p-2 ring-white/10">
+                  <CardHeader class="px-6 pt-6">
+                    <CardTitle class="font-display text-2xl font-bold text-white">
+                      {dict().message.successTitle}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent class="space-y-6 px-6 pb-8">
+                    <p class="text-sm text-white/70">
+                      {dict().message.successBody}
+                    </p>
+                    <div class="flex flex-wrap gap-3">
+                      <Button
+                        type="button"
+                        variant="gradient"
+                        onClick={() => setSent(false)}
+                      >
+                        {dict().message.sendAnother}
+                      </Button>
+                      <Button as={Link} href="/" variant="outline" class="border-white/15 bg-transparent text-white/85 hover:bg-white/10">
+                        {dict().message.backHome}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
               }
             >
+              <Card class="glass rounded-3xl border-white/10 bg-white/[0.04] p-2 ring-white/10">
               <Form
                 onSubmit={handleSubmit}
-                class="glass space-y-4 rounded-3xl p-6 sm:p-8"
+                class="space-y-4 px-4 py-6 sm:px-6 sm:py-8"
               >
                 <Field name="website">
                   {(field, fieldProps) => (
@@ -233,32 +250,35 @@ export function ContactPage(props: ContactPageProps) {
                   )}
                 </Show>
 
-                <button
+                <Button
                   type="submit"
+                  variant="gradient"
                   disabled={contactForm.submitting}
-                  class="btn-primary w-full sm:w-auto disabled:opacity-60"
+                  class="w-full sm:w-auto"
                 >
                   {contactForm.submitting
                     ? dict().message.submitting
                     : dict().message.submit}
-                </button>
+                </Button>
 
                 <p class="text-xs text-white/45">
                   {dict().message.privacyNote}
                 </p>
               </Form>
+              </Card>
             </Show>
 
             <aside class="space-y-4">
-              <div class="glass rounded-3xl p-6">
+              <Card class="glass rounded-3xl border-white/10 bg-white/[0.04] p-2 ring-white/10">
+                <CardContent class="space-y-5 p-6">
                 <h2 class="text-sm font-semibold tracking-wider text-white/55 uppercase">
                   {dict().contact.cardTitle}
                 </h2>
-                <p class="mt-2 text-sm text-white/70">
+                <p class="text-sm text-white/70">
                   {dict().contact.cardDescription}
                 </p>
 
-                <div class="mt-5 grid gap-3 text-sm">
+                <div class="grid gap-3 text-sm">
                   <a
                     href={`mailto:${props.portfolio?.profile.email ?? "dedypry@gmail.com"}`}
                     class="flex items-center gap-3 text-white/85 hover:text-white"
@@ -285,9 +305,10 @@ export function ContactPage(props: ContactPageProps) {
                     </span>
                   </div>
                 </div>
-              </div>
+                </CardContent>
+              </Card>
 
-              <div class="rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-sm text-emerald-200/90">
+              <div class="availability-notice rounded-2xl p-4">
                 <span class="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-400 align-middle" />
                 {dict().contact.statusOpen}
               </div>

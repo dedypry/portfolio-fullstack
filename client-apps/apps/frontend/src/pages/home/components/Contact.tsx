@@ -17,7 +17,7 @@ export function Contact(props: ContactProps) {
   const { dict } = useFrontendI18n()
 
   return (
-    <section id="contact" class="scroll-mt-24 py-20 sm:py-28">
+    <section id="contact" class="section-block">
       <div class="container-x">
         <div class="max-w-3xl" data-aos="fade-up">
           <span class="section-eyebrow">{dict().contact.eyebrow}</span>
@@ -27,7 +27,7 @@ export function Contact(props: ContactProps) {
           </p>
         </div>
 
-        <div class="mt-10 grid gap-6 lg:grid-cols-2">
+        <div class="mt-6 grid gap-5 lg:grid-cols-2">
           <div
             data-aos="fade-right"
             data-aos-delay="80"
@@ -114,7 +114,7 @@ export function Contact(props: ContactProps) {
             </div>
 
             <Show when={props.profile.available}>
-              <div class="rounded-3xl border border-emerald-400/25 bg-emerald-400/10 p-6 text-sm text-emerald-200">
+              <div class="availability-notice rounded-3xl p-6">
                 <span class="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-400 align-middle" />
                 {dict().contact.statusOpen}
               </div>

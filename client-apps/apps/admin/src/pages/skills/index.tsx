@@ -328,14 +328,17 @@ export function SkillsPage() {
                         class="gap-1.5 px-3 py-1 font-normal"
                       >
                         {skill.name}
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          class="h-auto min-h-0 p-0 text-slate-400 hover:bg-transparent hover:text-rose-300"
                           onClick={() => void handleDeleteSkill(skill.id)}
-                          class="text-slate-400 transition hover:text-rose-300"
                           title="Remove skill"
+                          aria-label={`Remove ${skill.name}`}
                         >
                           ×
-                        </button>
+                        </Button>
                       </Badge>
                     )}
                   </For>

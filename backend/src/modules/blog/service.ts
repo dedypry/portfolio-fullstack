@@ -324,7 +324,7 @@ export abstract class BlogService {
 
     const lang = args.input.lang ?? AiService.detectLanguage(created.body);
 
-    if (process.env.GEMINI_API_KEY) {
+    if (process.env.OPENAI_API_KEY) {
       void this.runModerationAndReply({
         commentId: created.id,
         blogId: blog.id,
@@ -338,7 +338,7 @@ export abstract class BlogService {
     return {
       pending: true,
       id: created.id,
-      message: process.env.GEMINI_API_KEY
+      message: process.env.OPENAI_API_KEY
         ? "Thanks! Your comment is being reviewed by our AI moderator and will appear in a moment."
         : "Thanks! Your comment has been submitted and is awaiting moderation.",
     };

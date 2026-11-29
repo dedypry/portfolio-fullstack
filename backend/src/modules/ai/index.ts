@@ -10,4 +10,8 @@ export const aiModule = new Elysia({ prefix: "/admin" })
     const input = parseInput(aiAssistBodySchema, body);
     const result = await AiService.assist(input);
     return { result };
+  })
+  .post("/ai/stream", ({ body }) => {
+    const input = parseInput(aiAssistBodySchema, body);
+    return AiService.streamAssist(input);
   });

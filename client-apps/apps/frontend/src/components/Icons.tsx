@@ -168,6 +168,22 @@ export const SendIcon = (props: IconProps) => (
   </Svg>
 )
 
+export const StopIcon = (props: IconProps) => {
+  const s = () => props.size ?? 16
+  return (
+    <svg
+      width={s()}
+      height={s()}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      class={props.class}
+      aria-hidden="true"
+    >
+      <rect x="7" y="7" width="10" height="10" rx="1.5" />
+    </svg>
+  )
+}
+
 export const RotateCcwIcon = (props: IconProps) => (
   <Svg size={props.size} class={props.class}>
     <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />

@@ -66,6 +66,7 @@ export const projectTxSchema = z.object({
   name: z.string().min(1),
   tagline: z.string().min(1),
   description: z.string().min(1),
+  impact: z.string().optional(),
 });
 
 export const projectSchema = z.object({
@@ -144,6 +145,7 @@ export interface ProjectView {
   name: string;
   tagline: string;
   description: string;
+  impact?: string;
 }
 
 export interface EducationView {

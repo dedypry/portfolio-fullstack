@@ -2,6 +2,7 @@ import { For, Show } from "solid-js"
 import { Link, resolveAssetUrl, type ProfileView } from "@repo/libs"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
 import { ArrowRightIcon, ArrowUpRightIcon } from "../../../components/Icons.tsx"
+import { TypingHeadline } from "../../../components/TypingHeadline.tsx"
 
 interface HeroProps {
   profile: ProfileView
@@ -12,7 +13,7 @@ export function Hero(props: HeroProps) {
   const avatarSrc = () => resolveAssetUrl(props.profile.avatarUrl) || "/profile.png"
 
   return (
-    <section class="relative overflow-hidden pt-28 pb-20 sm:pt-36 sm:pb-28">
+    <section class="relative overflow-hidden pt-28 pb-6 sm:pt-32 sm:pb-8">
       <div class="pointer-events-none absolute inset-0 grid-bg opacity-45" />
       <div class="hero-glow-orb pointer-events-none absolute -top-24 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-accent/20 blur-3xl" />
 
@@ -20,7 +21,7 @@ export function Hero(props: HeroProps) {
         <div class="grid items-center gap-12 lg:grid-cols-[1.15fr_0.85fr]">
           <div>
             <div
-              class="page-enter inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3.5 py-1.5 text-xs font-medium text-emerald-300"
+              class="hero-status-open page-enter inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3.5 py-1.5 text-xs font-medium text-emerald-300"
               style={{ "--enter-delay": "80ms" }}
             >
               <span class="relative flex h-2 w-2">
@@ -42,16 +43,17 @@ export function Hero(props: HeroProps) {
               <span class="text-accent-soft">{props.profile.role}</span>
             </p>
 
-            <h1
-              class="page-enter mt-3 font-display text-4xl font-extrabold tracking-tight text-white sm:text-6xl lg:leading-[1.06]"
-              style={{ "--enter-delay": "240ms" }}
-            >
-              {props.profile.headlineLine1}{" "}
-              <span class="gradient-text">{props.profile.headlineHighlight}</span>
+            <h1 class="mt-3 font-display text-4xl font-extrabold tracking-tight text-white sm:text-6xl lg:leading-[1.06]">
+              <TypingHeadline
+                line1={props.profile.headlineLine1}
+                highlight={props.profile.headlineHighlight}
+                startDelay={300}
+                speed={36}
+              />
             </h1>
 
             <p
-              class="page-enter mt-6 max-w-2xl text-base leading-relaxed text-white/70 sm:text-lg"
+              class="text-body page-enter mt-6 max-w-2xl text-base leading-relaxed sm:text-lg"
               style={{ "--enter-delay": "320ms" }}
             >
               {props.profile.tagline}
@@ -63,16 +65,16 @@ export function Hero(props: HeroProps) {
             >
               <Link href="/contact" class="btn-primary">
                 {dict().hero.primaryCta}
-                <ArrowRightIcon size={16} />
+                <ArrowRightIcon size={16} class="btn-icon" />
               </Link>
               <Link href="/#projects" class="btn-ghost">
                 {dict().hero.seeWork}
-                <ArrowUpRightIcon size={16} />
+                <ArrowUpRightIcon size={16} class="btn-icon" />
               </Link>
             </div>
 
             <div
-              class="page-enter mt-12 grid grid-cols-2 gap-4 sm:grid-cols-4"
+              class="page-enter mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4"
               style={{ "--enter-delay": "480ms" }}
             >
               <For each={dict().hero.stats}>
@@ -112,7 +114,7 @@ export function Hero(props: HeroProps) {
                     </div>
                   </div>
                   <Show when={props.profile.available}>
-                    <span class="rounded-full border border-emerald-400/30 bg-emerald-400/15 px-2.5 py-1 font-mono text-[10px] font-medium text-emerald-300">
+                    <span class="availability-pill px-2.5 py-1">
                       OPEN
                     </span>
                   </Show>

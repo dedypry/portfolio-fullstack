@@ -1,5 +1,20 @@
 import { For, Show, createSignal } from "solid-js"
 import type { ProfileView } from "@repo/libs"
+import {
+  Alert,
+  AlertDescription,
+  Bubble,
+  BubbleContent,
+  Button,
+  Message,
+  TextInput,
+  MessageContent,
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerViewport,
+} from "@repo/ui"
 import { useFrontendI18n } from "../../../../i18n/context.tsx"
 import { getChatEndpoint } from "../../../../lib/api.ts"
 import {
@@ -8,6 +23,7 @@ import {
   RotateCcwIcon,
   SendIcon,
   SparklesIcon,
+  StopIcon,
 } from "../../../../components/Icons.tsx"
 import { ChatMarkdown } from "./ChatMarkdown.tsx"
 
@@ -21,6 +37,12 @@ interface ChatWidgetProps {
   profile?: ProfileView | null
 }
 
+const assistantBubbleClass =
+  "chat-bubble-assistant max-w-full *:data-[slot=bubble-content]:border-white/10 *:data-[slot=bubble-content]:bg-white/[0.04] *:data-[slot=bubble-content]:text-white/85"
+
+const userBubbleClass =
+  "chat-bubble-user max-w-full *:data-[slot=bubble-content]:border-accent/40 *:data-[slot=bubble-content]:bg-accent *:data-[slot=bubble-content]:text-white"
+
 export function ChatWidget(props: ChatWidgetProps) {
   const { locale, dict } = useFrontendI18n()
   const [open, setOpen] = createSignal(false)
@@ -30,14 +52,6 @@ export function ChatWidget(props: ChatWidgetProps) {
   const [error, setError] = createSignal<string | null>(null)
 
   let abortCtrl: AbortController | null = null
-  let scrollEl: HTMLDivElement | undefined
-
-  const scrollToBottom = () => {
-    requestAnimationFrame(() => {
-      if (scrollEl) scrollEl.scrollTop = scrollEl.scrollHeight
-    })
-  }
-
   const sendMessage = async (textOverride?: string) => {
     const text = (textOverride ?? input()).trim()
     if (!text || streaming()) return
@@ -58,7 +72,6 @@ export function ChatWidget(props: ChatWidgetProps) {
       { id: assistantId, role: "assistant", content: "" },
     ])
     setStreaming(true)
-    scrollToBottom()
 
     abortCtrl = new AbortController()
 
@@ -104,7 +117,6 @@ export function ChatWidget(props: ChatWidgetProps) {
             m.id === assistantId ? { ...m, content: accumulated } : m
           )
         )
-        scrollToBottom()
       }
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
@@ -130,10 +142,15 @@ export function ChatWidget(props: ChatWidgetProps) {
     setError(null)
   }
 
+  const canSend = () => input().trim().length > 0 && !streaming()
+
   return (
-    <div class="fixed right-5 bottom-5 z-40">
+    <div class="chat-fab-anchor fixed right-5 bottom-5 z-40 flex flex-col items-end">
       <Show when={open()}>
-        <div class="mb-3 flex h-[32rem] w-[min(24rem,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-3xl border border-white/15 bg-ink-900 shadow-2xl">
+        <div
+          data-chat-panel
+          class="mb-3 flex h-[32rem] w-[min(24rem,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-3xl border border-white/15 bg-ink-900 shadow-2xl"
+        >
           <div class="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
             <div class="flex items-center gap-2.5">
               <span class="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-accent to-cyan-neon text-ink-950">
@@ -151,95 +168,129 @@ export function ChatWidget(props: ChatWidgetProps) {
             </div>
 
             <div class="flex items-center gap-1">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
+                class="text-white/55 hover:bg-white/10 hover:text-white"
                 onClick={resetChat}
-                class="rounded-lg p-1.5 text-white/55 hover:bg-white/10 hover:text-white"
                 title={dict().chat.reset}
+                aria-label={dict().chat.reset}
               >
                 <RotateCcwIcon size={14} />
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
+                class="text-white/55 hover:bg-white/10 hover:text-white"
                 onClick={() => setOpen(false)}
-                class="rounded-lg p-1.5 text-white/55 hover:bg-white/10 hover:text-white"
                 aria-label={dict().chat.closeLabel}
               >
                 <CloseIcon size={16} />
-              </button>
+              </Button>
             </div>
           </div>
 
-          <div
-            ref={(el) => {
-              scrollEl = el
-            }}
-            class="flex-1 space-y-3 overflow-y-auto p-4"
-          >
-            <div class="rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-sm leading-relaxed text-white/85">
-              {dict().chat.greeting}
-            </div>
+          <MessageScroller class="min-h-0 flex-1" stickToEnd>
+            <MessageScrollerViewport class="h-full">
+              <MessageScrollerContent
+                class="gap-3 p-4"
+                aria-busy={streaming() ? "true" : "false"}
+              >
+                <MessageScrollerItem>
+                  <Message>
+                    <MessageContent>
+                      <Bubble variant="outline" class={assistantBubbleClass}>
+                        <BubbleContent class="text-sm leading-relaxed">
+                          {dict().chat.greeting}
+                        </BubbleContent>
+                      </Bubble>
+                    </MessageContent>
+                  </Message>
+                </MessageScrollerItem>
 
-            <Show when={messages().length === 0}>
-              <div class="space-y-2 pt-1">
-                <div class="text-[11px] font-medium text-white/45">
-                  {dict().chat.suggestionLabel}
-                </div>
-                <div class="flex flex-wrap gap-1.5">
-                  <For each={dict().chat.suggestions}>
-                    {(s) => (
-                      <button
-                        type="button"
-                        onClick={() => void sendMessage(s.prompt)}
-                        class="rounded-full border border-accent/30 bg-accent/10 px-3 py-1.5 text-xs text-accent-soft transition hover:border-accent/60 hover:bg-accent/20"
-                      >
-                        {s.label}
-                      </button>
-                    )}
-                  </For>
-                </div>
-              </div>
-            </Show>
+                <Show when={messages().length === 0}>
+                  <MessageScrollerItem class="space-y-2 pt-1">
+                    <div class="text-[11px] font-medium text-white/45">
+                      {dict().chat.suggestionLabel}
+                    </div>
+                    <div class="scrollbar-none flex scroll-fade-x gap-2 overflow-x-auto overscroll-x-contain">
+                      <For each={dict().chat.suggestions}>
+                        {(s) => (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="shrink-0 border-accent/30 bg-accent/10 text-accent-soft hover:border-accent/60 hover:bg-accent/20"
+                            onClick={() => void sendMessage(s.prompt)}
+                          >
+                            {s.label}
+                          </Button>
+                        )}
+                      </For>
+                    </div>
+                  </MessageScrollerItem>
+                </Show>
 
-            <For each={messages()}>
-              {(msg) => (
-                <div
-                  class={[
-                    "flex",
-                    msg.role === "user" ? "justify-end" : "justify-start",
-                  ]}
-                >
-                  <div
-                    class={[
-                      "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm",
-                      msg.role === "user"
-                        ? "bg-accent text-white"
-                        : "border border-white/10 bg-white/[0.04] text-white/85",
-                    ]}
-                  >
-                    <Show
-                      when={msg.content.length > 0}
-                      fallback={
-                        <span class="text-xs text-white/50">
-                          {dict().chat.typing}
-                        </span>
-                      }
+                <For each={messages()}>
+                  {(msg) => (
+                    <MessageScrollerItem
+                      {...(msg.role === "user" ? { "data-user-turn": true } : {})}
                     >
-                      <ChatMarkdown text={msg.content} />
-                    </Show>
-                  </div>
-                </div>
-              )}
-            </For>
+                      <Message align={msg.role === "user" ? "end" : "start"}>
+                        <MessageContent>
+                          <Bubble
+                            align={msg.role === "user" ? "end" : "start"}
+                            variant={msg.role === "user" ? "default" : "outline"}
+                            class={
+                              msg.role === "user"
+                                ? userBubbleClass
+                                : assistantBubbleClass
+                            }
+                          >
+                            <BubbleContent class="text-sm leading-relaxed">
+                              <Show
+                                when={msg.content.length > 0}
+                                fallback={
+                                  <span class="text-xs text-white/50">
+                                    {dict().chat.typing}
+                                  </span>
+                                }
+                              >
+                                <Show
+                                  when={msg.role === "assistant"}
+                                  fallback={msg.content}
+                                >
+                                  <ChatMarkdown text={msg.content} />
+                                </Show>
+                              </Show>
+                            </BubbleContent>
+                          </Bubble>
+                        </MessageContent>
+                      </Message>
+                    </MessageScrollerItem>
+                  )}
+                </For>
 
-            <Show when={error()}>
-              {(errMsg) => (
-                <div class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
-                  {errMsg()}
-                </div>
-              )}
-            </Show>
-          </div>
+                <Show when={error()}>
+                  {(errMsg) => (
+                    <MessageScrollerItem>
+                      <Alert
+                        variant="destructive"
+                        class="border-rose-500/30 bg-rose-500/10"
+                      >
+                        <AlertDescription class="text-xs text-rose-200">
+                          {errMsg()}
+                        </AlertDescription>
+                      </Alert>
+                    </MessageScrollerItem>
+                  )}
+                </Show>
+              </MessageScrollerContent>
+            </MessageScrollerViewport>
+            <MessageScrollerButton class="border-white/15 bg-ink-900 text-white/80" />
+          </MessageScroller>
 
           <div class="border-t border-white/10 p-3">
             <Show when={props.profile}>
@@ -267,40 +318,50 @@ export function ChatWidget(props: ChatWidgetProps) {
             </Show>
 
             <form
-              class="flex items-center gap-2"
+              class="w-full"
               onSubmit={(e) => {
                 e.preventDefault()
                 void sendMessage()
               }}
             >
-              <input
-                type="text"
+              <TextInput
                 value={input()}
-                onInput={(e) => setInput(e.currentTarget.value)}
+                onValueChange={setInput}
                 placeholder={dict().chat.inputPlaceholder}
-                class="flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white outline-none focus:border-accent"
-              />
-              <Show
-                when={streaming()}
-                fallback={
-                  <button
-                    type="submit"
-                    disabled={!input().trim()}
-                    class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-white transition hover:bg-accent-glow disabled:opacity-40"
-                    title={dict().chat.send}
+                disabled={streaming()}
+                aria-label={dict().chat.inputPlaceholder}
+                inputClass="h-9 border-white/10 bg-white/[0.04] pr-11 text-sm placeholder:text-white/40 focus:border-accent focus:ring-accent/25"
+                rightElement={
+                  <Show
+                    when={streaming()}
+                    fallback={
+                      <Button
+                        type="submit"
+                        variant="default"
+                        size="icon-sm"
+                        class="chat-send-btn rounded-lg bg-accent text-white hover:bg-accent-glow"
+                        disabled={!canSend()}
+                        aria-label={dict().chat.send}
+                        title={dict().chat.send}
+                      >
+                        <SendIcon size={15} />
+                      </Button>
+                    }
                   >
-                    <SendIcon size={15} />
-                  </button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      class="rounded-lg border-rose-400/30 text-rose-200 hover:bg-rose-500/15"
+                      onClick={stopStreaming}
+                      aria-label={dict().chat.stop}
+                      title={dict().chat.stop}
+                    >
+                      <StopIcon size={14} />
+                    </Button>
+                  </Show>
                 }
-              >
-                <button
-                  type="button"
-                  onClick={stopStreaming}
-                  class="rounded-xl border border-rose-400/30 bg-rose-500/20 px-3 py-2 text-xs font-medium text-rose-200"
-                >
-                  {dict().chat.stop}
-                </button>
-              </Show>
+              />
             </form>
             <p class="mt-1.5 text-center text-[10px] text-white/35">
               {dict().chat.disclaimer}
@@ -309,15 +370,19 @@ export function ChatWidget(props: ChatWidgetProps) {
         </div>
       </Show>
 
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        class="ml-auto flex h-13 items-center gap-2 rounded-full bg-gradient-to-r from-accent to-cyan-neon px-4 text-sm font-semibold text-ink-950 shadow-glow transition hover:scale-105"
-        aria-label={dict().chat.bubbleLabel}
-      >
-        <MessageSquareIcon size={18} />
-        <span class="hidden sm:inline">{dict().chat.title}</span>
-      </button>
+      <div class="chat-fab-trigger-wrap">
+        <Button
+          type="button"
+          variant="gradient"
+          class="chat-fab-trigger ml-auto h-13 gap-2 rounded-full px-4 text-sm font-semibold text-ink-950"
+          onClick={() => setOpen((v) => !v)}
+          aria-label={dict().chat.bubbleLabel}
+          aria-expanded={open() ? "true" : "false"}
+        >
+          <MessageSquareIcon class="chat-fab-icon" size={18} />
+          <span class="hidden sm:inline">{dict().chat.title}</span>
+        </Button>
+      </div>
     </div>
   )
 }

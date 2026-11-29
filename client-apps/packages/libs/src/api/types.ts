@@ -29,6 +29,7 @@ export interface ProjectTx {
   name: string
   tagline: string
   description: string
+  impact?: string
 }
 
 export interface SkillGroupTx {
@@ -80,6 +81,7 @@ export interface ProjectView {
   name: string
   tagline: string
   description: string
+  impact?: string
 }
 
 export interface EducationView {

@@ -5,7 +5,7 @@ export function CaseStudy() {
   const { dict } = useFrontendI18n()
 
   return (
-    <section class="py-20 sm:py-28">
+    <section class="section-block scroll-mt-0">
       <div class="container-x">
         <div
           class="glass relative overflow-hidden rounded-3xl p-6 sm:p-10"
@@ -22,7 +22,7 @@ export function CaseStudy() {
               {dict().caseStudy.description}
             </p>
 
-            <div class="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
               <For each={dict().caseStudy.metrics}>
                 {(metric, i) => (
                   <div
@@ -39,7 +39,7 @@ export function CaseStudy() {
               </For>
             </div>
 
-            <div class="mt-8 rounded-2xl border border-white/10 bg-white/[0.02] p-6">
+            <div class="mt-6 rounded-2xl border border-white/10 bg-white/[0.02] p-6">
               <h3 class="font-display text-lg font-semibold text-white">
                 {dict().caseStudy.overviewTitle}
               </h3>

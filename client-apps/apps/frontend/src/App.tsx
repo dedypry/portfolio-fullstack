@@ -6,6 +6,7 @@ import {
   useRouter,
   type PortfolioResponse,
 } from "@repo/libs"
+import { Toaster } from "@repo/ui"
 import { CommandPalette } from "./components/CommandPalette.tsx"
 import { ScrollProgress } from "./components/ScrollProgress.tsx"
 import { ThemeProvider } from "./context/ThemeContext.tsx"
@@ -140,6 +141,7 @@ export default function App() {
   return (
     <ThemeProvider>
       <FrontendI18nProvider>
+        <Toaster />
         <RouterProvider>
           <FrontendRoutes />
         </RouterProvider>

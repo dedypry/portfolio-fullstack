@@ -1,9 +1,28 @@
 import type { JSX } from "@solidjs/web"
-import { For, Show, createSignal, type ParentComponent } from "solid-js"
+import {
+  For,
+  Show,
+  createEffect,
+  createSignal,
+  type ParentComponent,
+} from "solid-js"
 import { resolveAssetUrl, type AiFieldType, type Language } from "@repo/libs"
-import { Badge, Button, Dropzone, TextInput } from "@repo/ui"
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Dropzone,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TextInput,
+} from "@repo/ui"
 import { getErrorMessage, requestAiAssist, uploadAdminImage } from "../lib/api.ts"
-import { PlusIcon, SparklesIcon, TrashIcon } from "./Icons.tsx"
+import { PlusIcon, SparklesIcon, SpinnerIcon, TrashIcon } from "./Icons.tsx"
 
 export function PageHeader(props: {
   title: string
@@ -33,22 +52,26 @@ export const FormCard: ParentComponent<{
   actions?: JSX.Element
 }> = (props) => {
   return (
-    <section class="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+    <Card class="border-white/10 bg-white/[0.03] p-0 ring-white/10">
       <Show when={props.title || props.actions}>
-        <div class="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
+        <CardHeader class="flex flex-row flex-wrap items-start justify-between gap-3 border-b border-white/10 px-6 py-5">
           <div>
             <Show when={props.title}>
-              <h2 class="text-base font-semibold text-white">{props.title}</h2>
+              <CardTitle class="text-base font-semibold text-white">
+                {props.title}
+              </CardTitle>
             </Show>
             <Show when={props.description}>
-              <p class="mt-0.5 text-xs text-slate-400">{props.description}</p>
+              <CardDescription class="mt-0.5 text-xs text-slate-400">
+                {props.description}
+              </CardDescription>
             </Show>
           </div>
           {props.actions}
-        </div>
+        </CardHeader>
       </Show>
-      <div class="space-y-4">{props.children}</div>
-    </section>
+      <CardContent class="space-y-4 px-6 py-5">{props.children}</CardContent>
+    </Card>
   )
 }
 
@@ -56,11 +79,17 @@ export const FormField: ParentComponent<{
   label: string
   hint?: string
   actions?: JSX.Element
+  labelBusy?: boolean
 }> = (props) => {
   return (
     <div>
       <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-        <label class="text-xs font-medium text-slate-300">{props.label}</label>
+        <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300">
+          <Show when={props.labelBusy}>
+            <SpinnerIcon size={12} class="text-cyan-400" />
+          </Show>
+          {props.label}
+        </label>
         {props.actions}
       </div>
       {props.children}
@@ -76,32 +105,16 @@ export function LocaleTabs(props: {
   onChange: (lang: Language) => void
 }) {
   return (
-    <div class="inline-flex rounded-xl border border-white/10 bg-slate-900 p-1">
-      <button
-        type="button"
-        onClick={() => props.onChange("en")}
-        class={[
-          "rounded-lg px-3 py-1 text-xs font-semibold transition",
-          props.active === "en"
-            ? "bg-indigo-500 text-white"
-            : "text-slate-400 hover:text-white",
-        ]}
-      >
-        English (EN)
-      </button>
-      <button
-        type="button"
-        onClick={() => props.onChange("id")}
-        class={[
-          "rounded-lg px-3 py-1 text-xs font-semibold transition",
-          props.active === "id"
-            ? "bg-indigo-500 text-white"
-            : "text-slate-400 hover:text-white",
-        ]}
-      >
-        Indonesia (ID)
-      </button>
-    </div>
+    <Tabs
+      value={props.active}
+      onValueChange={(value) => props.onChange(value as Language)}
+      class="gap-0"
+    >
+      <TabsList>
+        <TabsTrigger value="en">English (EN)</TabsTrigger>
+        <TabsTrigger value="id">Indonesia (ID)</TabsTrigger>
+      </TabsList>
+    </Tabs>
   )
 }
 
@@ -129,15 +142,18 @@ export function TagInput(props: {
             {(tag, i) => (
               <Badge round class="gap-1.5 px-3 py-1 font-normal">
                 {tag}
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  class="h-auto min-h-0 p-0 text-indigo-300 hover:bg-transparent hover:text-white"
                   onClick={() =>
                     props.onChange(props.values.filter((_, idx) => idx !== i()))
                   }
-                  class="text-indigo-300 transition hover:text-white"
+                  aria-label={`Remove ${tag}`}
                 >
                   ×
-                </button>
+                </Button>
               </Badge>
             )}
           </For>
@@ -272,6 +288,7 @@ export function AiAssistBar(props: {
   otherValue?: string
   context?: () => Record<string, string | string[] | undefined>
   onResult: (text: string) => void
+  onStreaming?: (active: boolean) => void
 }) {
   const [busy, setBusy] = createSignal<string | null>(null)
   const [error, setError] = createSignal<string | null>(null)
@@ -281,23 +298,32 @@ export function AiAssistBar(props: {
   const runAction = async (mode: "improve" | "generate" | "translate") => {
     setBusy(mode)
     setError(null)
+    props.onStreaming?.(true)
     try {
+      const streamLive = (acc: string) => props.onResult(acc)
+      const assistOpts = { onProgress: streamLive }
       let result = ""
       if (mode === "improve") {
         if (!props.value.trim()) throw new Error("Enter text first to improve.")
-        result = await requestAiAssist({
-          action: "improve",
-          text: props.value,
-          lang: props.lang,
-          fieldType: props.fieldType,
-        })
+        result = await requestAiAssist(
+          {
+            action: "improve",
+            text: props.value,
+            lang: props.lang,
+            fieldType: props.fieldType,
+          },
+          assistOpts
+        )
       } else if (mode === "generate") {
-        result = await requestAiAssist({
-          action: "generate",
-          fieldType: props.fieldType,
-          lang: props.lang,
-          context: props.context?.(),
-        })
+        result = await requestAiAssist(
+          {
+            action: "generate",
+            fieldType: props.fieldType,
+            lang: props.lang,
+            context: props.context?.(),
+          },
+          assistOpts
+        )
       } else {
         const source = props.otherValue?.trim()
         if (!source) {
@@ -305,52 +331,70 @@ export function AiAssistBar(props: {
             `Fill in ${otherLang().toUpperCase()} text first to translate.`
           )
         }
-        result = await requestAiAssist({
-          action: "translate",
-          text: source,
-          fromLang: otherLang(),
-          toLang: props.lang,
-          fieldType: props.fieldType,
-        })
+        result = await requestAiAssist(
+          {
+            action: "translate",
+            text: source,
+            fromLang: otherLang(),
+            toLang: props.lang,
+            fieldType: props.fieldType,
+          },
+          assistOpts
+        )
       }
       props.onResult(result)
     } catch (err) {
       setError(getErrorMessage(err, "AI assist failed"))
     } finally {
+      props.onStreaming?.(false)
       setBusy(null)
     }
   }
 
   return (
     <div class="flex flex-wrap items-center gap-1.5">
-      <button
+      <Button
         type="button"
+        size="xs"
         disabled={busy() !== null}
         onClick={() => void runAction("improve")}
-        class="inline-flex items-center gap-1 rounded-lg border border-indigo-400/30 bg-indigo-500/10 px-2 py-1 text-[11px] font-medium text-indigo-300 hover:bg-indigo-500/20 disabled:opacity-50"
+        class="border-indigo-400/30 bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20"
       >
-        <SparklesIcon size={11} />
+        <Show
+          when={busy() === "improve"}
+          fallback={<SparklesIcon size={11} />}
+        >
+          <SpinnerIcon size={11} />
+        </Show>
         {busy() === "improve" ? "Improving…" : "Improve"}
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
+        size="xs"
         disabled={busy() !== null}
         onClick={() => void runAction("generate")}
-        class="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2 py-1 text-[11px] font-medium text-cyan-300 hover:bg-cyan-500/20 disabled:opacity-50"
+        class="border-cyan-400/30 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20"
       >
+        <Show when={busy() === "generate"}>
+          <SpinnerIcon size={11} />
+        </Show>
         {busy() === "generate" ? "Generating…" : "Generate"}
-      </button>
+      </Button>
       <Show when={props.otherValue !== undefined}>
-        <button
+        <Button
           type="button"
+          size="xs"
           disabled={busy() !== null}
           onClick={() => void runAction("translate")}
-          class="inline-flex items-center gap-1 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
+          class="border-emerald-400/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
         >
+          <Show when={busy() === "translate"}>
+            <SpinnerIcon size={11} />
+          </Show>
           {busy() === "translate"
             ? "Translating…"
             : `From ${otherLang().toUpperCase()}`}
-        </button>
+        </Button>
       </Show>
       <Show when={error()}>
         {(err) => <span class="text-[11px] text-rose-400">{err()}</span>}
@@ -362,10 +406,30 @@ export function AiAssistBar(props: {
 export function RichEditor(props: {
   value: string
   onChange: (html: string) => void
+  streaming?: boolean
 }) {
   const [preview, setPreview] = createSignal(false)
   const [uploading, setUploading] = createSignal(false)
   let textareaRef: HTMLTextAreaElement | undefined
+
+  createEffect(
+    () => ({
+      html: props.value,
+      streaming: props.streaming,
+      isPreview: preview(),
+    }),
+    ({ html, streaming, isPreview }) => {
+      const el = textareaRef
+      if (!el || isPreview) return
+      if (el.value === html) return
+      const stickToBottom =
+        streaming || el.scrollHeight - el.scrollTop - el.clientHeight < 48
+      el.value = html
+      if (stickToBottom) {
+        el.scrollTop = el.scrollHeight
+      }
+    }
+  )
 
   const wrapSelection = (before: string, after: string, placeholder: string) => {
     const el = textareaRef
@@ -400,66 +464,77 @@ export function RichEditor(props: {
     <div class="overflow-hidden rounded-xl border border-white/10 bg-slate-900/80">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-slate-900 px-3 py-2">
         <div class="flex flex-wrap items-center gap-1">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={() => wrapSelection("<h2>", "</h2>\n", "Heading")}
-            class="rounded-lg px-2 py-1 text-xs font-medium text-slate-300 hover:bg-white/10"
           >
             H2
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={() => wrapSelection("<h3>", "</h3>\n", "Subheading")}
-            class="rounded-lg px-2 py-1 text-xs font-medium text-slate-300 hover:bg-white/10"
           >
             H3
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={() => wrapSelection("<p>", "</p>\n", "Paragraph")}
-            class="rounded-lg px-2 py-1 text-xs font-medium text-slate-300 hover:bg-white/10"
           >
             P
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
+            class="font-bold"
             onClick={() => wrapSelection("<strong>", "</strong>", "bold text")}
-            class="rounded-lg px-2 py-1 text-xs font-bold text-slate-300 hover:bg-white/10"
           >
             B
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
+            class="italic"
             onClick={() => wrapSelection("<em>", "</em>", "italic")}
-            class="rounded-lg px-2 py-1 text-xs italic text-slate-300 hover:bg-white/10"
           >
             I
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
+            class="font-mono"
             onClick={() => wrapSelection("<code>", "</code>", "code")}
-            class="rounded-lg px-2 py-1 font-mono text-xs text-slate-300 hover:bg-white/10"
           >
             &lt;/&gt;
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={() =>
               wrapSelection("<ul>\n  <li>", "</li>\n</ul>\n", "List item")
             }
-            class="rounded-lg px-2 py-1 text-xs text-slate-300 hover:bg-white/10"
           >
             List
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={() =>
               wrapSelection('<a href="https://" target="_blank">', "</a>", "link")
             }
-            class="rounded-lg px-2 py-1 text-xs text-slate-300 hover:bg-white/10"
           >
             Link
-          </button>
+          </Button>
           <label class="cursor-pointer rounded-lg px-2 py-1 text-xs text-slate-300 hover:bg-white/10">
             {uploading() ? "Uploading…" : "Image"}
             <input
@@ -472,13 +547,15 @@ export function RichEditor(props: {
           </label>
         </div>
 
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="xs"
           onClick={() => setPreview((v) => !v)}
-          class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 hover:bg-white/10"
+          class="border-white/10 bg-white/5 text-slate-300"
         >
           {preview() ? "Edit HTML" : "Preview"}
-        </button>
+        </Button>
       </div>
 
       <Show

@@ -5,8 +5,9 @@ import {
   SESSION_COOKIE,
   SESSION_COOKIE_OPTIONS,
 } from "../../plugins/jwt";
+import { authGuard } from "../../plugins/authGuard";
 import { parseInput } from "../../utils/errors";
-import { loginSchema } from "./model";
+import { changePasswordSchema, loginSchema } from "./model";
 import { AuthService } from "./service";
 
 export const authModule = new Elysia({ prefix: "/auth" })
@@ -37,4 +38,10 @@ export const authModule = new Elysia({ prefix: "/auth" })
       return { error: "Unauthorized" };
     }
     return { user };
+  })
+  .use(authGuard)
+  .post("/change-password", async ({ body, adminUser }) => {
+    const input = parseInput(changePasswordSchema, body);
+    await AuthService.changePassword(adminUser.id, input);
+    return { ok: true };
   });

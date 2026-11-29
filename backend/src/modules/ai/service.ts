@@ -1,5 +1,9 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
 import { ServiceError } from "../../utils/errors";
+import {
+  chatCompletionPlainStream,
+  chatCompletionText,
+  getOpenAiConfig,
+} from "../../utils/openaiCompat";
 import type { Language } from "../../utils/translations";
 import type { AiAssistInput, FieldType, ModerationVerdict } from "./model";
 
@@ -16,7 +20,7 @@ const FIELD_GUIDE: Record<FieldType, string> = {
     "2–3 sentences describing what the project is, who it's for, and what makes it interesting. No bullet points.",
   "blog.title": "A blog post title. Concise, specific, max ~70 chars.",
   "blog.excerpt":
-    "A 1–2 sentence summary that hooks the reader. ~140–180 chars.",
+    "Exactly 1–2 complete sentences summarizing the post. Under 180 characters total. Write the sentences only.",
   "blog.content":
     "A blog post body in clean HTML. Use <h2>/<h3>, <p>, <ul>, <li>, <code>. No <script>.",
   "experience.role":
@@ -112,37 +116,132 @@ const REPLY_PROMPT = (
     "Reply:",
   ].join("\n");
 
+const OUTPUT_RULES =
+  "Never output character counts, labels, alternatives, or reasoning. Never write phrases like 'Let's check', 'variant', or 'Output:'. Deliver only the final field text.";
+
+/** Strip model meta-commentary that leaks into short fields. */
+function sanitizeAiOutput(text: string, fieldType: FieldType): string {
+  let out = text
+    .replace(/^```(?:html|md|markdown|text)?\n?/i, "")
+    .replace(/\n?```$/i, "")
+    .trim();
+
+  const isLongForm = fieldType === "blog.content";
+
+  if (!isLongForm) {
+    const metaLine =
+      /^(let'?s\b|here'?s\b|note:|output:|variant|try\b|option\b|\d+\s*chars?\.?$|character count)/i;
+    const kept = out
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0 && !metaLine.test(line));
+
+    if (kept.length > 0) {
+      out = kept.join(" ").replace(/\s+/g, " ").trim();
+    }
+
+    const quoted = out.match(/[“"]([^”"]{12,})[”"]/);
+    if (quoted?.[1] && out.length < quoted[1].length + 40) {
+      out = quoted[1].trim();
+    }
+  }
+
+  out = out.replace(/^["'`]+|["'`]+$/g, "").trim();
+  if (!isLongForm) {
+    out = out.replace(/\s+/g, " ");
+  }
+  return out;
+}
+
 export abstract class AiService {
   static getModelName(): string {
-    return process.env.GEMINI_MODEL || "gemini-3.8-flash";
+    return getOpenAiConfig().model;
   }
 
-  private static getClient(): GoogleGenerativeAI {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      throw new ServiceError(
-        500,
-        "GEMINI_API_KEY is not configured. Add it to backend/.env."
-      );
+  private static maxTokensForField(fieldType: FieldType): number {
+    return fieldType === "blog.content" ? 4000 : 700;
+  }
+
+  private static buildAssistRequest(input: AiAssistInput): {
+    prompt: string;
+    temperature: number;
+    max_tokens: number;
+    fieldType: FieldType;
+  } {
+    switch (input.action) {
+      case "improve":
+        return {
+          fieldType: input.fieldType,
+          temperature: 0.4,
+          max_tokens: this.maxTokensForField(input.fieldType),
+          prompt: [
+            "You are a senior copy editor for a software engineer's portfolio.",
+            `Improve the following ${input.fieldType} written in ${LANG_LABEL[input.lang]}.`,
+            "Constraints:",
+            `- ${FIELD_GUIDE[input.fieldType]}`,
+            "- Keep the original meaning and any specific facts unchanged.",
+            "- Match the existing tone (confident, professional, no hype).",
+            "- Output ONLY the improved text. No preface, no quotes, no markdown fences, no explanation.",
+            `- ${OUTPUT_RULES}`,
+            "",
+            "Original:",
+            input.text,
+          ].join("\n"),
+        };
+      case "generate": {
+        const ctxLines = Object.entries(input.context ?? {})
+          .filter(([, v]) => v && (Array.isArray(v) ? v.length : true))
+          .map(([k, v]) => `- ${k}: ${Array.isArray(v) ? v.join(", ") : v}`)
+          .join("\n");
+        return {
+          fieldType: input.fieldType,
+          temperature: 0.5,
+          max_tokens: this.maxTokensForField(input.fieldType),
+          prompt: [
+            "You are a senior copywriter for a software engineer's portfolio.",
+            `Write the ${input.fieldType} field in ${LANG_LABEL[input.lang]} based on the context below.`,
+            "Constraints:",
+            `- ${FIELD_GUIDE[input.fieldType]}`,
+            '- Be specific. Avoid generic marketing language ("revolutionary", "cutting-edge").',
+            "- Output ONLY the generated text. No preface, no quotes, no markdown fences.",
+            `- ${OUTPUT_RULES}`,
+            "",
+            "Context:",
+            ctxLines || "(none)",
+          ].join("\n"),
+        };
+      }
+      case "translate":
+        return {
+          fieldType: input.fieldType,
+          temperature: 0.25,
+          max_tokens: this.maxTokensForField(input.fieldType),
+          prompt: [
+            "You are a professional translator working on a software engineer's portfolio website.",
+            `Translate the following ${input.fieldType} from ${LANG_LABEL[input.fromLang]} to ${LANG_LABEL[input.toLang]}.`,
+            "Constraints:",
+            `- ${FIELD_GUIDE[input.fieldType]}`,
+            '- Preserve technical terms ("backend", "API", framework names) — do not over-translate.',
+            "- Match the original tone and length.",
+            "- Output ONLY the translation. No preface, no notes, no markdown fences, no quotes.",
+            `- ${OUTPUT_RULES}`,
+            "",
+            `Source (${LANG_LABEL[input.fromLang]}):`,
+            input.text,
+          ].join("\n"),
+        };
     }
-    return new GoogleGenerativeAI(apiKey);
   }
 
-  private static async callGemini(
+  private static async callLlm(
     prompt: string,
     opts: { temperature?: number; maxOutputTokens?: number } = {}
   ): Promise<string> {
-    const model = this.getClient().getGenerativeModel({
-      model: this.getModelName(),
-      generationConfig: {
-        temperature: opts.temperature ?? 0.4,
-        topP: 0.9,
-        maxOutputTokens: opts.maxOutputTokens ?? 600,
-      },
+    const text = await chatCompletionText({
+      messages: [{ role: "user", content: prompt }],
+      temperature: opts.temperature ?? 0.4,
+      max_tokens: opts.maxOutputTokens ?? 600,
     });
-
-    const result = await model.generateContent(prompt);
-    const text = result.response.text().trim();
 
     return text
       .replace(/^```(?:html|md|markdown|text)?\n?/i, "")
@@ -151,105 +250,40 @@ export abstract class AiService {
       .trim();
   }
 
-  static improveText(args: {
-    text: string;
-    lang: Language;
-    fieldType: FieldType;
-  }): Promise<string> {
-    const prompt = [
-      "You are a senior copy editor for a software engineer's portfolio.",
-      `Improve the following ${args.fieldType} written in ${LANG_LABEL[args.lang]}.`,
-      "Constraints:",
-      `- ${FIELD_GUIDE[args.fieldType]}`,
-      "- Keep the original meaning and any specific facts unchanged.",
-      "- Match the existing tone (confident, professional, no hype).",
-      "- Output ONLY the improved text. No preface, no quotes, no markdown fences, no explanation.",
-      "",
-      "Original:",
-      args.text,
-    ].join("\n");
+  static streamAssist(input: AiAssistInput): Response {
+    if (input.action === "translate" && input.fromLang === input.toLang) {
+      throw new ServiceError(400, "Source and target language are the same.");
+    }
 
-    return this.callGemini(prompt, {
-      temperature: 0.4,
-      maxOutputTokens: args.fieldType === "blog.content" ? 4000 : 700,
+    const { prompt, temperature, max_tokens } = this.buildAssistRequest(input);
+    const stream = chatCompletionPlainStream({
+      messages: [{ role: "user", content: prompt }],
+      temperature,
+      max_tokens,
     });
-  }
 
-  static generateField(args: {
-    fieldType: FieldType;
-    lang: Language;
-    context: Record<string, string | string[] | undefined>;
-  }): Promise<string> {
-    const ctxLines = Object.entries(args.context)
-      .filter(([, v]) => v && (Array.isArray(v) ? v.length : true))
-      .map(([k, v]) => `- ${k}: ${Array.isArray(v) ? v.join(", ") : v}`)
-      .join("\n");
-
-    const prompt = [
-      "You are a senior copywriter for a software engineer's portfolio.",
-      `Write the ${args.fieldType} field in ${LANG_LABEL[args.lang]} based on the context below.`,
-      "Constraints:",
-      `- ${FIELD_GUIDE[args.fieldType]}`,
-      '- Be specific. Avoid generic marketing language ("revolutionary", "cutting-edge").',
-      "- Output ONLY the generated text. No preface, no quotes, no markdown fences.",
-      "",
-      "Context:",
-      ctxLines || "(none)",
-    ].join("\n");
-
-    return this.callGemini(prompt, {
-      temperature: 0.6,
-      maxOutputTokens: args.fieldType === "blog.content" ? 4000 : 700,
-    });
-  }
-
-  static async translateText(args: {
-    text: string;
-    fromLang: Language;
-    toLang: Language;
-    fieldType: FieldType;
-  }): Promise<string> {
-    if (args.fromLang === args.toLang) return args.text;
-
-    const prompt = [
-      "You are a professional translator working on a software engineer's portfolio website.",
-      `Translate the following ${args.fieldType} from ${LANG_LABEL[args.fromLang]} to ${LANG_LABEL[args.toLang]}.`,
-      "Constraints:",
-      `- ${FIELD_GUIDE[args.fieldType]}`,
-      '- Preserve technical terms ("backend", "API", framework names) — do not over-translate.',
-      "- Match the original tone and length.",
-      "- Output ONLY the translation. No preface, no notes, no markdown fences, no quotes.",
-      "",
-      `Source (${LANG_LABEL[args.fromLang]}):`,
-      args.text,
-    ].join("\n");
-
-    return this.callGemini(prompt, {
-      temperature: 0.3,
-      maxOutputTokens: args.fieldType === "blog.content" ? 4000 : 700,
+    return new Response(stream, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        "X-Accel-Buffering": "no",
+      },
     });
   }
 
   static async assist(input: AiAssistInput): Promise<string> {
-    let result: string;
-    switch (input.action) {
-      case "improve":
-        result = await this.improveText(input);
-        break;
-      case "translate":
-        result = await this.translateText(input);
-        break;
-      case "generate":
-        result = await this.generateField({
-          fieldType: input.fieldType,
-          lang: input.lang,
-          context: (input.context ?? {}) as Record<
-            string,
-            string | string[] | undefined
-          >,
-        });
-        break;
+    if (input.action === "translate" && input.fromLang === input.toLang) {
+      return input.text;
     }
+
+    const { prompt, temperature, max_tokens, fieldType } =
+      this.buildAssistRequest(input);
+    const raw = await this.callLlm(prompt, {
+      temperature,
+      maxOutputTokens: max_tokens,
+    });
+    const result = sanitizeAiOutput(raw, fieldType);
 
     if (!result.trim()) {
       throw new ServiceError(502, "AI returned an empty response. Try again.");
@@ -262,21 +296,11 @@ export abstract class AiService {
     lang: Language
   ): Promise<ModerationVerdict> {
     try {
-      const model = this.getClient().getGenerativeModel({
-        model: this.getModelName(),
+      const raw = await chatCompletionText({
+        messages: [{ role: "user", content: MODERATION_PROMPT(text, lang) }],
+        temperature: 0.1,
+        max_tokens: 200,
       });
-      const result = await model.generateContent({
-        contents: [
-          { role: "user", parts: [{ text: MODERATION_PROMPT(text, lang) }] },
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 200,
-          responseMimeType: "application/json",
-        },
-      });
-
-      const raw = result.response.text().trim();
       const cleaned = raw
         .replace(/^```(?:json)?\n?/i, "")
         .replace(/\n?```$/i, "")
@@ -336,24 +360,16 @@ export abstract class AiService {
     lang: Language;
   }): Promise<string | null> {
     try {
-      const model = this.getClient().getGenerativeModel({
-        model: this.getModelName(),
-      });
-      const result = await model.generateContent({
-        contents: [
+      const text = await chatCompletionText({
+        messages: [
           {
             role: "user",
-            parts: [{ text: REPLY_PROMPT(args.blog, args.comment, args.lang) }],
+            content: REPLY_PROMPT(args.blog, args.comment, args.lang),
           },
         ],
-        generationConfig: {
-          temperature: 0.75,
-          topP: 0.95,
-          maxOutputTokens: 300,
-        },
+        temperature: 0.75,
+        max_tokens: 300,
       });
-
-      const text = result.response.text().trim();
       const clean = text
         .replace(/^```(?:text|md|markdown)?\n?/i, "")
         .replace(/\n?```$/i, "")

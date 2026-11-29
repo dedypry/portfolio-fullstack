@@ -1,5 +1,7 @@
 import { For, Show, createSignal, onSettled } from "solid-js"
-import { Link, type AdminDashboardStats } from "@repo/libs"
+import { type AdminDashboardStats } from "@repo/libs"
+import { Skeleton } from "@repo/ui"
+import { LinkButton } from "../../components/AdminUi.tsx"
 import { PageHeader } from "../../components/FormPrimitives.tsx"
 import {
   ArrowRightIcon,
@@ -119,9 +121,9 @@ export function DashboardPage() {
         when={!loading()}
         fallback={
           <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div class="h-40 animate-pulse rounded-2xl border border-white/10 bg-white/5" />
-            <div class="h-40 animate-pulse rounded-2xl border border-white/10 bg-white/5" />
-            <div class="h-40 animate-pulse rounded-2xl border border-white/10 bg-white/5" />
+            <Skeleton class="h-40 w-full rounded-2xl" />
+            <Skeleton class="h-40 w-full rounded-2xl" />
+            <Skeleton class="h-40 w-full rounded-2xl" />
           </div>
         }
       >
@@ -130,9 +132,10 @@ export function DashboardPage() {
             {(tile) => {
               const IconComp = tile.icon
               return (
-                <Link
+                <LinkButton
                   href={tile.href}
-                  class="group relative overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-5 transition hover:border-white/20 hover:bg-white/10"
+                  variant="ghost"
+                  class="group relative h-auto w-full overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-5 text-left transition hover:border-white/20 hover:bg-white/10"
                 >
                   <div
                     class={`absolute -top-6 -right-6 h-20 w-20 rounded-full bg-gradient-to-br ${tile.color} opacity-20 blur-2xl transition group-hover:opacity-40`}
@@ -162,7 +165,7 @@ export function DashboardPage() {
                       class="transition group-hover:translate-x-0.5"
                     />
                   </div>
-                </Link>
+                </LinkButton>
               )
             }}
           </For>

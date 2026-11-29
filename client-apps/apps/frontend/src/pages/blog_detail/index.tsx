@@ -12,7 +12,16 @@ import {
   type PortfolioResponse,
   type SubmitHandler,
 } from "@repo/libs"
-import { Alert, AlertDescription, TextArea, TextInput } from "@repo/ui"
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Card,
+  CardContent,
+  TextArea,
+  TextInput,
+  notify,
+} from "@repo/ui"
 import { Footer } from "../../components/Footer.tsx"
 import {
   ArrowLeftIcon,
@@ -256,6 +265,7 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
         lang: locale(),
       })
       setCommentNotice(res.message)
+      notify(res.message)
       setValue(commentForm, "body", "")
       setReplyTo(null)
     } catch (err) {
@@ -448,9 +458,11 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
                     {dict().blog.discussion} ({article().commentCount})
                   </h2>
 
+                  <Card class="glass mt-6 rounded-3xl border-white/10 bg-white/[0.04] p-2 ring-white/10">
+                  <CardContent class="space-y-4 p-4 sm:p-6">
                   <Form
                     onSubmit={handleCommentSubmit}
-                    class="glass mt-6 space-y-4 rounded-3xl p-6"
+                    class="space-y-4"
                   >
                     <div class="flex items-center justify-between gap-2">
                       <h3 class="text-sm font-semibold text-white">
@@ -469,13 +481,15 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
                         </Show>
                       </h3>
                       <Show when={replyTo()}>
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="xs"
+                          class="text-white/55 hover:text-white"
                           onClick={() => setReplyTo(null)}
-                          class="text-xs text-white/55 hover:text-white"
                         >
                           {dict().blog.cancelReply}
-                        </button>
+                        </Button>
                       </Show>
                     </div>
 
@@ -557,16 +571,18 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
                       )}
                     </Show>
 
-                    <button
+                    <Button
                       type="submit"
+                      variant="gradient"
                       disabled={commentForm.submitting}
-                      class="btn-primary disabled:opacity-60"
                     >
                       {commentForm.submitting
                         ? dict().blog.posting
                         : dict().blog.postComment}
-                    </button>
+                    </Button>
                   </Form>
+                  </CardContent>
+                  </Card>
 
                   <div class="mt-8 space-y-4">
                     <Show

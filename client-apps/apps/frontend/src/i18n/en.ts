@@ -27,8 +27,8 @@ export const frontendEn = {
     statusOpen: "Open for new opportunities",
     statusBusy: "Currently engaged",
     greeting: "Hi, I'm",
-    headlineLine1: "I build software",
-    headlineHighlight: "that ships.",
+    headlineLine1: "I design & build high-performance",
+    headlineHighlight: "e-commerce systems ready for production.",
     primaryCta: "Let's build something",
     seeWork: "See my work",
     portraitNowLabel: "Currently",
@@ -48,7 +48,7 @@ export const frontendEn = {
     eyebrow: "About",
     title: "A pragmatic engineer who leads from the keyboard.",
     description:
-      "I lead engineering teams that ship fast without breaking things. From e-commerce platforms serving thousands of users to internal tools that quietly save hundreds of work-hours, I focus on the details that compound — readable code, thoughtful architecture, and humans who feel respected by the software they touch.",
+      "More than writing code, I connect business needs with the right technology — from curating database architecture to making checkout flows feel instant.",
     items: [
       {
         title: "Architecture that scales with the team",
@@ -89,6 +89,7 @@ export const frontendEn = {
     },
     visitProject: "Visit project",
     featured: "Featured",
+    impactLabel: "Impact",
   },
   skills: {
     eyebrow: "Toolkit",
@@ -267,7 +268,7 @@ export const frontendEn = {
     stop: "Stop",
     reset: "Start over",
     typing: "Thinking…",
-    poweredBy: "Powered by Gemini",
+    poweredBy: "Powered by AI",
     disclaimer: "AI responses may be inaccurate — verify important details.",
     errorGeneric:
       "Something went wrong while reaching the AI. Please try again in a moment.",

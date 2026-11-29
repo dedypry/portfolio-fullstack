@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "../../node_modules/.tmp/ui.tsbuildinfo",
+    "types": ["vite/client"],
+    "paths": {
+      "@repo/ui/lib/*": ["./src/lib/*"]
+    }
+  },
+  "include": ["src"]
+}
