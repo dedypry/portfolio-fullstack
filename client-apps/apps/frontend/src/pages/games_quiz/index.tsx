@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onCleanup } from "solid-js"
+import { For, Show, createSignal, onCleanup, onSettled } from "solid-js"
 import { Link, type PortfolioResponse } from "@repo/libs"
 import { Footer } from "../../components/Footer.tsx"
 import { Navigation } from "../../components/Navigation.tsx"
@@ -129,6 +129,20 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
   onCleanup(() => {
     if (timerInterval) clearInterval(timerInterval)
     if (wsClient) wsClient.close()
+  })
+
+  onSettled(() => {
+    try {
+      const params = new URLSearchParams(window.location.search)
+      const roomParam = params.get("room")
+      if (roomParam) {
+        setMode("multiplayer")
+        setInputRoom(roomParam)
+        joinQuizRoom(roomParam)
+      }
+    } catch {
+      // fallback
+    }
   })
 
   // Start Kuis Session from Database API
@@ -277,6 +291,15 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
     if (!codeToJoin.trim()) return
     const cleanCode = codeToJoin.trim().toLowerCase()
     setRoomCode(cleanCode)
+
+    // Update query param ?room=cleanCode in browser URL without full reload
+    try {
+      const urlObj = new URL(window.location.href)
+      urlObj.searchParams.set("room", cleanCode)
+      window.history.pushState({}, "", urlObj.toString())
+    } catch {
+      // fallback
+    }
 
     if (wsClient) wsClient.close()
 
@@ -535,9 +558,22 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
                   ⏱️ {timeLeft()}s
                 </span>
                 <Show when={mode() === "multiplayer" && isOnlineConnected()}>
-                  <span class="rounded-full bg-emerald-500/20 border border-emerald-400/30 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                    🟢 Room: {roomCode()}
-                  </span>
+                  <div class="flex items-center gap-2">
+                    <span class="rounded-full bg-emerald-500/20 border border-emerald-400/30 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                      🟢 Room: {roomCode()}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const link = `${window.location.origin}/games/quiz?room=${roomCode()}`
+                        navigator.clipboard.writeText(link)
+                        alert(locale() === "id" ? "Link room kuis disalin! Bagikan ke lawan." : "Quiz room link copied! Share with opponent.")
+                      }}
+                      class="rounded-lg bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5 font-semibold text-emerald-300 text-[10px] hover:bg-emerald-500/30 transition"
+                    >
+                      🔗 {locale() === "id" ? "Salin Link" : "Copy Link"}
+                    </button>
+                  </div>
                 </Show>
                 <Show when={mode() === "vs_bot"}>
                   <span class="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 text-[10px] font-bold text-indigo-300">
