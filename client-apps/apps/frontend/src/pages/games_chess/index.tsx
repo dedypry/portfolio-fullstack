@@ -65,10 +65,20 @@ function playSound(type: "move" | "capture" | "check" | "gameover") {
   }
 }
 
-// Chess Piece Unicode Symbols
-const PIECE_SYMBOLS: Record<string, string> = {
-  wK: "♔", wQ: "♕", wR: "♖", wB: "♗", wN: "♘", wP: "♙",
-  bK: "♚", bQ: "♛", bR: "♜", bB: "♝", bN: "♞", bP: "♟",
+// Chess Piece SVG Image URLs (Standard Lichess / Wikipedia C45 Set)
+const PIECE_SVG: Record<string, string> = {
+  wP: "https://upload.wikimedia.org/wikipedia/commons/4/45/Chess_plt45.svg",
+  wN: "https://upload.wikimedia.org/wikipedia/commons/7/70/Chess_nlt45.svg",
+  wB: "https://upload.wikimedia.org/wikipedia/commons/b/b1/Chess_blt45.svg",
+  wR: "https://upload.wikimedia.org/wikipedia/commons/5/5c/Chess_rlt45.svg",
+  wQ: "https://upload.wikimedia.org/wikipedia/commons/1/15/Chess_qlt45.svg",
+  wK: "https://upload.wikimedia.org/wikipedia/commons/4/42/Chess_klt45.svg",
+  bP: "https://upload.wikimedia.org/wikipedia/commons/c/c7/Chess_pdt45.svg",
+  bN: "https://upload.wikimedia.org/wikipedia/commons/e/ef/Chess_ndt45.svg",
+  bB: "https://upload.wikimedia.org/wikipedia/commons/9/98/Chess_bdt45.svg",
+  bR: "https://upload.wikimedia.org/wikipedia/commons/f/ff/Chess_rdt45.svg",
+  bQ: "https://upload.wikimedia.org/wikipedia/commons/4/47/Chess_qdt45.svg",
+  bK: "https://upload.wikimedia.org/wikipedia/commons/f/f0/Chess_kdt45.svg",
 }
 
 // Material Evaluation weights
@@ -481,7 +491,10 @@ export function GamesChessPage(props: GamesChessPageProps) {
                         const rankIdx = r - 1
                         const isDarkSquare = (fileIdx + rankIdx) % 2 === 0
 
-                        const p = () => game.get(sq)
+                        const p = () => {
+                          fen() // Read fen signal for reactive re-render on move
+                          return game.get(sq)
+                        }
                         const isSelected = () => selectedSquare() === sq
                         const isPossible = () => possibleMoves().includes(sq)
                         const isLastMove = () =>
@@ -492,12 +505,12 @@ export function GamesChessPage(props: GamesChessPageProps) {
                             type="button"
                             onClick={() => handleSquareClick(sq)}
                             class={[
-                              "relative flex h-full w-full items-center justify-center transition-colors duration-150 cursor-pointer",
+                              "relative flex h-full w-full items-center justify-center transition-colors duration-150 cursor-pointer p-0.5 sm:p-1",
                               isDarkSquare
-                                ? "bg-slate-800/90 hover:bg-slate-700"
-                                : "bg-slate-700/40 hover:bg-slate-600/50",
-                              isSelected() ? "!bg-amber-500/40 ring-2 ring-amber-400 inset-0" : "",
-                              isLastMove() ? "bg-indigo-500/30" : "",
+                                ? "bg-[#769656] text-[#eeeed2]"
+                                : "bg-[#eeeed2] text-[#769656]",
+                              isSelected() ? "!bg-[#baca44]" : "",
+                              isLastMove() ? "!bg-[#aaa23a]/80" : "",
                             ]}
                           >
                             {/* Rank & File notation indicators */}
@@ -505,7 +518,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
                               <span
                                 class={[
                                   "absolute top-0.5 left-1 text-[9px] font-mono font-bold select-none",
-                                  isDarkSquare ? "text-slate-400" : "text-slate-500",
+                                  isDarkSquare ? "text-[#eeeed2]/80" : "text-[#769656]/80",
                                 ]}
                               >
                                 {r}
@@ -515,7 +528,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
                               <span
                                 class={[
                                   "absolute bottom-0.5 right-1 text-[9px] font-mono font-bold select-none",
-                                  isDarkSquare ? "text-slate-400" : "text-slate-500",
+                                  isDarkSquare ? "text-[#eeeed2]/80" : "text-[#769656]/80",
                                 ]}
                               >
                                 {f}
@@ -528,28 +541,24 @@ export function GamesChessPage(props: GamesChessPageProps) {
                                 class={[
                                   "pointer-events-none absolute z-20 rounded-full",
                                   p()
-                                    ? "h-full w-full ring-4 ring-emerald-400/60 bg-emerald-400/20"
-                                    : "h-3.5 w-3.5 bg-emerald-400/80 shadow-glow",
+                                    ? "h-full w-full ring-4 ring-emerald-400/80 bg-emerald-400/30"
+                                    : "h-3.5 w-3.5 bg-emerald-600/80 ring-2 ring-white/60",
                                 ]}
                               />
                             </Show>
 
-                            {/* Chess Piece Symbol */}
+                            {/* Chess Piece Image */}
                             <Show when={p()}>
                               {(pc) => {
                                 const key = `${pc().color}${pc().type.toUpperCase()}`
-                                const symbol = PIECE_SYMBOLS[key] ?? ""
+                                const svgUrl = PIECE_SVG[key] ?? ""
                                 return (
-                                  <span
-                                    class={[
-                                      "relative z-10 text-3xl sm:text-4xl lg:text-5xl font-extrabold transition-transform duration-150 hover:scale-110",
-                                      pc().color === "w"
-                                        ? "text-slate-100 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]"
-                                        : "text-slate-950 drop-shadow-[0_1px_2px_rgba(255,255,255,0.4)]",
-                                    ]}
-                                  >
-                                    {symbol}
-                                  </span>
+                                  <img
+                                    src={svgUrl}
+                                    alt={key}
+                                    draggable={false}
+                                    class="relative z-10 h-full w-full object-contain pointer-events-none drop-shadow-md transition-transform duration-150 hover:scale-105"
+                                  />
                                 )
                               }}
                             </Show>
