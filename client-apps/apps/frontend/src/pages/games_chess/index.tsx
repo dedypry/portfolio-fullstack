@@ -335,6 +335,8 @@ export function GamesChessPage(props: GamesChessPageProps) {
                 from: moveRes.from,
                 to: moveRes.to,
                 promotion: moveRes.promotion,
+                fen: game.fen(),
+                history: game.history(),
               })
             )
           }
@@ -406,24 +408,57 @@ export function GamesChessPage(props: GamesChessPageProps) {
           if (Array.isArray(data.players)) {
             setOnlinePlayers(data.players)
           }
+          if (data.fen) {
+            try {
+              game.load(data.fen)
+              updateStatus()
+            } catch {
+              // ignore
+            }
+          }
         } else if (data.type === "players_update") {
           if (Array.isArray(data.players)) {
             setOnlinePlayers(data.players)
           }
-        } else if (data.type === "move" && data.from && data.to) {
+        } else if (data.type === "move") {
           if (data.senderId && data.senderId === myPlayerId()) {
             return // Ignore own move already executed locally
           }
-          const moveRes = game.move({
-            from: data.from,
-            to: data.to,
-            promotion: data.promotion || "q",
-          })
-          if (moveRes) {
-            setLastMove({ from: moveRes.from, to: moveRes.to })
-            if (moveRes.captured) playSound("capture")
-            else playSound("move")
-            updateStatus()
+          if (data.fen) {
+            try {
+              game.load(data.fen)
+              if (data.from && data.to) {
+                setLastMove({ from: data.from, to: data.to })
+              }
+              playSound("move")
+              updateStatus()
+            } catch {
+              if (data.from && data.to) {
+                const moveRes = game.move({
+                  from: data.from,
+                  to: data.to,
+                  promotion: data.promotion || "q",
+                })
+                if (moveRes) {
+                  setLastMove({ from: moveRes.from, to: moveRes.to })
+                  if (moveRes.captured) playSound("capture")
+                  else playSound("move")
+                  updateStatus()
+                }
+              }
+            }
+          } else if (data.from && data.to) {
+            const moveRes = game.move({
+              from: data.from,
+              to: data.to,
+              promotion: data.promotion || "q",
+            })
+            if (moveRes) {
+              setLastMove({ from: moveRes.from, to: moveRes.to })
+              if (moveRes.captured) playSound("capture")
+              else playSound("move")
+              updateStatus()
+            }
           }
         } else if (data.type === "reset") {
           resetGame()
