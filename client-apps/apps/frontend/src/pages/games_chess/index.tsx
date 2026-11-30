@@ -546,6 +546,15 @@ export function GamesChessPage(props: GamesChessPageProps) {
     setRoomCode(cleanCode)
     setOnlineError(null)
 
+    // Update URL search parameter ?room=cleanCode in browser without reload
+    try {
+      const urlObj = new URL(window.location.href)
+      urlObj.searchParams.set("room", cleanCode)
+      window.history.pushState({}, "", urlObj.toString())
+    } catch {
+      // fallback
+    }
+
     if (wsClient) wsClient.close()
 
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
@@ -673,6 +682,17 @@ export function GamesChessPage(props: GamesChessPageProps) {
 
   onSettled(() => {
     resetGame()
+    try {
+      const params = new URLSearchParams(window.location.search)
+      const roomParam = params.get("room")
+      if (roomParam) {
+        setMode("online")
+        setInputRoom(roomParam)
+        joinOnlineRoom(roomParam)
+      }
+    } catch {
+      // fallback
+    }
   })
 
   // Render board ranks and files
@@ -746,6 +766,24 @@ export function GamesChessPage(props: GamesChessPageProps) {
                 {formatTime(playerColor() === "w" ? blackTime() : whiteTime())}
               </div>
             </div>
+
+            {/* Online Room Info & Share Link */}
+            <Show when={mode() === "online" && roomCode()}>
+              <div class="w-full max-w-[560px] mb-2 flex items-center justify-between rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-xs text-emerald-300">
+                <span>🟢 Room: <strong class="font-mono">{roomCode()}</strong></span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const link = `${window.location.origin}/games/chess?room=${roomCode()}`
+                    navigator.clipboard.writeText(link)
+                    alert(locale() === "id" ? "Link room disalin! Bagikan ke lawan." : "Room link copied! Share with opponent.")
+                  }}
+                  class="rounded-lg bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-1 font-semibold hover:bg-emerald-500/30 transition"
+                >
+                  🔗 {locale() === "id" ? "Salin Link Room" : "Copy Room Link"}
+                </button>
+              </div>
+            </Show>
 
             {/* Evaluation & Status Bar */}
             <Show when={gameStatus()}>
