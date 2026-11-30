@@ -1,5 +1,6 @@
 import { Show, createEffect } from "solid-js"
 import type { PortfolioResponse } from "@repo/libs"
+import { MetaSEO } from "../../components/MetaSEO.tsx"
 import { About } from "./components/About.tsx"
 import { CaseStudy } from "./components/CaseStudy.tsx"
 import { ChatWidget } from "./components/chat/ChatWidget.tsx"
@@ -31,6 +32,10 @@ export function HomePage(props: HomePageProps) {
 
   return (
     <div class="relative min-h-screen">
+      <MetaSEO
+        title="Dedy Priyatna · Lead E-Commerce Engineer & Full-Stack Architect"
+        description="Portofolio resmi Dedy Priyatna (Dedy Pry) — Lead E-Commerce Engineer & Full-Stack Architect. Memimpin tim, merancang arsitektur terdistribusi, dan membangun platform e-commerce performa tinggi."
+      />
       <Navigation
         portfolio={props.portfolio}
         onOpenCommand={props.onOpenCommand}

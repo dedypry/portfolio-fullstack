@@ -24,6 +24,7 @@ import {
 } from "../../lib/api.ts"
 import { Pagination } from "@repo/ui"
 import { BlogIndexFilters } from "./components/BlogIndexFilters.tsx"
+import { MetaSEO } from "../../components/MetaSEO.tsx"
 
 interface BlogIndexPageProps {
   portfolio?: PortfolioResponse | null
@@ -161,6 +162,16 @@ export function BlogIndexPage(props: BlogIndexPageProps) {
 
   return (
     <div class="relative min-h-screen">
+      <MetaSEO
+        title={
+          listQuery().category
+            ? `Kategori: ${listQuery().category} · Blog Teknologi`
+            : listQuery().tag
+              ? `Tag: #${listQuery().tag} · Blog Teknologi`
+              : "Blog & Wawasan Teknologi"
+        }
+        description="Edukasi dan riset teknologi terkini: arsitektur terdistribusi, Bun, TypeScript, Agentic AI, MCP Protocol, database performance tuning, dan software engineering."
+      />
       <Navigation
         portfolio={props.portfolio}
         onOpenCommand={props.onOpenCommand}
