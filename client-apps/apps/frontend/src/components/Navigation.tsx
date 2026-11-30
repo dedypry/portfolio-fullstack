@@ -250,6 +250,15 @@ export function Navigation(props: NavigationProps) {
             >
               <span data-nav-label>{dict().nav.blog}</span>
             </Link>
+            <Link
+              href="/games"
+              data-nav-id="games"
+              class={[
+                "relative z-[1] px-3.5 py-2 text-sm transition-colors duration-300 text-white/65 hover:text-white",
+              ]}
+            >
+              <span data-nav-label>Games</span>
+            </Link>
             <span
               class="bg-accent pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full transition-[left,width,opacity] duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
               style={{
@@ -381,6 +390,13 @@ export function Navigation(props: NavigationProps) {
               class="rounded-xl px-3 py-2 text-sm text-white/80 hover:bg-white/[0.06] hover:text-white"
             >
               {dict().nav.blog}
+            </Link>
+            <Link
+              href="/games"
+              onClick={() => setMobileOpen(false)}
+              class="rounded-xl px-3 py-2 text-sm text-white/80 hover:bg-white/[0.06] hover:text-white"
+            >
+              Games & Arcade
             </Link>
             <Link
               href="/contact"
