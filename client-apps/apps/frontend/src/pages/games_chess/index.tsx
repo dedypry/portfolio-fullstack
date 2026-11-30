@@ -106,6 +106,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
   // Online Multiplayer State
   const [roomCode, setRoomCode] = createSignal("")
   const [inputRoom, setInputRoom] = createSignal("")
+  const [myPlayerId, setMyPlayerId] = createSignal("")
   const [playerNameInput, setPlayerNameInput] = createSignal(
     props.portfolio?.profile.name || "Dedy Pry"
   )
@@ -330,6 +331,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
             wsClient.send(
               JSON.stringify({
                 type: "move",
+                senderId: myPlayerId(),
                 from: moveRes.from,
                 to: moveRes.to,
                 promotion: moveRes.promotion,
@@ -398,6 +400,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
           return
         }
         if (data.type === "welcome") {
+          if (data.playerId) setMyPlayerId(data.playerId)
           setMyOnlineColor(data.color)
           setPlayerColor(data.color)
           if (Array.isArray(data.players)) {
@@ -408,6 +411,9 @@ export function GamesChessPage(props: GamesChessPageProps) {
             setOnlinePlayers(data.players)
           }
         } else if (data.type === "move" && data.from && data.to) {
+          if (data.senderId && data.senderId === myPlayerId()) {
+            return // Ignore own move already executed locally
+          }
           const moveRes = game.move({
             from: data.from,
             to: data.to,
@@ -539,9 +545,8 @@ export function GamesChessPage(props: GamesChessPageProps) {
                     <For each={displayFiles()}>
                       {(f) => {
                         const sq = `${f}${r}` as Square
-                        const fileIdx = files.indexOf(f)
-                        const rankIdx = r - 1
-                        const isDarkSquare = (fileIdx + rankIdx) % 2 === 0
+                        const fileNum = files.indexOf(f) + 1
+                        const isDarkSquare = (fileNum + r) % 2 === 0
 
                         const p = () => {
                           fen() // Read fen signal for reactive re-render on move
