@@ -4,6 +4,7 @@ import { Link, type PortfolioResponse } from "@repo/libs"
 import { Footer } from "../../components/Footer.tsx"
 import { Navigation } from "../../components/Navigation.tsx"
 import { MetaSEO } from "../../components/MetaSEO.tsx"
+import { GameCommentsSection } from "../../components/GameCommentsSection.tsx"
 import { useFrontendI18n } from "../../i18n/context.tsx"
 
 interface GamesChessPageProps {
@@ -1240,6 +1241,8 @@ export function GamesChessPage(props: GamesChessPageProps) {
             </div>
           </div>
         </div>
+
+        <GameCommentsSection gameSlug="chess" />
       </main>
 
       <Footer profile={props.portfolio?.profile} />

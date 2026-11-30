@@ -466,3 +466,26 @@ export const quizQuestions = pgTable(
     index("quiz_questions_created_at_idx").on(table.createdAt),
   ]
 )
+
+/* ─── Game Comments Table ─────────────────────────────────── */
+
+export const gameComments = pgTable(
+  "game_comments",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    gameSlug: text("game_slug").notNull(),
+    parentId: text("parent_id").references((): AnyPgColumn => gameComments.id, {
+      onDelete: "cascade",
+    }),
+    authorName: text("author_name").notNull(),
+    body: text("body").notNull(),
+    status: text("status").default("APPROVED").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("game_comments_slug_created_idx").on(table.gameSlug, table.createdAt),
+    index("game_comments_parent_idx").on(table.parentId),
+  ]
+)
