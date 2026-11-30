@@ -166,26 +166,57 @@ export const DIVERSE_QUIZ_SEEDS: QuizItemSeed[] = [
   }
 ]
 
+export function shuffleSeedOptions(seed: QuizItemSeed): {
+  optionsId: [string, string, string, string]
+  optionsEn: [string, string, string, string]
+  answerIndex: number
+} {
+  const correctId = seed.optionsId[seed.answerIndex]!
+
+  const pairs = seed.optionsId.map((id, i) => ({
+    id,
+    en: seed.optionsEn[i]!,
+  }))
+
+  // Fisher-Yates Shuffle
+  for (let i = pairs.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[pairs[i], pairs[j]] = [pairs[j]!, pairs[i]!]
+  }
+
+  const newOptionsId = pairs.map((p) => p.id) as [string, string, string, string]
+  const newOptionsEn = pairs.map((p) => p.en) as [string, string, string, string]
+  const newAnswerIndex = newOptionsId.indexOf(correctId)
+
+  return {
+    optionsId: newOptionsId,
+    optionsEn: newOptionsEn,
+    answerIndex: newAnswerIndex >= 0 ? newAnswerIndex : 0,
+  }
+}
+
 export async function generateAndSeedQuestions(count = 50) {
   console.log(`[Quiz Generator] Generating and saving ${count} questions to PostgreSQL database...`)
 
-  // Produce variations of diverse questions across categories
-  const batch: (typeof quizQuestions.$inferInsert)[] = []
+  // Clear existing questions to ensure clean randomized dataset
+  await db.delete(quizQuestions)
 
+  const batch: (typeof quizQuestions.$inferInsert)[] = []
   const categories: QuizItemSeed["category"][] = ["tech", "religion", "ai", "english", "math", "history", "general"]
 
   for (let i = 0; i < count; i++) {
     const seed = DIVERSE_QUIZ_SEEDS[i % DIVERSE_QUIZ_SEEDS.length]!
     const cat = categories[i % categories.length]!
+    const randomized = shuffleSeedOptions(seed)
 
     batch.push({
       id: crypto.randomUUID(),
       category: seed.category || cat,
-      questionId: `[Q${i + 1}] ${seed.questionId}`,
-      questionEn: `[Q${i + 1}] ${seed.questionEn}`,
-      optionsId: seed.optionsId,
-      optionsEn: seed.optionsEn,
-      answerIndex: seed.answerIndex,
+      questionId: seed.questionId,
+      questionEn: seed.questionEn,
+      optionsId: randomized.optionsId,
+      optionsEn: randomized.optionsEn,
+      answerIndex: randomized.answerIndex,
       explanationId: seed.explanationId,
       explanationEn: seed.explanationEn,
     })
@@ -193,7 +224,7 @@ export async function generateAndSeedQuestions(count = 50) {
 
   // Insert into PostgreSQL
   await db.insert(quizQuestions).values(batch)
-  console.log(`[Quiz Generator] Successfully inserted ${batch.length} new quiz questions into database!`)
+  console.log(`[Quiz Generator] Successfully inserted ${batch.length} randomized quiz questions into database!`)
 }
 
 if (import.meta.main) {
