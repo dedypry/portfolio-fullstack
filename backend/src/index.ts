@@ -35,6 +35,28 @@ const envOrigins = (process.env.CORS_ORIGINS ?? "")
   .filter(Boolean)
 const allowedOrigins = Array.from(new Set([...DEFAULT_ORIGINS, ...envOrigins]))
 
+interface ChessOnlinePlayer {
+  id: string
+  name: string
+  color: "w" | "b"
+  ws: unknown
+}
+
+interface ChessOnlineRoom {
+  code: string
+  players: ChessOnlinePlayer[]
+}
+
+const chessOnlineRooms = new Map<string, ChessOnlineRoom>()
+
+function getPublicPlayers(room: ChessOnlineRoom) {
+  return room.players.map((p) => ({
+    id: p.id,
+    name: p.name,
+    color: p.color,
+  }))
+}
+
 export const app = new Elysia()
   .onError({ as: "global" }, ({ error, set }) => {
     if (error instanceof ServiceError) {
@@ -95,26 +117,103 @@ export const app = new Elysia()
   .ws("/ws/chess", {
     query: t.Object({
       room: t.String(),
+      name: t.Optional(t.String()),
+      color: t.Optional(t.String()),
     }),
     open(ws) {
-      const room = ws.data.query.room
-      if (room) {
-        ws.subscribe(`chess:${room}`)
-        console.log(`[Elysia WS Chess] Client joined room chess:${room}`)
+      const roomCode = ws.data.query.room?.trim().toLowerCase()
+      if (!roomCode) return
+
+      const playerName = (ws.data.query.name || "Player").trim() || "Player"
+      const preferredColor = ws.data.query.color === "b" ? "b" : "w"
+      const clientId = Math.random().toString(36).substring(2, 9)
+
+      let room = chessOnlineRooms.get(roomCode)
+
+      if (!room) {
+        room = { code: roomCode, players: [] }
+        chessOnlineRooms.set(roomCode, room)
       }
+
+      if (room.players.length >= 2) {
+        ws.send(
+          JSON.stringify({
+            type: "error",
+            message: "Room sudah penuh! (Maksimal 2 pemain)",
+          })
+        )
+        ws.close()
+        return
+      }
+
+      // Assign color: if 1st player, use preferredColor; if 2nd player, use opposite of 1st player
+      let assignedColor: "w" | "b" = preferredColor
+      if (room.players.length === 1) {
+        const firstPlayer = room.players[0]!
+        assignedColor = firstPlayer.color === "w" ? "b" : "w"
+      }
+
+      const newPlayer: ChessOnlinePlayer = {
+        id: clientId,
+        name: playerName,
+        color: assignedColor,
+        ws,
+      }
+
+      room.players.push(newPlayer)
+      ws.subscribe(`chess:${roomCode}`)
+
+      // Send welcome message to newly joined player
+      ws.send(
+        JSON.stringify({
+          type: "welcome",
+          playerId: clientId,
+          color: assignedColor,
+          players: getPublicPlayers(room),
+        })
+      )
+
+      // Broadcast updated player list
+      app.server?.publish(
+        `chess:${roomCode}`,
+        JSON.stringify({
+          type: "players_update",
+          players: getPublicPlayers(room),
+        })
+      )
+
+      console.log(
+        `[Elysia WS Chess] ${playerName} (${assignedColor}) joined room ${roomCode}. Total: ${room.players.length}`
+      )
     },
     close(ws) {
-      const room = ws.data.query.room
+      const roomCode = ws.data.query.room?.trim().toLowerCase()
+      if (!roomCode) return
+
+      const room = chessOnlineRooms.get(roomCode)
       if (room) {
-        ws.unsubscribe(`chess:${room}`)
-        console.log(`[Elysia WS Chess] Client left room chess:${room}`)
+        ws.unsubscribe(`chess:${roomCode}`)
+        room.players = room.players.filter((p) => p.ws !== ws)
+
+        if (room.players.length === 0) {
+          chessOnlineRooms.delete(roomCode)
+          console.log(`[Elysia WS Chess] Room ${roomCode} closed (empty)`)
+        } else {
+          app.server?.publish(
+            `chess:${roomCode}`,
+            JSON.stringify({
+              type: "players_update",
+              players: getPublicPlayers(room),
+            })
+          )
+        }
       }
     },
     message(ws, message) {
-      const room = ws.data.query.room
-      if (room && message) {
+      const roomCode = ws.data.query.room?.trim().toLowerCase()
+      if (roomCode && message) {
         app.server?.publish(
-          `chess:${room}`,
+          `chess:${roomCode}`,
           typeof message === "string" ? message : JSON.stringify(message)
         )
       }
