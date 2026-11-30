@@ -158,9 +158,10 @@ function FireworksCanvas(props: { active: boolean }) {
   )
 
   return (
-    <Show when={props.active}>
-      <canvas ref={canvasRef} class="fixed inset-0 z-50 pointer-events-none" />
-    </Show>
+    <canvas
+      ref={canvasRef}
+      class={`fixed inset-0 z-50 pointer-events-none ${!props.active ? "hidden" : ""}`}
+    />
   )
 }
 
