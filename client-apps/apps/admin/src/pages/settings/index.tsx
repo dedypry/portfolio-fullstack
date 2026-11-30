@@ -162,14 +162,16 @@ export function SettingsPage() {
             )}
           </Show>
 
-          <Button
-            type="submit"
-            variant="gradient"
-            disabled={pwdForm.submitting}
-            class="h-10 rounded-xl px-5"
-          >
-            {pwdForm.submitting ? "Saving…" : "Update password"}
-          </Button>
+          <div class="flex justify-end">
+            <Button
+              type="submit"
+              variant="gradient"
+              disabled={pwdForm.submitting}
+              class="h-10 rounded-xl px-5"
+            >
+              {pwdForm.submitting ? "Saving…" : "Update password"}
+            </Button>
+          </div>
         </FormCard>
       </Form>
     </>

@@ -345,19 +345,21 @@ export function ExperienceFormPage(props: { id?: string; listHref?: string }) {
             )}
           </Show>
 
-          <Button
-            type="submit"
-            variant="gradient"
-            size="lg"
-            disabled={expForm.submitting}
-            class="h-10 rounded-xl px-5"
-          >
-            {expForm.submitting
-              ? "Saving…"
-              : isEdit()
-                ? "Update experience"
-                : "Create experience"}
-          </Button>
+          <div class="flex justify-end">
+            <Button
+              type="submit"
+              variant="gradient"
+              size="lg"
+              disabled={expForm.submitting}
+              class="h-10 rounded-xl px-5"
+            >
+              {expForm.submitting
+                ? "Saving…"
+                : isEdit()
+                  ? "Update experience"
+                  : "Create experience"}
+            </Button>
+          </div>
         </Form>
       </Show>
     </>

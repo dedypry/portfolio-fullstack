@@ -260,16 +260,18 @@ export function ContactPage(props: ContactPageProps) {
                     )}
                   </Show>
 
-                  <Button
-                    type="submit"
-                    variant="gradient"
-                    disabled={contactForm.submitting}
-                    class="w-full sm:w-auto"
-                  >
-                    {contactForm.submitting
-                      ? dict().message.submitting
-                      : dict().message.submit}
-                  </Button>
+                  <div class="flex justify-end">
+                    <Button
+                      type="submit"
+                      variant="gradient"
+                      disabled={contactForm.submitting}
+                      class="w-full sm:w-auto"
+                    >
+                      {contactForm.submitting
+                        ? dict().message.submitting
+                        : dict().message.submit}
+                    </Button>
+                  </div>
 
                   <p class="text-xs text-white/45">
                     {dict().message.privacyNote}
