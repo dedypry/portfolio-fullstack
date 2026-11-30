@@ -14,3 +14,10 @@ export function broadcastBlogEvent(slug: string, event: string, payload: unknown
   const subscribers = serverInstance.publish(topic, message)
   console.log(`[WS Broadcast] Sent ${event} to topic "${topic}" (${subscribers} subscribers)`)
 }
+
+export function broadcastGameCommentEvent(slug: string, payload: unknown) {
+  if (!serverInstance) return
+  const topic = `game:${slug}`
+  const message = JSON.stringify(payload)
+  serverInstance.publish(topic, message)
+}

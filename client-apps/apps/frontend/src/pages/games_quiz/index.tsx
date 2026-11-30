@@ -3,6 +3,7 @@ import { Link, type PortfolioResponse } from "@repo/libs"
 import { Footer } from "../../components/Footer.tsx"
 import { Navigation } from "../../components/Navigation.tsx"
 import { MetaSEO } from "../../components/MetaSEO.tsx"
+import { GameCommentsSection } from "../../components/GameCommentsSection.tsx"
 import { useFrontendI18n } from "../../i18n/context.tsx"
 import { QUIZ_QUESTIONS, type QuizQuestion } from "./questions.ts"
 
@@ -792,6 +793,8 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
             </div>
           </div>
         </Show>
+
+        <GameCommentsSection gameSlug="quiz" />
       </main>
 
       <Footer profile={props.portfolio?.profile} />
