@@ -21,6 +21,7 @@ import {
   notify,
 } from "@repo/ui"
 import { Footer } from "../../components/Footer.tsx"
+import { MetaSEO } from "../../components/MetaSEO.tsx"
 import {
   ArrowLeftIcon,
   MailIcon,
@@ -95,6 +96,10 @@ export function ContactPage(props: ContactPageProps) {
 
   return (
     <div class="relative min-h-screen">
+      <MetaSEO
+        title="Hubungi Dedy Priyatna"
+        description="Diskusi konsultasi rekayasa perangkat lunak, arsitektur sistem terdistribusi, atau peluang kolaborasi proyek e-commerce."
+      />
       <Navigation
         portfolio={props.portfolio}
         onOpenCommand={props.onOpenCommand}

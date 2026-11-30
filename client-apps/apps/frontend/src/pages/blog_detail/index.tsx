@@ -24,6 +24,7 @@ import {
   notify,
 } from "@repo/ui"
 import { Footer } from "../../components/Footer.tsx"
+import { MetaSEO } from "../../components/MetaSEO.tsx"
 import {
   ArrowLeftIcon,
   CheckIcon,
@@ -422,6 +423,18 @@ export function BlogDetailPage(props: BlogDetailPageProps) {
 
   return (
     <div class="relative min-h-screen">
+      <Show when={post()}>
+        {(article) => (
+          <MetaSEO
+            title={article().title}
+            description={article().excerpt}
+            image={resolveAssetUrl(article().coverImage)}
+            type="article"
+            publishedAt={article().publishedAt ?? undefined}
+            author={article().authorName ?? "Dedy Priyatna"}
+          />
+        )}
+      </Show>
       <Navigation
         portfolio={props.portfolio}
         onOpenCommand={props.onOpenCommand}
