@@ -396,19 +396,21 @@ export function BlogFormPage(props: { id?: string }) {
             )}
           </Show>
 
-          <Button
-            type="submit"
-            variant="gradient"
-            size="lg"
-            disabled={blogForm.submitting}
-            class="h-10 rounded-xl px-5"
-          >
-            {blogForm.submitting
-              ? "Saving…"
-              : isEdit()
-                ? "Update post"
-                : "Create post"}
-          </Button>
+          <div class="flex justify-end">
+            <Button
+              type="submit"
+              variant="gradient"
+              size="lg"
+              disabled={blogForm.submitting}
+              class="h-10 rounded-xl px-5"
+            >
+              {blogForm.submitting
+                ? "Saving…"
+                : isEdit()
+                  ? "Update post"
+                  : "Publish post"}
+            </Button>
+          </div>
         </Form>
       </Show>
     </>

@@ -306,19 +306,21 @@ export function EducationFormPage(props: { id?: string; listHref?: string }) {
             )}
           </Show>
 
-          <Button
-            type="submit"
-            variant="gradient"
-            size="lg"
-            disabled={eduForm.submitting}
-            class="h-10 rounded-xl px-5"
-          >
-            {eduForm.submitting
-              ? "Saving…"
-              : isEdit()
-                ? "Update education"
-                : "Create education"}
-          </Button>
+          <div class="flex justify-end">
+            <Button
+              type="submit"
+              variant="gradient"
+              size="lg"
+              disabled={eduForm.submitting}
+              class="h-10 rounded-xl px-5"
+            >
+              {eduForm.submitting
+                ? "Saving…"
+                : isEdit()
+                  ? "Update education"
+                  : "Create education"}
+            </Button>
+          </div>
         </Form>
       </Show>
     </>

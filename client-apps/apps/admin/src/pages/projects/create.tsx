@@ -440,19 +440,21 @@ export function ProjectFormPage(props: { id?: string; listHref?: string }) {
             )}
           </Show>
 
-          <Button
-            type="submit"
-            variant="gradient"
-            size="lg"
-            disabled={projectForm.submitting}
-            class="h-10 rounded-xl px-5"
-          >
-            {projectForm.submitting
-              ? "Saving…"
-              : isEdit()
-                ? "Update project"
-                : "Create project"}
-          </Button>
+          <div class="flex justify-end">
+            <Button
+              type="submit"
+              variant="gradient"
+              size="lg"
+              disabled={projectForm.submitting}
+              class="h-10 rounded-xl px-5"
+            >
+              {projectForm.submitting
+                ? "Saving…"
+                : isEdit()
+                  ? "Update project"
+                  : "Create project"}
+            </Button>
+          </div>
         </Form>
       </Show>
     </>
