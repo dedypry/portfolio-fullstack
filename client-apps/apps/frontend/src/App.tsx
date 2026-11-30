@@ -25,6 +25,7 @@ import { BlogIndexPage } from "./pages/blog_index/index.tsx"
 import { ContactPage } from "./pages/contact/index.tsx"
 import { GamesIndexPage } from "./pages/games_index/index.tsx"
 import { GamesChessPage } from "./pages/games_chess/index.tsx"
+import { GamesQuizPage } from "./pages/games_quiz/index.tsx"
 import { HomePage } from "./pages/home/index.tsx"
 
 function FrontendRoutes() {
@@ -108,6 +109,15 @@ function FrontendRoutes() {
     )
   })
 
+  const isQuizGame = createMemo(() => {
+    const p = pathname()
+    return (
+      p === "/games/quiz" ||
+      p === "/en/games/quiz" ||
+      p === "/id/games/quiz"
+    )
+  })
+
   return (
     <>
       <ScrollProgress />
@@ -166,6 +176,12 @@ function FrontendRoutes() {
         </Match>
         <Match when={isChessGame()}>
           <GamesChessPage
+            portfolio={portfolio()}
+            onOpenCommand={() => setCommandOpen(true)}
+          />
+        </Match>
+        <Match when={isQuizGame()}>
+          <GamesQuizPage
             portfolio={portfolio()}
             onOpenCommand={() => setCommandOpen(true)}
           />

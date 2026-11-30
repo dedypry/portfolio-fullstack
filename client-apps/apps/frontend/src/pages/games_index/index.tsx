@@ -55,17 +55,17 @@ export function GamesIndexPage(props: GamesIndexPageProps) {
       id: "quiz",
       title: "Tech & AI Quiz Arena",
       slug: "quiz",
-      href: "#",
-      badge: "COMING SOON",
+      href: "/games/quiz",
+      badge: "NEW",
       category: locale() === "id" ? "Kuis & Pengetahuan" : "Trivia & Quiz",
       description:
         locale() === "id"
-          ? "Kuis pengetahuan umum seputar Software Engineering, Arsitektur Web, TypeScript, Bun, dan Artificial Intelligence."
-          : "Test your knowledge on Software Engineering, Web Architecture, TypeScript, Bun, and Artificial Intelligence.",
-      tags: ["Web Dev", "Software Architecture", "AI Trivia"],
+          ? "Kuis pengetahuan teknis interaktif seputar Software Engineering, Arsitektur Web, TypeScript, Bun, dan Artificial Intelligence / MCP Protocol."
+          : "Test your knowledge on Software Engineering, Web Architecture, TypeScript, Bun, and Artificial Intelligence / MCP Protocol.",
+      tags: ["Web Dev", "Architecture", "AI & MCP", "Online Duel"],
       icon: "⚡",
-      accent: "from-emerald-500/20 via-teal-500/10 to-transparent",
-      disabled: true,
+      accent: "from-cyan-500/20 via-teal-500/10 to-transparent",
+      disabled: false,
     },
   ]
 

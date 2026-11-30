@@ -247,6 +247,44 @@ export const app = new Elysia()
       )
     },
   })
+  .ws("/ws/quiz", {
+    query: t.Object({
+      room: t.String(),
+      name: t.Optional(t.String()),
+    }),
+    open(ws) {
+      const roomCode = ws.data.query.room?.trim().toLowerCase()
+      if (!roomCode) return
+      const playerName = (ws.data.query.name || "Player").trim() || "Player"
+      const clientId = Math.random().toString(36).substring(2, 9)
+
+      ws.subscribe(`quiz:${roomCode}`)
+      console.log(`[Elysia WS Quiz] ${playerName} (${clientId}) joined quiz room ${roomCode}`)
+
+      ws.send(
+        JSON.stringify({
+          type: "welcome",
+          playerId: clientId,
+          name: playerName,
+        })
+      )
+    },
+    close(ws) {
+      const roomCode = ws.data.query.room?.trim().toLowerCase()
+      if (roomCode) {
+        ws.unsubscribe(`quiz:${roomCode}`)
+      }
+    },
+    message(ws, message) {
+      const roomCode = ws.data.query.room?.trim().toLowerCase()
+      if (roomCode && message) {
+        app.server?.publish(
+          `quiz:${roomCode}`,
+          typeof message === "string" ? message : JSON.stringify(message)
+        )
+      }
+    },
+  })
   .use(authModule)
   .use(portfolioModule)
   .use(blogModule)
