@@ -106,7 +106,16 @@ export function GamesChessPage(props: GamesChessPageProps) {
   // Online Multiplayer State
   const [roomCode, setRoomCode] = createSignal("")
   const [inputRoom, setInputRoom] = createSignal("")
+  const [playerNameInput, setPlayerNameInput] = createSignal(
+    props.portfolio?.profile.name || "Dedy Pry"
+  )
+  const [preferredColor, setPreferredColor] = createSignal<"w" | "b">("w")
+  const [myOnlineColor, setMyOnlineColor] = createSignal<"w" | "b">("w")
   const [isOnlineConnected, setIsOnlineConnected] = createSignal(false)
+  const [onlineError, setOnlineError] = createSignal<string | null>(null)
+  const [onlinePlayers, setOnlinePlayers] = createSignal<
+    { id: string; name: string; color: "w" | "b" }[]
+  >([])
   let wsClient: WebSocket | null = null
 
   // Timer / Clock state (in seconds)
@@ -282,6 +291,9 @@ export function GamesChessPage(props: GamesChessPageProps) {
     // In AI mode, check turn match
     if (mode() === "ai" && game.turn() !== playerColor()) return
 
+    // In Online mode, check turn match and assigned color
+    if (mode() === "online" && game.turn() !== myOnlineColor()) return
+
     const selected = selectedSquare()
 
     if (selected) {
@@ -334,9 +346,10 @@ export function GamesChessPage(props: GamesChessPageProps) {
       }
     }
 
-    // Select piece on square if belongs to active turn
+    // Select piece on square if belongs to active turn and assigned color
     const piece = game.get(sq)
     if (piece && piece.color === game.turn()) {
+      if (mode() === "online" && piece.color !== myOnlineColor()) return
       setSelectedSquare(sq)
       const moves = game.moves({ square: sq, verbose: true })
       setPossibleMoves(moves.map((m) => m.to))
@@ -351,6 +364,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
     if (!codeToJoin.trim()) return
     const cleanCode = codeToJoin.trim().toLowerCase()
     setRoomCode(cleanCode)
+    setOnlineError(null)
 
     if (wsClient) wsClient.close()
 
@@ -364,7 +378,9 @@ export function GamesChessPage(props: GamesChessPageProps) {
       }
     }
 
-    const url = `${protocol}//${wsHost}/ws/chess?room=${encodeURIComponent(cleanCode)}`
+    const name = encodeURIComponent(playerNameInput().trim() || "Player")
+    const color = preferredColor()
+    const url = `${protocol}//${wsHost}/ws/chess?room=${encodeURIComponent(cleanCode)}&name=${name}&color=${color}`
     wsClient = new WebSocket(url)
 
     wsClient.onopen = () => {
@@ -375,7 +391,23 @@ export function GamesChessPage(props: GamesChessPageProps) {
     wsClient.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data)
-        if (data.type === "move" && data.from && data.to) {
+        if (data.type === "error") {
+          setOnlineError(data.message || "Room penuh!")
+          setIsOnlineConnected(false)
+          wsClient?.close()
+          return
+        }
+        if (data.type === "welcome") {
+          setMyOnlineColor(data.color)
+          setPlayerColor(data.color)
+          if (Array.isArray(data.players)) {
+            setOnlinePlayers(data.players)
+          }
+        } else if (data.type === "players_update") {
+          if (Array.isArray(data.players)) {
+            setOnlinePlayers(data.players)
+          }
+        } else if (data.type === "move" && data.from && data.to) {
           const moveRes = game.move({
             from: data.from,
             to: data.to,
@@ -398,6 +430,28 @@ export function GamesChessPage(props: GamesChessPageProps) {
     wsClient.onclose = () => {
       setIsOnlineConnected(false)
     }
+  }
+
+  const whitePlayerName = () => {
+    if (mode() === "online") {
+      const p = onlinePlayers().find((x) => x.color === "w")
+      return p ? `${p.name} (White)` : "Menunggu Pemain Putih..."
+    }
+    if (mode() === "ai") {
+      return playerColor() === "w" ? (props.portfolio?.profile.name || "You (White)") : `Bot Computer (${aiDiff().toUpperCase()})`
+    }
+    return "Player 1 (White)"
+  }
+
+  const blackPlayerName = () => {
+    if (mode() === "online") {
+      const p = onlinePlayers().find((x) => x.color === "b")
+      return p ? `${p.name} (Black)` : "Menunggu Pemain Hitam..."
+    }
+    if (mode() === "ai") {
+      return playerColor() === "b" ? (props.portfolio?.profile.name || "You (Black)") : `Bot Computer (${aiDiff().toUpperCase()})`
+    }
+    return "Player 2 (Black)"
   }
 
   onSettled(() => {
@@ -447,28 +501,26 @@ export function GamesChessPage(props: GamesChessPageProps) {
                 </div>
                 <div>
                   <div class="text-xs font-bold text-white">
-                    {mode() === "ai"
-                      ? `Bot Computer (${aiDiff().toUpperCase()})`
-                      : mode() === "online"
-                        ? `Online Opponent (${roomCode()})`
-                        : "Player 2 (Black)"}
+                    {playerColor() === "w" ? blackPlayerName() : whitePlayerName()}
                   </div>
                   <div class="text-[10px] text-white/50">
-                    {game.turn() === "b" ? (isAiThinking() ? "Thinking..." : "Turn: Black") : "Waiting..."}
+                    {(playerColor() === "w" ? game.turn() === "b" : game.turn() === "w")
+                      ? (isAiThinking() ? "Thinking..." : "Turn Now")
+                      : "Waiting..."}
                   </div>
                 </div>
               </div>
 
-              {/* Black Clock */}
+              {/* Black/Top Clock */}
               <div
                 class={[
                   "rounded-xl border px-3 py-1 font-mono text-sm font-bold tabular-nums transition",
-                  game.turn() === "b"
+                  (playerColor() === "w" ? game.turn() === "b" : game.turn() === "w")
                     ? "border-amber-400/50 bg-amber-400/10 text-amber-300 shadow-glow"
                     : "border-white/10 bg-white/5 text-white/60",
                 ]}
               >
-                {formatTime(blackTime())}
+                {formatTime(playerColor() === "w" ? blackTime() : whiteTime())}
               </div>
             </div>
 
@@ -579,24 +631,26 @@ export function GamesChessPage(props: GamesChessPageProps) {
                 </div>
                 <div>
                   <div class="text-xs font-bold text-white">
-                    {props.portfolio?.profile.name ?? "You (White)"}
+                    {playerColor() === "w" ? whitePlayerName() : blackPlayerName()}
                   </div>
                   <div class="text-[10px] text-white/50">
-                    {game.turn() === "w" ? "Your Turn" : "Waiting..."}
+                    {(playerColor() === "w" ? game.turn() === "w" : game.turn() === "b")
+                      ? "Turn Now"
+                      : "Waiting..."}
                   </div>
                 </div>
               </div>
 
-              {/* White Clock */}
+              {/* White/Bottom Clock */}
               <div
                 class={[
                   "rounded-xl border px-3 py-1 font-mono text-sm font-bold tabular-nums transition",
-                  game.turn() === "w"
+                  (playerColor() === "w" ? game.turn() === "w" : game.turn() === "b")
                     ? "border-amber-400/50 bg-amber-400/10 text-amber-300 shadow-glow"
                     : "border-white/10 bg-white/5 text-white/60",
                 ]}
               >
-                {formatTime(whiteTime())}
+                {formatTime(playerColor() === "w" ? whiteTime() : blackTime())}
               </div>
             </div>
           </div>
@@ -729,26 +783,95 @@ export function GamesChessPage(props: GamesChessPageProps) {
               {/* Online Mode Specific Config */}
               <Show when={mode() === "online"}>
                 <div class="mt-4 pt-3 border-t border-white/10 space-y-3">
-                  <div class="flex items-center gap-2">
+                  <div>
+                    <label class="text-[11px] font-medium text-slate-400 block mb-1">
+                      {locale() === "id" ? "Nama Anda:" : "Your Name:"}
+                    </label>
                     <input
                       type="text"
-                      placeholder="Masukkan Kode Room (misal: catur123)"
-                      value={inputRoom()}
-                      onInput={(e) => setInputRoom(e.currentTarget.value)}
-                      class="flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-white focus:border-accent focus:outline-none"
+                      placeholder="Nama Anda"
+                      value={playerNameInput()}
+                      onInput={(e) => setPlayerNameInput(e.currentTarget.value)}
+                      class="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-white focus:border-accent focus:outline-none"
                     />
-                    <button
-                      type="button"
-                      onClick={() => joinOnlineRoom(inputRoom())}
-                      class="rounded-xl bg-accent px-4 py-2 text-xs font-bold text-ink-950"
-                    >
-                      Join
-                    </button>
                   </div>
 
+                  <div>
+                    <label class="text-[11px] font-medium text-slate-400 block mb-1">
+                      {locale() === "id" ? "Pilihan Bidak (Pemain 1):" : "Preferred Piece Color (Player 1):"}
+                    </label>
+                    <div class="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPreferredColor("w")}
+                        class={[
+                          "rounded-lg border py-1.5 text-center text-[11px] font-semibold transition",
+                          preferredColor() === "w"
+                            ? "border-amber-400 bg-amber-400/20 text-amber-300"
+                            : "border-white/10 bg-white/5 text-white/50 hover:text-white",
+                        ]}
+                      >
+                        ♔ {locale() === "id" ? "Putih (White)" : "White"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreferredColor("b")}
+                        class={[
+                          "rounded-lg border py-1.5 text-center text-[11px] font-semibold transition",
+                          preferredColor() === "b"
+                            ? "border-amber-400 bg-amber-400/20 text-amber-300"
+                            : "border-white/10 bg-white/5 text-white/50 hover:text-white",
+                        ]}
+                      >
+                        ♚ {locale() === "id" ? "Hitam (Black)" : "Black"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label class="text-[11px] font-medium text-slate-400 block mb-1">
+                      {locale() === "id" ? "Kode Room:" : "Room Code:"}
+                    </label>
+                    <div class="flex items-center gap-2">
+                      <input
+                        type="text"
+                        placeholder="misal: catur123"
+                        value={inputRoom()}
+                        onInput={(e) => setInputRoom(e.currentTarget.value)}
+                        class="flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-white focus:border-accent focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => joinOnlineRoom(inputRoom())}
+                        class="rounded-xl bg-accent px-4 py-2 text-xs font-bold text-ink-950 hover:opacity-95"
+                      >
+                        {locale() === "id" ? "Masuk Room" : "Join Room"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <Show when={onlineError()}>
+                    {(err) => (
+                      <div class="rounded-xl border border-rose-500/40 bg-rose-500/15 p-2.5 text-center text-xs font-semibold text-rose-300">
+                        ⚠️ {err()}
+                      </div>
+                    )}
+                  </Show>
+
                   <Show when={isOnlineConnected()}>
-                    <div class="rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-2.5 text-center text-xs font-semibold text-emerald-300">
-                      ✓ Terhubung ke Online Room: {roomCode()}
+                    <div class="rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-3 text-xs font-semibold text-emerald-300 space-y-1.5">
+                      <div class="flex items-center justify-between">
+                        <span>✓ Room: <span class="font-mono underline">{roomCode()}</span></span>
+                        <span class="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] text-emerald-200">
+                          {onlinePlayers().length}/2 Players
+                        </span>
+                      </div>
+                      <div class="text-[11px] text-white/80">
+                        Bidak Anda: <span class="text-amber-300 font-bold">{myOnlineColor() === "w" ? "♔ Putih (White)" : "♚ Hitam (Black)"}</span>
+                      </div>
+                      <div class="text-[11px] text-white/60">
+                        Pemain di Room: {onlinePlayers().map((p) => `${p.name} (${p.color === "w" ? "Putih" : "Hitam"})`).join(" vs ")}
+                      </div>
                     </div>
                   </Show>
                 </div>
