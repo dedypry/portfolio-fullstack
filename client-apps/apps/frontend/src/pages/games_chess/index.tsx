@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onCleanup, onSettled } from "solid-js"
+import { For, Show, createEffect, createSignal, onCleanup, onSettled } from "solid-js"
 import { Chess, type Square, type PieceSymbol } from "chess.js"
 import { Link, type PortfolioResponse } from "@repo/libs"
 import { Footer } from "../../components/Footer.tsx"
@@ -13,6 +13,156 @@ interface GamesChessPageProps {
 
 type GameMode = "ai" | "local" | "online"
 type AiDifficulty = "easy" | "medium" | "hard"
+
+// Interactive Fireworks Exploding Canvas
+function FireworksCanvas(props: { active: boolean }) {
+  let canvasRef!: HTMLCanvasElement
+
+  createEffect(
+    () => props.active,
+    (active) => {
+      if (!active || !canvasRef) return
+
+      const canvas = canvasRef
+      const ctx = canvas.getContext("2d")
+      if (!ctx) return
+
+      let animationFrameId: number
+      canvas.width = window.innerWidth
+      canvas.height = window.innerHeight
+
+      interface Particle {
+        x: number
+        y: number
+        vx: number
+        vy: number
+        color: string
+        alpha: number
+        decay: number
+        radius: number
+      }
+
+      interface Firework {
+        x: number
+        y: number
+        targetY: number
+        vy: number
+        color: string
+        exploded: boolean
+      }
+
+      const particles: Particle[] = []
+      const fireworks: Firework[] = []
+      const colors = [
+        "#ff0055",
+        "#00ffcc",
+        "#ffcc00",
+        "#ff3399",
+        "#33ff55",
+        "#0099ff",
+        "#ffffff",
+        "#f59e0b",
+        "#ec4899",
+      ]
+
+      function createFirework() {
+        const x = Math.random() * (canvas.width - 200) + 100
+        const targetY = Math.random() * (canvas.height * 0.45) + 50
+        const color = colors[Math.floor(Math.random() * colors.length)]!
+        fireworks.push({
+          x,
+          y: canvas.height,
+          targetY,
+          vy: -(Math.random() * 4 + 11),
+          color,
+          exploded: false,
+        })
+      }
+
+      function explode(x: number, y: number, color: string) {
+        const particleCount = 80
+        for (let i = 0; i < particleCount; i++) {
+          const angle = Math.random() * Math.PI * 2
+          const speed = Math.random() * 8 + 2
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            color,
+            alpha: 1,
+            decay: Math.random() * 0.015 + 0.01,
+            radius: Math.random() * 3 + 2,
+          })
+        }
+      }
+
+      createFirework()
+      createFirework()
+
+      const launchTimer = setInterval(() => {
+        if (Math.random() > 0.2) createFirework()
+      }, 350)
+
+      function loop() {
+        ctx!.fillStyle = "rgba(2, 6, 23, 0.2)"
+        ctx!.fillRect(0, 0, canvas.width, canvas.height)
+
+        for (let i = fireworks.length - 1; i >= 0; i--) {
+          const fw = fireworks[i]!
+          fw.y += fw.vy
+          if (fw.y <= fw.targetY && !fw.exploded) {
+            fw.exploded = true
+            explode(fw.x, fw.y, fw.color)
+            fireworks.splice(i, 1)
+          } else {
+            ctx!.beginPath()
+            ctx!.arc(fw.x, fw.y, 3, 0, Math.PI * 2)
+            ctx!.fillStyle = fw.color
+            ctx!.fill()
+          }
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i]!
+          p.x += p.vx
+          p.y += p.vy
+          p.vy += 0.12
+          p.alpha -= p.decay
+
+          if (p.alpha <= 0) {
+            particles.splice(i, 1)
+          } else {
+            ctx!.save()
+            ctx!.globalAlpha = p.alpha
+            ctx!.beginPath()
+            ctx!.arc(p.x, p.y, p.radius, 0, Math.PI * 2)
+            ctx!.fillStyle = p.color
+            ctx!.shadowBlur = 10
+            ctx!.shadowColor = p.color
+            ctx!.fill()
+            ctx!.restore()
+          }
+        }
+
+        animationFrameId = requestAnimationFrame(loop)
+      }
+
+      loop()
+
+      onCleanup(() => {
+        clearInterval(launchTimer)
+        cancelAnimationFrame(animationFrameId)
+      })
+    }
+  )
+
+  return (
+    <Show when={props.active}>
+      <canvas ref={canvasRef} class="fixed inset-0 z-50 pointer-events-none" />
+    </Show>
+  )
+}
 
 // Web Audio Sound FX Generator
 function playSound(type: "move" | "capture" | "check" | "gameover") {
@@ -103,6 +253,21 @@ export function GamesChessPage(props: GamesChessPageProps) {
   const [isGameOver, setIsGameOver] = createSignal(false)
   const [isAiThinking, setIsAiThinking] = createSignal(false)
 
+  // Score & Celebration Fireworks
+  const [whiteScore, setWhiteScore] = createSignal(0)
+  const [blackScore, setBlackScore] = createSignal(0)
+  const [showFireworks, setShowFireworks] = createSignal(false)
+
+  const triggerVictory = (winnerColor: "w" | "b") => {
+    if (winnerColor === "w") {
+      setWhiteScore((s) => s + 1)
+    } else {
+      setBlackScore((s) => s + 1)
+    }
+    setShowFireworks(true)
+    setTimeout(() => setShowFireworks(false), 7000)
+  }
+
   // Online Multiplayer State
   const [roomCode, setRoomCode] = createSignal("")
   const [inputRoom, setInputRoom] = createSignal("")
@@ -135,9 +300,12 @@ export function GamesChessPage(props: GamesChessPageProps) {
       if (game.turn() === "w") {
         setWhiteTime((t) => {
           if (t <= 1) {
-            setIsGameOver(true)
-            setGameStatus(locale() === "id" ? "Hitam menang! (Putih kehabisan waktu)" : "Black wins! (White timeout)")
-            playSound("gameover")
+            if (!isGameOver()) {
+              setIsGameOver(true)
+              setGameStatus(locale() === "id" ? "Hitam menang! (Putih kehabisan waktu) 🎉" : "Black wins! (White timeout) 🎉")
+              playSound("gameover")
+              triggerVictory("b")
+            }
             return 0
           }
           return t - 1
@@ -145,9 +313,12 @@ export function GamesChessPage(props: GamesChessPageProps) {
       } else {
         setBlackTime((t) => {
           if (t <= 1) {
-            setIsGameOver(true)
-            setGameStatus(locale() === "id" ? "Putih menang! (Hitam kehabisan waktu)" : "White wins! (Black timeout)")
-            playSound("gameover")
+            if (!isGameOver()) {
+              setIsGameOver(true)
+              setGameStatus(locale() === "id" ? "Putih menang! (Hitam kehabisan waktu) 🎉" : "White wins! (Black timeout) 🎉")
+              playSound("gameover")
+              triggerVictory("w")
+            }
             return 0
           }
           return t - 1
@@ -192,10 +363,14 @@ export function GamesChessPage(props: GamesChessPageProps) {
     setHistory(game.history())
 
     if (game.isCheckmate()) {
-      setIsGameOver(true)
-      const winner = game.turn() === "w" ? (locale() === "id" ? "Hitam" : "Black") : (locale() === "id" ? "Putih" : "White")
-      setGameStatus(locale() === "id" ? `Skakmat! ${winner} Menang! 🎉` : `Checkmate! ${winner} Wins! 🎉`)
-      playSound("gameover")
+      if (!isGameOver()) {
+        setIsGameOver(true)
+        const winnerColor: "w" | "b" = game.turn() === "w" ? "b" : "w"
+        const winnerName = winnerColor === "w" ? (locale() === "id" ? "Putih" : "White") : (locale() === "id" ? "Hitam" : "Black")
+        setGameStatus(locale() === "id" ? `Skakmat! ${winnerName} Menang! 🎉` : `Checkmate! ${winnerName} Wins! 🎉`)
+        playSound("gameover")
+        triggerVictory(winnerColor)
+      }
     } else if (game.isDraw()) {
       setIsGameOver(true)
       if (game.isStalemate()) setGameStatus(locale() === "id" ? "Remis! (Stalemate)" : "Draw! (Stalemate)")
@@ -508,6 +683,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
 
   return (
     <div class="relative min-h-screen bg-slate-950 text-slate-100">
+      <FireworksCanvas active={showFireworks()} />
       <MetaSEO
         title={locale() === "id" ? "Game Catur Real-Time vs AI & Online" : "Real-time Chess Game vs AI & Online"}
         description="Main catur online gratis di dedypry.site — Tanding lawan AI (Stockfish), Pass & Play 2P, atau Online Multiplayer real-time via WebSocket."
@@ -541,8 +717,13 @@ export function GamesChessPage(props: GamesChessPageProps) {
                   {mode() === "ai" ? "🤖" : "👤"}
                 </div>
                 <div>
-                  <div class="text-xs font-bold text-white">
-                    {playerColor() === "w" ? blackPlayerName() : whitePlayerName()}
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-white">
+                      {playerColor() === "w" ? blackPlayerName() : whitePlayerName()}
+                    </span>
+                    <span class="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                      {locale() === "id" ? "Skor" : "Score"}: {playerColor() === "w" ? blackScore() : whiteScore()}
+                    </span>
                   </div>
                   <div class="text-[10px] text-white/50">
                     {(playerColor() === "w" ? game.turn() === "b" : game.turn() === "w")
@@ -670,8 +851,13 @@ export function GamesChessPage(props: GamesChessPageProps) {
                   👤
                 </div>
                 <div>
-                  <div class="text-xs font-bold text-white">
-                    {playerColor() === "w" ? whitePlayerName() : blackPlayerName()}
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-white">
+                      {playerColor() === "w" ? whitePlayerName() : blackPlayerName()}
+                    </span>
+                    <span class="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                      {locale() === "id" ? "Skor" : "Score"}: {playerColor() === "w" ? whiteScore() : blackScore()}
+                    </span>
                   </div>
                   <div class="text-[10px] text-white/50">
                     {(playerColor() === "w" ? game.turn() === "w" : game.turn() === "b")
