@@ -131,15 +131,33 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
     if (wsClient) wsClient.close()
   })
 
-  // Start Kuis Session
-  const startQuiz = () => {
-    let pool = [...QUIZ_QUESTIONS]
-    if (selectedCategory() !== "all") {
-      pool = pool.filter((q) => q.category === selectedCategory())
+  // Start Kuis Session from Database API
+  const startQuiz = async () => {
+    let fetchedQuestions: QuizQuestion[] = []
+    try {
+      const apiBase = import.meta.env.VITE_API_BASE_URL || ""
+      const catParam = selectedCategory() !== "all" ? selectedCategory() : ""
+      const res = await fetch(`${apiBase}/api/quiz/questions?category=${catParam}&limit=10`)
+      if (res.ok) {
+        const json = await res.json()
+        if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+          fetchedQuestions = json.data
+        }
+      }
+    } catch {
+      // fallback
     }
-    // Shuffle questions
-    pool.sort(() => Math.random() - 0.5)
-    setQuestionsList(pool.slice(0, 10))
+
+    if (fetchedQuestions.length === 0) {
+      let pool = [...QUIZ_QUESTIONS]
+      if (selectedCategory() !== "all") {
+        pool = pool.filter((q) => q.category === selectedCategory())
+      }
+      pool.sort(() => Math.random() - 0.5)
+      fetchedQuestions = pool.slice(0, 10)
+    }
+
+    setQuestionsList(fetchedQuestions)
     setCurrentIndex(0)
     setUserAnswers([])
     setScore(0)
