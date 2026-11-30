@@ -92,6 +92,34 @@ export const app = new Elysia()
       }
     },
   })
+  .ws("/ws/chess", {
+    query: t.Object({
+      room: t.String(),
+    }),
+    open(ws) {
+      const room = ws.data.query.room
+      if (room) {
+        ws.subscribe(`chess:${room}`)
+        console.log(`[Elysia WS Chess] Client joined room chess:${room}`)
+      }
+    },
+    close(ws) {
+      const room = ws.data.query.room
+      if (room) {
+        ws.unsubscribe(`chess:${room}`)
+        console.log(`[Elysia WS Chess] Client left room chess:${room}`)
+      }
+    },
+    message(ws, message) {
+      const room = ws.data.query.room
+      if (room && message) {
+        app.server?.publish(
+          `chess:${room}`,
+          typeof message === "string" ? message : JSON.stringify(message)
+        )
+      }
+    },
+  })
   .use(authModule)
   .use(portfolioModule)
   .use(blogModule)

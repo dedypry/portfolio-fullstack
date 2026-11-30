@@ -15,6 +15,7 @@
     "@repo/utils": "workspace:*",
     "@solidjs/web": "^2.0.3",
     "aos": "^2.3.4",
+    "chess.js": "^1.4.0",
     "jspdf": "^4.2.1",
     "pusher-js": "^8.6.0",
     "solid-js": "^2.0.3",

@@ -23,6 +23,8 @@ import { fetchPortfolio } from "./lib/api.ts"
 import { BlogDetailPage } from "./pages/blog_detail/index.tsx"
 import { BlogIndexPage } from "./pages/blog_index/index.tsx"
 import { ContactPage } from "./pages/contact/index.tsx"
+import { GamesIndexPage } from "./pages/games_index/index.tsx"
+import { GamesChessPage } from "./pages/games_chess/index.tsx"
 import { HomePage } from "./pages/home/index.tsx"
 
 function FrontendRoutes() {
@@ -91,6 +93,21 @@ function FrontendRoutes() {
     return p === "/contact" || p === "/en/contact" || p === "/id/contact"
   })
 
+  const isGamesIndex = createMemo(() => {
+    const p = pathname()
+    return p === "/games" || p === "/en/games" || p === "/id/games"
+  })
+
+  const isChessGame = createMemo(() => {
+    const p = pathname()
+    return (
+      p === "/games/chess" ||
+      p === "/games/catur" ||
+      p === "/en/games/chess" ||
+      p === "/id/games/chess"
+    )
+  })
+
   return (
     <>
       <ScrollProgress />
@@ -137,6 +154,18 @@ function FrontendRoutes() {
         </Match>
         <Match when={isContact()}>
           <ContactPage
+            portfolio={portfolio()}
+            onOpenCommand={() => setCommandOpen(true)}
+          />
+        </Match>
+        <Match when={isGamesIndex()}>
+          <GamesIndexPage
+            portfolio={portfolio()}
+            onOpenCommand={() => setCommandOpen(true)}
+          />
+        </Match>
+        <Match when={isChessGame()}>
+          <GamesChessPage
             portfolio={portfolio()}
             onOpenCommand={() => setCommandOpen(true)}
           />
