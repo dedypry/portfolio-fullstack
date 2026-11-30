@@ -606,18 +606,18 @@ export function GamesChessPage(props: GamesChessPageProps) {
 
                             {/* Chess Piece Image */}
                             <Show when={p()}>
-                              {(pc) => {
-                                const key = `${pc().color}${pc().type.toUpperCase()}`
-                                const svgUrl = PIECE_SVG[key] ?? ""
-                                return (
-                                  <img
-                                    src={svgUrl}
-                                    alt={key}
-                                    draggable={false}
-                                    class="relative z-10 h-full w-full object-contain pointer-events-none drop-shadow-md transition-transform duration-150 hover:scale-105"
-                                  />
-                                )
-                              }}
+                              {(pc) => (
+                                <img
+                                  src={
+                                    PIECE_SVG[
+                                      `${pc().color}${pc().type.toUpperCase()}`
+                                    ] ?? ""
+                                  }
+                                  alt={`${pc().color}${pc().type}`}
+                                  draggable={false}
+                                  class="relative z-10 h-full w-full object-contain pointer-events-none drop-shadow-md transition-transform duration-150 hover:scale-105"
+                                />
+                              )}
                             </Show>
                           </button>
                         )
