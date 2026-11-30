@@ -45,6 +45,8 @@ interface ChessOnlinePlayer {
 interface ChessOnlineRoom {
   code: string
   players: ChessOnlinePlayer[]
+  fen: string
+  history: unknown[]
 }
 
 const chessOnlineRooms = new Map<string, ChessOnlineRoom>()
@@ -131,7 +133,12 @@ export const app = new Elysia()
       let room = chessOnlineRooms.get(roomCode)
 
       if (!room) {
-        room = { code: roomCode, players: [] }
+        room = {
+          code: roomCode,
+          players: [],
+          fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+          history: [],
+        }
         chessOnlineRooms.set(roomCode, room)
       }
 
@@ -170,6 +177,8 @@ export const app = new Elysia()
           playerId: clientId,
           color: assignedColor,
           players: getPublicPlayers(room),
+          fen: room.fen,
+          history: room.history,
         })
       )
 
@@ -211,12 +220,31 @@ export const app = new Elysia()
     },
     message(ws, message) {
       const roomCode = ws.data.query.room?.trim().toLowerCase()
-      if (roomCode && message) {
-        app.server?.publish(
-          `chess:${roomCode}`,
-          typeof message === "string" ? message : JSON.stringify(message)
-        )
+      if (!roomCode || !message) return
+
+      const room = chessOnlineRooms.get(roomCode)
+      try {
+        const parsed = typeof message === "string" ? JSON.parse(message) : message
+        if (room && parsed) {
+          if (parsed.fen) {
+            room.fen = parsed.fen
+          }
+          if (Array.isArray(parsed.history)) {
+            room.history = parsed.history
+          }
+          if (parsed.type === "reset") {
+            room.fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+            room.history = []
+          }
+        }
+      } catch {
+        // ignore
       }
+
+      app.server?.publish(
+        `chess:${roomCode}`,
+        typeof message === "string" ? message : JSON.stringify(message)
+      )
     },
   })
   .use(authModule)
