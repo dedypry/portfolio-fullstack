@@ -442,3 +442,27 @@ export const commentsRelations = relations(comments, ({ one, many }) => ({
     relationName: "comment_replies",
   }),
 }))
+
+/* ─── Quiz Questions Table ────────────────────────────────── */
+
+export const quizQuestions = pgTable(
+  "quiz_questions",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    category: text("category").notNull(),
+    questionId: text("question_id").notNull(),
+    questionEn: text("question_en").notNull(),
+    optionsId: jsonb("options_id").notNull(),
+    optionsEn: jsonb("options_en").notNull(),
+    answerIndex: integer("answer_index").notNull(),
+    explanationId: text("explanation_id").notNull(),
+    explanationEn: text("explanation_en").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("quiz_questions_category_idx").on(table.category),
+    index("quiz_questions_created_at_idx").on(table.createdAt),
+  ]
+)

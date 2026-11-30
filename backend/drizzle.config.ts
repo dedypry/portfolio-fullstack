@@ -2,7 +2,7 @@ import path from "node:path"
 import { config as loadEnv } from "dotenv"
 import { defineConfig } from "drizzle-kit"
 
-loadEnv({ path: path.resolve(import.meta.dir, ".env") })
+loadEnv({ path: path.resolve(process.cwd(), ".env") })
 
 const dbCredentials = process.env.DATABASE_URL
   ? { url: process.env.DATABASE_URL }

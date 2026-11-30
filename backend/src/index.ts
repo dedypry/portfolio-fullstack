@@ -13,6 +13,7 @@ import { newsletterModule } from "./modules/newsletter"
 import { dashboardModule } from "./modules/dashboard"
 import { portfolioModule } from "./modules/portfolio"
 import { uploadModule } from "./modules/upload"
+import { quizModule } from "./modules/quiz"
 import { jwtPlugin } from "./plugins/jwt"
 import { ServiceError } from "./utils/errors"
 
@@ -294,6 +295,7 @@ export const app = new Elysia()
   .use(aiModule)
   .use(uploadModule)
   .use(dashboardModule)
+  .use(quizModule)
 
 export type App = typeof app
 
