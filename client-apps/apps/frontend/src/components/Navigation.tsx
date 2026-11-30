@@ -215,7 +215,7 @@ export function Navigation(props: NavigationProps) {
           </span>
         </Link>
 
-        <nav class="hidden md:flex" aria-label="Primary">
+        <nav class="hidden lg:flex" aria-label="Primary">
           <div
             ref={(el) => {
               navLinksWrapRef = el
@@ -262,7 +262,7 @@ export function Navigation(props: NavigationProps) {
           </div>
         </nav>
 
-        <div class="hidden items-center gap-2 md:flex">
+        <div class="hidden items-center gap-2 lg:flex">
           <Show when={props.onOpenCommand}>
             <button
               type="button"
@@ -309,7 +309,19 @@ export function Navigation(props: NavigationProps) {
           </button>
         </div>
 
-        <div class="flex items-center gap-2 md:hidden">
+        <div class="flex items-center gap-2 lg:hidden">
+          <Show when={props.onOpenCommand}>
+            <button
+              type="button"
+              onClick={() => props.onOpenCommand?.()}
+              class="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-white/70 transition hover:border-white/25 hover:text-white"
+              title={dict().nav.commandPalette}
+            >
+              <CommandIcon size={13} />
+              <span class="font-mono text-[11px]">⌘K</span>
+            </button>
+          </Show>
+
           <button
             type="button"
             onClick={toggleLocale}
@@ -331,6 +343,15 @@ export function Navigation(props: NavigationProps) {
           </button>
           <button
             type="button"
+            onClick={handleDownloadCv}
+            disabled={downloadingCv()}
+            class="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/15 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:border-accent/60 hover:bg-accent/25 disabled:opacity-60"
+          >
+            <DownloadIcon size={13} />
+            {downloadingCv() ? dict().nav.generating : dict().nav.downloadCV}
+          </button>
+          <button
+            type="button"
             onClick={() => setMobileOpen((v) => !v)}
             class="grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-white"
             aria-label={dict().nav.toggleMenu}
@@ -341,7 +362,7 @@ export function Navigation(props: NavigationProps) {
       </div>
 
       <Show when={mobileOpen()}>
-        <div class="bg-ink-950/95 border-b border-white/10 px-5 py-4 backdrop-blur-xl md:hidden">
+        <div class="bg-ink-950/95 border-b border-white/10 px-5 py-4 backdrop-blur-xl lg:hidden">
           <div class="flex flex-col gap-1">
             <For each={navLinks()}>
               {(item) => (
