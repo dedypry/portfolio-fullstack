@@ -381,13 +381,27 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
   }
 
   const triggerVictory = (winnerColor: "w" | "b") => {
+    let newWhiteScore = whiteScore()
+    let newBlackScore = blackScore()
+
     if (winnerColor === "w") {
-      setWhiteScore((s) => s + 1)
+      newWhiteScore += 1
+      setWhiteScore(newWhiteScore)
     } else {
-      setBlackScore((s) => s + 1)
+      newBlackScore += 1
+      setBlackScore(newBlackScore)
     }
     setShowFireworks(true)
     setTimeout(() => setShowFireworks(false), 7000)
+
+    if (mode() === "online" && roomCode()) {
+      updateFirebaseChessRoom(roomCode(), {
+        whiteScore: newWhiteScore,
+        blackScore: newBlackScore,
+      } as any)
+    }
+
+    persistChess3dSession()
 
     const isPlayerVictory =
       mode() === "local" ||
@@ -528,6 +542,29 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
     setFen(game.fen())
     setHistory(game.history())
 
+    if (game.isCheckmate()) {
+      if (!isGameOver()) {
+        setIsGameOver(true)
+        const winnerColor: "w" | "b" = game.turn() === "w" ? "b" : "w"
+        const winnerName =
+          winnerColor === "w"
+            ? locale() === "id"
+              ? "Putih"
+              : "White"
+            : locale() === "id"
+              ? "Hitam"
+              : "Black"
+        setGameStatus(
+          locale() === "id"
+            ? `SKAKMAT! ${winnerName} Menang! 🎉`
+            : `CHECKMATE! ${winnerName} Wins! 🎉`
+        )
+        playSound("gameover")
+        triggerVictory(winnerColor)
+      }
+      return
+    }
+
     const winnerColor = game.kingCapturedWinner()
     if (winnerColor) {
       if (!isGameOver()) {
@@ -548,7 +585,10 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
         playSound("gameover")
         triggerVictory(winnerColor)
       }
-    } else if (game.isDraw()) {
+      return
+    }
+
+    if (game.isDraw()) {
       setIsGameOver(true)
       if (game.isInsufficientMaterial()) {
         setGameStatus(
@@ -560,13 +600,17 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
         setGameStatus(locale() === "id" ? "Remis!" : "Draw!")
       }
       playSound("gameover")
-    } else if (game.inCheck()) {
+      return
+    }
+
+    if (game.inCheck()) {
       setGameStatus(locale() === "id" ? "SKAK! Jaga Raja Anda!" : "CHECK! Guard Your King!")
       playSound("check")
-    } else {
-      setIsGameOver(false)
-      setGameStatus("")
+      return
     }
+
+    setIsGameOver(false)
+    setGameStatus("")
   }
 
   const restoreBoard3dState = (
