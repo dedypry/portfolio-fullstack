@@ -35,12 +35,12 @@ export function GamesIndexPage(props: GamesIndexPageProps) {
       category: locale() === "id" ? "Strategi & AI" : "Strategy & AI",
       description:
         locale() === "id"
-          ? "Permainan catur interaktif lengkap dengan mode Tanding vs AI (Stockfish Engine), Pass & Play (2 Pemain LOKAL), dan Online Multiplayer Real-time menggunakan Elysia WebSocket."
-          : "Interactive chess game featuring Singleplayer vs AI (Stockfish), Pass & Play (Local 2P), and Real-time Online Multiplayer powered by Elysia WebSocket.",
+          ? "Permainan catur interaktif lengkap dengan mode Tanding vs AI (Stockfish Engine), Pass & Play (2 Pemain LOKAL), dan Online Multiplayer Real-time menggunakan Firebase Realtime Database."
+          : "Interactive chess game featuring Singleplayer vs AI (Stockfish), Pass & Play (Local 2P), and Real-time Online Multiplayer powered by Firebase Realtime Database.",
       tags: [
         "Singleplayer vs AI",
         "Pass & Play 2P",
-        "Online WebSocket",
+        "Firebase Realtime",
         "Chess Clock",
         "Evaluation Bar",
       ],
@@ -62,7 +62,7 @@ export function GamesIndexPage(props: GamesIndexPageProps) {
         "Babylon.js 3D",
         "360° Orbit Camera",
         "VS AI",
-        "Online WebSocket",
+        "Firebase Realtime",
         "3D Themes",
       ],
       icon: "👑",

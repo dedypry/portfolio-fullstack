@@ -5,6 +5,10 @@ import { Footer } from "../../../components/Footer.tsx"
 import { MetaSEO } from "../../../components/MetaSEO.tsx"
 import { Navigation } from "../../../components/Navigation.tsx"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
+import {
+  loadFirebaseGameSession,
+  saveFirebaseGameSession,
+} from "../../../lib/firebaseService.ts"
 import { GameCommentsSection } from "../components/GameCommentsSection.tsx"
 import { GameHowToPlaySection } from "../components/GameHowToPlaySection.tsx"
 import { GamePlayAgainDialog } from "../components/GamePlayAgainDialog.tsx"
@@ -39,6 +43,22 @@ interface GamesSudokuPageProps {
 interface SudokuHistoryEntry {
   grid: number[][]
   notes: number[][][]
+}
+
+interface SudokuSavedSession {
+  difficulty: SudokuDifficulty
+  gridJson: string
+  solutionJson: string
+  givensJson: string
+  notesJson: string
+  undoJson: string
+  hintsLeft: number
+  mistakes: number
+  score: number
+  elapsedSeconds: number
+  isSolved: boolean
+  theme3d: SudokuTheme
+  cameraPreset: SudokuCameraPreset
 }
 
 function FireworksCanvas(props: { active: boolean }) {
@@ -286,6 +306,26 @@ export function GamesSudokuPage(props: GamesSudokuPageProps) {
   const [isFullscreen, setIsFullscreen] = createSignal(false)
 
   let arenaContainerRef: HTMLDivElement | undefined
+  let isHydratingSudoku = false
+
+  const persistSudokuSession = () => {
+    if (isHydratingSudoku) return
+    void saveFirebaseGameSession<SudokuSavedSession>("sudoku", {
+      difficulty: difficulty(),
+      gridJson: JSON.stringify(grid()),
+      solutionJson: JSON.stringify(solution()),
+      givensJson: JSON.stringify(givens()),
+      notesJson: JSON.stringify(notes()),
+      undoJson: JSON.stringify(undoStack().slice(-25)),
+      hintsLeft: hintsLeft(),
+      mistakes: mistakes(),
+      score: score(),
+      elapsedSeconds: elapsedSeconds(),
+      isSolved: isSolved(),
+      theme3d: theme3d(),
+      cameraPreset: cameraPreset(),
+    })
+  }
 
   const conflicts = createMemo(() => findSudokuConflicts(grid()))
 
@@ -335,6 +375,7 @@ export function GamesSudokuPage(props: GamesSudokuPageProps) {
     setIsSolved(false)
     setShowFireworks(false)
     setPlayAgainOpen(false)
+    persistSudokuSession()
   }
 
   const handleVictory = () => {
@@ -345,6 +386,7 @@ export function GamesSudokuPage(props: GamesSudokuPageProps) {
     setShowFireworks(true)
     setPlayAgainOpen(true)
     playSudokuSound("win")
+    persistSudokuSession()
   }
 
   const pushHistory = () => {
@@ -403,6 +445,7 @@ export function GamesSudokuPage(props: GamesSudokuPageProps) {
       setHintCell(null)
       setHintMessage(null)
       playSudokuSound("note")
+      persistSudokuSession()
       return
     }
 
@@ -434,6 +477,8 @@ export function GamesSudokuPage(props: GamesSudokuPageProps) {
 
     if (isSudokuSolved(nextGrid, solution())) {
       handleVictory()
+    } else {
+      persistSudokuSession()
     }
   }
 
@@ -457,6 +502,7 @@ export function GamesSudokuPage(props: GamesSudokuPageProps) {
     setHintCell(null)
     setHintMessage(null)
     playSudokuSound("note")
+    persistSudokuSession()
   }
 
   const handleUndo = () => {
@@ -470,6 +516,7 @@ export function GamesSudokuPage(props: GamesSudokuPageProps) {
     setHintCell(null)
     setHintMessage(null)
     playSudokuSound("note")
+    persistSudokuSession()
   }
 
   const handleSmartHint = () => {
@@ -513,6 +560,8 @@ export function GamesSudokuPage(props: GamesSudokuPageProps) {
 
     if (isSudokuSolved(nextGrid, solution())) {
       handleVictory()
+    } else {
+      persistSudokuSession()
     }
   }
 
@@ -576,9 +625,56 @@ export function GamesSudokuPage(props: GamesSudokuPageProps) {
       setStartDialogOpen(true)
     }
 
+    void (async () => {
+      isHydratingSudoku = true
+      const session =
+        await loadFirebaseGameSession<SudokuSavedSession>("sudoku")
+      if (session && session.gridJson && session.solutionJson && session.givensJson) {
+        try {
+          const parsedGrid = JSON.parse(session.gridJson) as number[][]
+          const parsedSol = JSON.parse(session.solutionJson) as number[][]
+          const parsedGivens = JSON.parse(session.givensJson) as boolean[][]
+          const parsedNotes = session.notesJson
+            ? (JSON.parse(session.notesJson) as number[][][])
+            : createEmptyNotesGrid()
+          const parsedUndo = session.undoJson
+            ? (JSON.parse(session.undoJson) as SudokuHistoryEntry[])
+            : []
+
+          if (parsedGrid.length === 9 && parsedSol.length === 9) {
+            setDifficulty(session.difficulty ?? "medium")
+            setGrid(parsedGrid)
+            setSolution(parsedSol)
+            setGivens(parsedGivens)
+            setNotes(parsedNotes)
+            setUndoStack(parsedUndo)
+            setHintsLeft(session.hintsLeft ?? 3)
+            setMistakes(session.mistakes ?? 0)
+            setScore(session.score ?? 0)
+            setElapsedSeconds(session.elapsedSeconds ?? 0)
+            setIsSolved(Boolean(session.isSolved))
+            if (session.theme3d) setTheme3d(session.theme3d)
+            if (session.cameraPreset) setCameraPreset(session.cameraPreset)
+          }
+        } catch {
+          // ignore malformed stored session
+        }
+      } else {
+        isHydratingSudoku = false
+        persistSudokuSession()
+        return
+      }
+      isHydratingSudoku = false
+    })()
+
+    let tickCount = 0
     const timer = setInterval(() => {
-      if (hasConfirmedPlayer() && !isSolved()) {
+      if (hasConfirmedPlayer() && !isSolved() && !isHydratingSudoku) {
         setElapsedSeconds((t) => t + 1)
+        tickCount++
+        if (tickCount % 5 === 0) {
+          persistSudokuSession()
+        }
       }
     }, 1000)
 

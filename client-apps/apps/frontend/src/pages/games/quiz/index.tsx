@@ -12,9 +12,31 @@ import {
   getSavedGamePlayerName,
 } from "../components/GameStartDialog.tsx"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
+import {
+  getOrCreateFirebasePlayerId,
+  joinOrCreateFirebaseQuizRoom,
+  loadFirebaseGameSession,
+  saveFirebaseGameSession,
+  subscribeFirebaseQuizRoom,
+  updateFirebaseQuizPlayerScore,
+} from "../../../lib/firebaseService.ts"
 import { QUIZ_QUESTIONS, type QuizQuestion } from "./questions.ts"
 import { QuizQuestionCard } from "./components/QuizQuestionCard.tsx"
 import { QuizSummaryView } from "./components/QuizSummaryView.tsx"
+
+interface QuizSavedSession {
+  gameState: "lobby" | "playing" | "summary"
+  mode: QuizMode
+  selectedCategory: QuizCategory
+  questionsJson: string
+  currentIndex: number
+  userAnswersJson: string
+  score: number
+  streak: number
+  maxStreak: number
+  botScore: number
+  roomCode?: string
+}
 
 interface GamesQuizPageProps {
   portfolio?: PortfolioResponse | null
@@ -111,7 +133,28 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
   )
   const [isOnlineConnected, setIsOnlineConnected] = createSignal(false)
   const [onlineOpponentScore, setOnlineOpponentScore] = createSignal(0)
-  let wsClient: WebSocket | null = null
+  let unsubscribeQuizRoom: (() => void) | null = null
+  let isHydratingQuiz = false
+  const myPlayerId = getOrCreateFirebasePlayerId()
+
+  const persistQuizSession = (
+    overrideState?: "lobby" | "playing" | "summary",
+  ) => {
+    if (isHydratingQuiz) return
+    void saveFirebaseGameSession<QuizSavedSession>("quiz", {
+      gameState: overrideState ?? gameState(),
+      mode: mode(),
+      selectedCategory: selectedCategory(),
+      questionsJson: JSON.stringify(questionsList()),
+      currentIndex: currentIndex(),
+      userAnswersJson: JSON.stringify(userAnswers()),
+      score: score(),
+      streak: streak(),
+      maxStreak: maxStreak(),
+      botScore: botScore(),
+      roomCode: roomCode(),
+    })
+  }
 
   // Timer State (15 seconds per question)
   const [timeLeft, setTimeLeft] = createSignal(15)
@@ -141,8 +184,39 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
 
   onCleanup(() => {
     if (timerInterval) clearInterval(timerInterval)
-    if (wsClient) wsClient.close()
+    if (unsubscribeQuizRoom) unsubscribeQuizRoom()
   })
+
+  const buildQuestionsPool = async (
+    category: QuizCategory,
+  ): Promise<QuizQuestion[]> => {
+    let fetchedQuestions: QuizQuestion[] = []
+    try {
+      const apiBase = import.meta.env.VITE_API_BASE_URL || ""
+      const catParam = category !== "all" ? category : ""
+      const res = await fetch(
+        `${apiBase}/api/quiz/questions?category=${catParam}&limit=10`,
+      )
+      if (res.ok) {
+        const json = await res.json()
+        if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+          fetchedQuestions = json.data
+        }
+      }
+    } catch {
+      // fallback to local question bank
+    }
+
+    if (fetchedQuestions.length === 0) {
+      let pool = [...QUIZ_QUESTIONS]
+      if (category !== "all") {
+        pool = pool.filter((q) => q.category === category)
+      }
+      pool.sort(() => Math.random() - 0.5)
+      fetchedQuestions = pool.slice(0, 10)
+    }
+    return fetchedQuestions
+  }
 
   onSettled(() => {
     const autoStart = consumePendingGameAutoStart("quiz")
@@ -155,24 +229,86 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
       // fallback
     }
 
-    if (roomParam) {
-      setMode("multiplayer")
-      setInputRoom(roomParam)
-      if (saved) {
-        setPlayerName(saved)
-        setPlayerNameInput(saved)
-        joinQuizRoom(roomParam)
-      } else {
-        setStartDialogOpen(true)
-      }
-      return
-    }
-
-    if (autoStart && saved) {
+    if (saved) {
       setPlayerName(saved)
       setPlayerNameInput(saved)
-      void startQuiz()
     }
+
+    void (async () => {
+      isHydratingQuiz = true
+      const session = await loadFirebaseGameSession<QuizSavedSession>("quiz")
+      isHydratingQuiz = false
+
+      if (roomParam) {
+        setMode("multiplayer")
+        setInputRoom(roomParam)
+        if (saved) {
+          await joinQuizRoom(
+            roomParam,
+            session?.roomCode === roomParam.toLowerCase() ? session : null,
+          )
+        } else {
+          setStartDialogOpen(true)
+        }
+        return
+      }
+
+      if (
+        session &&
+        (session.gameState === "playing" || session.gameState === "summary") &&
+        session.questionsJson
+      ) {
+        try {
+          const parsedQuestions = JSON.parse(
+            session.questionsJson,
+          ) as QuizQuestion[]
+          const parsedAnswers = session.userAnswersJson
+            ? (JSON.parse(session.userAnswersJson) as {
+                questionId: string
+                selectedIndex: number
+                isCorrect: boolean
+                timeSpent: number
+              }[])
+            : []
+
+          if (parsedQuestions.length > 0) {
+            setMode(session.mode ?? "speedrun")
+            setSelectedCategory(session.selectedCategory ?? "all")
+            setQuestionsList(parsedQuestions)
+            setCurrentIndex(
+              Math.min(session.currentIndex ?? 0, parsedQuestions.length - 1),
+            )
+            setUserAnswers(parsedAnswers)
+            setScore(session.score ?? 0)
+            setStreak(session.streak ?? 0)
+            setMaxStreak(session.maxStreak ?? 0)
+            setBotScore(session.botScore ?? 0)
+            setGameState(session.gameState)
+
+            if (session.mode === "multiplayer" && session.roomCode) {
+              setRoomCode(session.roomCode)
+              setInputRoom(session.roomCode)
+              setIsOnlineConnected(true)
+              subscribeToOpponentScore(session.roomCode)
+            }
+
+            if (session.gameState === "playing") {
+              startTimer()
+              if (session.mode === "vs_bot") {
+                simulateBotAnswer()
+              }
+            }
+            return
+          }
+        } catch {
+          // ignore malformed stored quiz session
+        }
+      }
+
+      if (autoStart && saved) {
+        void startQuiz()
+      }
+    })()
   })
 
   const handleRequestStartQuiz = () => {
@@ -183,37 +319,18 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
       return
     }
     if (mode() === "multiplayer") {
-      joinQuizRoom(inputRoom())
+      void joinQuizRoom(inputRoom())
     } else {
       void startQuiz()
     }
   }
 
-  // Start Kuis Session from Database API
-  const startQuiz = async () => {
-    let fetchedQuestions: QuizQuestion[] = []
-    try {
-      const apiBase = import.meta.env.VITE_API_BASE_URL || ""
-      const catParam = selectedCategory() !== "all" ? selectedCategory() : ""
-      const res = await fetch(`${apiBase}/api/quiz/questions?category=${catParam}&limit=10`)
-      if (res.ok) {
-        const json = await res.json()
-        if (json.success && Array.isArray(json.data) && json.data.length > 0) {
-          fetchedQuestions = json.data
-        }
-      }
-    } catch {
-      // fallback
-    }
-
-    if (fetchedQuestions.length === 0) {
-      let pool = [...QUIZ_QUESTIONS]
-      if (selectedCategory() !== "all") {
-        pool = pool.filter((q) => q.category === selectedCategory())
-      }
-      pool.sort(() => Math.random() - 0.5)
-      fetchedQuestions = pool.slice(0, 10)
-    }
+  // Start Quiz Session
+  const startQuiz = async (prebuiltQuestions?: QuizQuestion[]) => {
+    const fetchedQuestions =
+      prebuiltQuestions && prebuiltQuestions.length > 0
+        ? prebuiltQuestions
+        : await buildQuestionsPool(selectedCategory())
 
     setQuestionsList(fetchedQuestions)
     setCurrentIndex(0)
@@ -228,9 +345,19 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
     setPlayAgainOpen(false)
     setGameState("playing")
 
+    if (mode() === "multiplayer" && roomCode()) {
+      void updateFirebaseQuizPlayerScore(
+        roomCode(),
+        myPlayerId,
+        playerNameInput() || playerName() || "Player",
+        0,
+        0,
+      )
+    }
+
+    persistQuizSession("playing")
     startTimer()
 
-    // Trigger bot thinking if vs_bot mode
     if (mode() === "vs_bot") {
       simulateBotAnswer()
     }
@@ -296,16 +423,17 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
       },
     ])
 
-    // Broadcast answer to WebSocket if online mode
-    if (mode() === "multiplayer" && wsClient && wsClient.readyState === WebSocket.OPEN) {
-      wsClient.send(
-        JSON.stringify({
-          type: "quiz_answer",
-          score: score(),
-          questionIndex: currentIndex(),
-        })
+    // Sync score to Firebase Realtime Database in Online Duel mode
+    if (mode() === "multiplayer" && roomCode()) {
+      void updateFirebaseQuizPlayerScore(
+        roomCode(),
+        myPlayerId,
+        playerNameInput() || playerName() || "Player",
+        score(),
+        currentIndex() + 1,
       )
     }
+    persistQuizSession()
 
     // Auto advance to next question after 1.8s
     setTimeout(() => {
@@ -319,6 +447,7 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
       setCurrentIndex((i) => i + 1)
       setSelectedOption(null)
       setIsAnswered(false)
+      persistQuizSession("playing")
       startTimer()
 
       if (mode() === "vs_bot") {
@@ -327,6 +456,7 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
     } else {
       // Quiz Finished!
       setGameState("summary")
+      persistQuizSession("summary")
       playQuizSound("finish")
 
       const didWin =
@@ -342,13 +472,29 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
     }
   }
 
-  // Connect Online WebSocket
-  const joinQuizRoom = (codeToJoin: string) => {
+  const subscribeToOpponentScore = (cleanCode: string) => {
+    if (unsubscribeQuizRoom) unsubscribeQuizRoom()
+    unsubscribeQuizRoom = subscribeFirebaseQuizRoom(cleanCode, (roomData) => {
+      if (!roomData.players) return
+      const opponents = Object.values(roomData.players).filter(
+        (p) => p.id !== myPlayerId,
+      )
+      if (opponents.length > 0) {
+        const highestOpponent = Math.max(...opponents.map((o) => o.score ?? 0))
+        setOnlineOpponentScore(highestOpponent)
+      }
+    })
+  }
+
+  // Connect Online Duel via Firebase Realtime Database
+  const joinQuizRoom = async (
+    codeToJoin: string,
+    restoredSession?: QuizSavedSession | null,
+  ) => {
     if (!codeToJoin.trim()) return
     const cleanCode = codeToJoin.trim().toLowerCase()
     setRoomCode(cleanCode)
 
-    // Update query param ?room=cleanCode in browser URL without full reload
     try {
       const urlObj = new URL(window.location.href)
       urlObj.searchParams.set("room", cleanCode)
@@ -357,41 +503,57 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
       // fallback
     }
 
-    if (wsClient) wsClient.close()
+    const defaultPool = await buildQuestionsPool(selectedCategory())
+    const activeName = playerNameInput().trim() || playerName().trim() || "Player"
 
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
-    let wsHost = window.location.host
-    if (import.meta.env.VITE_API_BASE_URL) {
+    const room = await joinOrCreateFirebaseQuizRoom(
+      cleanCode,
+      myPlayerId,
+      activeName,
+      selectedCategory(),
+      JSON.stringify(defaultPool),
+    )
+
+    setIsOnlineConnected(true)
+    subscribeToOpponentScore(cleanCode)
+
+    let roomQuestions = defaultPool
+    if (room.questionsJson) {
       try {
-        wsHost = new URL(import.meta.env.VITE_API_BASE_URL).host
+        const parsed = JSON.parse(room.questionsJson) as QuizQuestion[]
+        if (parsed.length > 0) roomQuestions = parsed
       } catch {
         // fallback
       }
     }
 
-    const name = encodeURIComponent(playerNameInput().trim() || "Player")
-    const url = `${protocol}//${wsHost}/ws/quiz?room=${encodeURIComponent(cleanCode)}&name=${name}`
-    wsClient = new WebSocket(url)
-
-    wsClient.onopen = () => {
-      setIsOnlineConnected(true)
-      startQuiz()
-    }
-
-    wsClient.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data)
-        if (data.type === "quiz_answer" && typeof data.score === "number") {
-          setOnlineOpponentScore(data.score)
+    if (
+      restoredSession &&
+      (restoredSession.gameState === "playing" ||
+        restoredSession.gameState === "summary")
+    ) {
+      setQuestionsList(roomQuestions)
+      setCurrentIndex(
+        Math.min(restoredSession.currentIndex ?? 0, roomQuestions.length - 1),
+      )
+      if (restoredSession.userAnswersJson) {
+        try {
+          setUserAnswers(JSON.parse(restoredSession.userAnswersJson))
+        } catch {
+          // ignore
         }
-      } catch {
-        // ignore
       }
+      setScore(restoredSession.score ?? 0)
+      setStreak(restoredSession.streak ?? 0)
+      setMaxStreak(restoredSession.maxStreak ?? 0)
+      setGameState(restoredSession.gameState)
+      if (restoredSession.gameState === "playing") {
+        startTimer()
+      }
+      return
     }
 
-    wsClient.onclose = () => {
-      setIsOnlineConnected(false)
-    }
+    await startQuiz(roomQuestions)
   }
 
   // Grade Performance Evaluation
@@ -497,7 +659,7 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
                 >
                   <span class="text-2xl mb-1">🌐</span>
                   <span class="text-xs font-bold">Online Duel</span>
-                  <span class="text-[10px] text-white/50 mt-1">WebSocket Multiplayer</span>
+                  <span class="text-[10px] text-white/50 mt-1">Firebase Realtime</span>
                 </button>
               </div>
             </div>
@@ -688,7 +850,10 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
             performanceGrade={performanceGrade()}
             userAnswers={userAnswers()}
             onPlayAgain={() => void startQuiz()}
-            onBackToLobby={() => setGameState("lobby")}
+            onBackToLobby={() => {
+              setGameState("lobby")
+              persistQuizSession("lobby")
+            }}
           />
         </Show>
 
@@ -728,7 +893,7 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
           setPlayerNameInput(name)
           setStartDialogOpen(false)
           if (mode() === "multiplayer" && inputRoom().trim()) {
-            joinQuizRoom(inputRoom())
+            void joinQuizRoom(inputRoom())
           } else {
             void startQuiz()
           }

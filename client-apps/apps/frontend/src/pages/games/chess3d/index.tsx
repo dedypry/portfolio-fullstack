@@ -12,6 +12,33 @@ import {
   type CameraPreset3d,
 } from "./components/Chess3dBoard.tsx"
 import { FreeChessGame } from "./freeChessEngine.ts"
+import {
+  getOrCreateFirebasePlayerId,
+  loadFirebaseGameSession,
+  registerFirebaseChessPlayer,
+  saveFirebaseGameSession,
+  subscribeFirebaseChessRoom,
+  updateFirebaseChessRoom,
+  type FirebasePlayer,
+} from "../../../lib/firebaseService.ts"
+
+interface Chess3dSavedSession {
+  mode: GameMode
+  aiDiff: AiDifficulty
+  playerColor: "w" | "b"
+  timeControl: number
+  fen: string
+  history?: string[]
+  movesJson?: string
+  lastMove?: { from: Square; to: Square } | null
+  whiteTime: number
+  blackTime: number
+  whiteScore: number
+  blackScore: number
+  theme3d?: BoardTheme3d
+  cameraPreset?: CameraPreset3d
+  roomCode?: string
+}
 import { GameCommentsSection } from "../components/GameCommentsSection.tsx"
 import { GameHowToPlaySection } from "../components/GameHowToPlaySection.tsx"
 import { GamePlayAgainDialog } from "../components/GamePlayAgainDialog.tsx"
@@ -322,16 +349,36 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
   const [myOnlineColor, setMyOnlineColor] = createSignal<"w" | "b">("w")
   const [isOnlineConnected, setIsOnlineConnected] = createSignal(false)
   const [onlineError, setOnlineError] = createSignal<string | null>(null)
-  const [onlinePlayers, setOnlinePlayers] = createSignal<
-    { id: string; name: string; color: "w" | "b" }[]
-  >([])
-  let wsClient: WebSocket | null = null
+  const [onlinePlayers, setOnlinePlayers] = createSignal<FirebasePlayer[]>([])
+  let unsubscribeFirebase: (() => void) | null = null
+  let isHydratingSession = false
 
   // Timer state
   const [timeControl, setTimeControl] = createSignal<number>(300)
   const [whiteTime, setWhiteTime] = createSignal<number>(300)
   const [blackTime, setBlackTime] = createSignal<number>(300)
   let timerInterval: ReturnType<typeof setInterval> | null = null
+
+  const persistChess3dSession = () => {
+    if (isHydratingSession) return
+    void saveFirebaseGameSession<Chess3dSavedSession>("chess3d", {
+      mode: mode(),
+      aiDiff: aiDiff(),
+      playerColor: playerColor(),
+      timeControl: timeControl(),
+      fen: game.fen(),
+      history: history(),
+      movesJson: JSON.stringify(game.getMoveInputs()),
+      lastMove: lastMove(),
+      whiteTime: whiteTime(),
+      blackTime: blackTime(),
+      whiteScore: whiteScore(),
+      blackScore: blackScore(),
+      theme3d: theme3d(),
+      cameraPreset: cameraPreset(),
+      roomCode: roomCode(),
+    })
+  }
 
   const triggerVictory = (winnerColor: "w" | "b") => {
     if (winnerColor === "w") {
@@ -377,8 +424,10 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
     if (timerInterval) clearInterval(timerInterval)
     if (timeControl() <= 0) return
 
+    let tickCount = 0
     timerInterval = setInterval(() => {
-      if (isGameOver()) return
+      if (isGameOver() || !hasStarted()) return
+      tickCount++
       if (game.turn() === "w") {
         setWhiteTime((t) => {
           if (t <= 1) {
@@ -391,6 +440,7 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
               )
               playSound("gameover")
               triggerVictory("b")
+              persistChess3dSession()
             }
             return 0
           }
@@ -408,11 +458,15 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
               )
               playSound("gameover")
               triggerVictory("w")
+              persistChess3dSession()
             }
             return 0
           }
           return t - 1
         })
+      }
+      if (tickCount % 5 === 0) {
+        persistChess3dSession()
       }
     }, 1000)
   }
@@ -420,7 +474,7 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
   onCleanup(() => {
     if (timerInterval) clearInterval(timerInterval)
     if (victoryDialogTimer) clearTimeout(victoryDialogTimer)
-    if (wsClient) wsClient.close()
+    if (unsubscribeFirebase) unsubscribeFirebase()
   })
 
   const formatTime = (secs: number) => {
@@ -510,8 +564,37 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
       setGameStatus(locale() === "id" ? "SKAK! Jaga Raja Anda!" : "CHECK! Guard Your King!")
       playSound("check")
     } else {
+      setIsGameOver(false)
       setGameStatus("")
     }
+  }
+
+  const restoreBoard3dState = (
+    targetFen: string,
+    savedHistory?: string[],
+    movesJson?: string,
+    savedLastMove?: { from: Square; to: Square } | null,
+  ) => {
+    let replayed = false
+    if (movesJson) {
+      try {
+        const parsed = JSON.parse(movesJson) as {
+          from: Square
+          to: Square
+          promotion?: PieceSymbol
+        }[]
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          replayed = game.replayMoveInputs(parsed) && game.fen() === targetFen
+        }
+      } catch {
+        replayed = false
+      }
+    }
+    if (!replayed) {
+      game.load(targetFen, savedHistory)
+    }
+    setLastMove(savedLastMove ?? null)
+    updateStatus()
   }
 
   const makeAiMove = () => {
@@ -570,6 +653,7 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
         if (moveRes.captured) playSound("capture")
         else playSound("move")
         updateStatus()
+        persistChess3dSession()
       }
     }, 350)
   }
@@ -590,6 +674,22 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
     setBlackTime(timeControl())
     updateStatus()
     startTimer()
+
+    if (mode() === "online" && roomCode()) {
+      void updateFirebaseChessRoom(
+        roomCode(),
+        {
+          fen: game.fen(),
+          history: [],
+          movesJson: "[]",
+          lastMove: null,
+          whiteScore: whiteScore(),
+          blackScore: blackScore(),
+        },
+        "chess3d_rooms",
+      )
+    }
+    persistChess3dSession()
 
     if (mode() === "ai" && playerColor() === "b") {
       makeAiMove()
@@ -634,19 +734,21 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
 
           updateStatus()
 
-          if (mode() === "online" && wsClient && wsClient.readyState === WebSocket.OPEN) {
-            wsClient.send(
-              JSON.stringify({
-                type: "move",
-                senderId: myPlayerId(),
-                from: moveRes.from,
-                to: moveRes.to,
-                promotion: moveRes.promotion,
+          if (mode() === "online" && roomCode()) {
+            void updateFirebaseChessRoom(
+              roomCode(),
+              {
                 fen: game.fen(),
                 history: game.history(),
-              })
+                movesJson: JSON.stringify(game.getMoveInputs()),
+                lastMove: { from: moveRes.from, to: moveRes.to },
+                whiteScore: whiteScore(),
+                blackScore: blackScore(),
+              },
+              "chess3d_rooms",
             )
           }
+          persistChess3dSession()
 
           if (mode() === "ai" && !game.isGameOver()) {
             makeAiMove()
@@ -668,7 +770,7 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
     }
   }
 
-  const joinOnlineRoom = (codeToJoin: string) => {
+  const joinOnlineRoom = async (codeToJoin: string) => {
     if (!codeToJoin.trim()) return
     const cleanCode = codeToJoin.trim().toLowerCase()
     setRoomCode(cleanCode)
@@ -682,110 +784,83 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
       // fallback
     }
 
-    if (wsClient) wsClient.close()
+    let myId = myPlayerId()
+    if (!myId) {
+      myId = getOrCreateFirebasePlayerId()
+      setMyPlayerId(myId)
+    }
 
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
-    let wsHost = window.location.host
-    if (import.meta.env.VITE_API_BASE_URL) {
-      try {
-        wsHost = new URL(import.meta.env.VITE_API_BASE_URL).host
-      } catch {
-        // fallback
+    const desiredName =
+      playerNameInput().trim() || getSavedGamePlayerName() || "Player"
+
+    const { assignedColor, uniqueName, room } =
+      await registerFirebaseChessPlayer(
+        cleanCode,
+        myId,
+        desiredName,
+        preferredColor(),
+        "chess3d_rooms",
+      )
+
+    setMyOnlineColor(assignedColor)
+    setPlayerColor(assignedColor)
+    setPlayerNameInput(uniqueName)
+    setIsOnlineConnected(true)
+
+    if (room) {
+      if (room.players) {
+        setOnlinePlayers(Object.values(room.players))
+      }
+      if (typeof room.whiteScore === "number") setWhiteScore(room.whiteScore)
+      if (typeof room.blackScore === "number") setBlackScore(room.blackScore)
+      if (room.fen) {
+        restoreBoard3dState(
+          room.fen,
+          room.history,
+          room.movesJson,
+          room.lastMove
+            ? {
+                from: room.lastMove.from as Square,
+                to: room.lastMove.to as Square,
+              }
+            : null,
+        )
       }
     }
 
-    const name = encodeURIComponent(playerNameInput().trim() || "Player")
-    const color = preferredColor()
-    const url = `${protocol}//${wsHost}/ws/chess?room=${encodeURIComponent(cleanCode)}&name=${name}&color=${color}`
-    wsClient = new WebSocket(url)
+    startTimer()
+    persistChess3dSession()
 
-    wsClient.onopen = () => {
-      setIsOnlineConnected(true)
-    }
-
-    wsClient.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data)
-        if (data.type === "error") {
-          setOnlineError(data.message || "Room penuh!")
-          setIsOnlineConnected(false)
-          wsClient?.close()
-          return
+    if (unsubscribeFirebase) unsubscribeFirebase()
+    unsubscribeFirebase = subscribeFirebaseChessRoom(
+      cleanCode,
+      (roomData) => {
+        if (roomData.players) {
+          setOnlinePlayers(Object.values(roomData.players))
         }
-        if (data.type === "welcome") {
-          if (data.playerId) setMyPlayerId(data.playerId)
-          setMyOnlineColor(data.color)
-          setPlayerColor(data.color)
-          if (Array.isArray(data.players)) {
-            setOnlinePlayers(data.players)
-          }
-          if (data.fen) {
-            try {
-              game.load(
-                data.fen,
-                Array.isArray(data.history) ? data.history : undefined
-              )
-              updateStatus()
-            } catch {
-              // ignore
-            }
-          }
-        } else if (data.type === "players_update") {
-          if (Array.isArray(data.players)) {
-            setOnlinePlayers(data.players)
-          }
-        } else if (data.type === "move") {
-          if (data.senderId && data.senderId === myPlayerId()) return
-          if (data.fen) {
-            try {
-              game.load(
-                data.fen,
-                Array.isArray(data.history) ? data.history : undefined
-              )
-              if (data.from && data.to) {
-                setLastMove({ from: data.from, to: data.to })
-              }
-              playSound("move")
-              updateStatus()
-            } catch {
-              if (data.from && data.to) {
-                const moveRes = game.move({
-                  from: data.from,
-                  to: data.to,
-                  promotion: data.promotion || "q",
-                })
-                if (moveRes) {
-                  setLastMove({ from: moveRes.from, to: moveRes.to })
-                  if (moveRes.captured) playSound("capture")
-                  else playSound("move")
-                  updateStatus()
+        if (typeof roomData.whiteScore === "number") {
+          setWhiteScore(roomData.whiteScore)
+        }
+        if (typeof roomData.blackScore === "number") {
+          setBlackScore(roomData.blackScore)
+        }
+        if (roomData.fen && roomData.fen !== game.fen()) {
+          restoreBoard3dState(
+            roomData.fen,
+            roomData.history,
+            roomData.movesJson,
+            roomData.lastMove
+              ? {
+                  from: roomData.lastMove.from as Square,
+                  to: roomData.lastMove.to as Square,
                 }
-              }
-            }
-          } else if (data.from && data.to) {
-            const moveRes = game.move({
-              from: data.from,
-              to: data.to,
-              promotion: data.promotion || "q",
-            })
-            if (moveRes) {
-              setLastMove({ from: moveRes.from, to: moveRes.to })
-              if (moveRes.captured) playSound("capture")
-              else playSound("move")
-              updateStatus()
-            }
-          }
-        } else if (data.type === "reset") {
-          resetGame()
+              : null,
+          )
+          playSound("move")
         }
-      } catch {
-        // ignore
-      }
-    }
-
-    wsClient.onclose = () => {
-      setIsOnlineConnected(false)
-    }
+      },
+      "chess3d_rooms",
+    )
   }
 
   const whitePlayerName = () => {
@@ -814,6 +889,8 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
     return "Player 2 (Black)"
   }
 
+  let hasRestoredSession = false
+
   onSettled(() => {
     const autoStart = consumePendingGameAutoStart("chess3d")
     const saved = getSavedGamePlayerName()
@@ -825,25 +902,69 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
       // fallback
     }
 
-    if ((autoStart || saved) && saved) {
-      setPlayerName(saved)
-      setPlayerNameInput(saved)
-      setHasStarted(true)
-      if (roomParam) {
-        setMode("online")
-        setInputRoom(roomParam)
-        joinOnlineRoom(roomParam)
+    setMyPlayerId(getOrCreateFirebasePlayerId())
+
+    void (async () => {
+      isHydratingSession = true
+      const session =
+        await loadFirebaseGameSession<Chess3dSavedSession>("chess3d")
+      const targetRoom =
+        roomParam ||
+        (session?.mode === "online" && session.roomCode ? session.roomCode : null)
+
+      if (session) {
+        hasRestoredSession = true
+        setMode(targetRoom ? "online" : session.mode)
+        setAiDiff(session.aiDiff ?? "medium")
+        setPlayerColor(session.playerColor ?? "w")
+        setTimeControl(session.timeControl ?? 300)
+        setWhiteTime(session.whiteTime ?? session.timeControl ?? 300)
+        setBlackTime(session.blackTime ?? session.timeControl ?? 300)
+        setWhiteScore(session.whiteScore ?? 0)
+        setBlackScore(session.blackScore ?? 0)
+        if (session.theme3d) setTheme3d(session.theme3d)
+        if (session.cameraPreset) setCameraPreset(session.cameraPreset)
+        if (!targetRoom && session.fen) {
+          restoreBoard3dState(
+            session.fen,
+            session.history,
+            session.movesJson,
+            session.lastMove,
+          )
+        }
       } else {
-        resetGame()
+        updateStatus()
       }
-    } else {
-      updateStatus()
-      if (roomParam) {
-        setMode("online")
-        setInputRoom(roomParam)
+      isHydratingSession = false
+
+      if ((autoStart || saved) && saved) {
+        setPlayerName(saved)
+        setPlayerNameInput(saved)
+        setHasStarted(true)
+        if (targetRoom) {
+          setMode("online")
+          setInputRoom(targetRoom)
+          await joinOnlineRoom(targetRoom)
+        } else if (hasRestoredSession) {
+          startTimer()
+          if (
+            !game.isGameOver() &&
+            mode() === "ai" &&
+            game.turn() !== playerColor()
+          ) {
+            makeAiMove()
+          }
+        } else {
+          resetGame()
+        }
+      } else {
+        if (targetRoom) {
+          setMode("online")
+          setInputRoom(targetRoom)
+        }
+        setStartDialogOpen(true)
       }
-      setStartDialogOpen(true)
-    }
+    })()
 
     const onFullscreenChange = () => {
       setIsFullscreen(Boolean(document.fullscreenElement))
@@ -870,7 +991,7 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
             ? "Game Catur 3D (Babylon.js) vs AI & Online"
             : "3D Chess Arena (Babylon.js) vs AI & Online"
         }
-        description="Main catur 3D interaktif berbasis Babylon.js WebGL — Kamera orbit 360°, bayangan real-time, tanding lawan AI, 2P lokal, atau online multiplayer WebSocket."
+        description="Main catur 3D interaktif berbasis Babylon.js WebGL — Kamera orbit 360°, bayangan real-time, tanding lawan AI, 2P lokal, atau online multiplayer Firebase Realtime Database."
       />
       <Navigation
         portfolio={props.portfolio}
@@ -1067,6 +1188,7 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
                         setPossibleMoves([])
                         setLastMove(null)
                         updateStatus()
+                        persistChess3dSession()
                       }
                     }}
                     disabled={history().length === 0 || isGameOver()}
@@ -1226,13 +1348,6 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
                       onClick={() => {
                         setPlayAgainOpen(false)
                         setShowFireworks(false)
-                        if (
-                          mode() === "online" &&
-                          wsClient &&
-                          wsClient.readyState === WebSocket.OPEN
-                        ) {
-                          wsClient.send(JSON.stringify({ type: "reset" }))
-                        }
                         resetGame()
                       }}
                       class="bg-gradient-to-r from-accent to-cyan-neon font-bold text-ink-950 hover:opacity-95"
@@ -1549,6 +1664,7 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
                     setPossibleMoves([])
                     setLastMove(null)
                     updateStatus()
+                    persistChess3dSession()
                   }
                 }}
                 disabled={history().length === 0 || isGameOver()}
@@ -1629,9 +1745,6 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
         onPlayAgain={() => {
           setPlayAgainOpen(false)
           setShowFireworks(false)
-          if (mode() === "online" && wsClient && wsClient.readyState === WebSocket.OPEN) {
-            wsClient.send(JSON.stringify({ type: "reset" }))
-          }
           resetGame()
         }}
       />
@@ -1652,7 +1765,10 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
           setStartDialogOpen(false)
           setHasStarted(true)
           if (mode() === "online" && inputRoom().trim()) {
-            joinOnlineRoom(inputRoom())
+            void joinOnlineRoom(inputRoom())
+          } else if (hasRestoredSession) {
+            startTimer()
+            persistChess3dSession()
           } else {
             resetGame()
           }

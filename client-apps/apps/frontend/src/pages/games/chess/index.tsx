@@ -14,11 +14,30 @@ import {
 } from "../components/GameStartDialog.tsx"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
 import {
+  getOrCreateFirebasePlayerId,
+  loadFirebaseGameSession,
   registerFirebaseChessPlayer,
+  saveFirebaseGameSession,
   subscribeFirebaseChessRoom,
   updateFirebaseChessRoom,
+  type FirebasePlayer,
 } from "../../../lib/firebaseService.ts"
 import { Chess2dBoard } from "./components/Chess2dBoard.tsx"
+
+interface ChessSavedSession {
+  mode: GameMode
+  aiDiff: AiDifficulty
+  playerColor: "w" | "b"
+  timeControl: number
+  fen: string
+  history?: string[]
+  lastMove?: { from: Square; to: Square } | null
+  whiteTime: number
+  blackTime: number
+  whiteScore: number
+  blackScore: number
+  roomCode?: string
+}
 
 interface GamesChessPageProps {
   portfolio?: PortfolioResponse | null
@@ -314,10 +333,8 @@ export function GamesChessPage(props: GamesChessPageProps) {
   const [myOnlineColor, setMyOnlineColor] = createSignal<"w" | "b">("w")
   const [isOnlineConnected, setIsOnlineConnected] = createSignal(false)
   const [onlineError, setOnlineError] = createSignal<string | null>(null)
-  const [onlinePlayers, setOnlinePlayers] = createSignal<
-    { id: string; name: string; color: "w" | "b" }[]
-  >([])
-  let wsClient: WebSocket | null = null
+  const [onlinePlayers, setOnlinePlayers] = createSignal<FirebasePlayer[]>([])
+  let isHydratingSession = false
 
   // Timer / Clock state (in seconds)
   const [timeControl, setTimeControl] = createSignal<number>(300) // 5 min default
@@ -325,13 +342,33 @@ export function GamesChessPage(props: GamesChessPageProps) {
   const [blackTime, setBlackTime] = createSignal<number>(300)
   let timerInterval: ReturnType<typeof setInterval> | null = null
 
+  const persistChessSession = () => {
+    if (isHydratingSession) return
+    void saveFirebaseGameSession<ChessSavedSession>("chess", {
+      mode: mode(),
+      aiDiff: aiDiff(),
+      playerColor: playerColor(),
+      timeControl: timeControl(),
+      fen: game.fen(),
+      history: history(),
+      lastMove: lastMove(),
+      whiteTime: whiteTime(),
+      blackTime: blackTime(),
+      whiteScore: whiteScore(),
+      blackScore: blackScore(),
+      roomCode: roomCode(),
+    })
+  }
+
   // Start clock timer
   const startTimer = () => {
     if (timerInterval) clearInterval(timerInterval)
     if (timeControl() <= 0) return
 
+    let tickCount = 0
     timerInterval = setInterval(() => {
-      if (isGameOver()) return
+      if (isGameOver() || !hasStarted()) return
+      tickCount++
       if (game.turn() === "w") {
         setWhiteTime((t) => {
           if (t <= 1) {
@@ -340,6 +377,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
               setGameStatus(locale() === "id" ? "Hitam menang! (Putih kehabisan waktu) 🎉" : "Black wins! (White timeout) 🎉")
               playSound("gameover")
               triggerVictory("b")
+              persistChessSession()
             }
             return 0
           }
@@ -353,11 +391,15 @@ export function GamesChessPage(props: GamesChessPageProps) {
               setGameStatus(locale() === "id" ? "Putih menang! (Hitam kehabisan waktu) 🎉" : "White wins! (Black timeout) 🎉")
               playSound("gameover")
               triggerVictory("w")
+              persistChessSession()
             }
             return 0
           }
           return t - 1
         })
+      }
+      if (tickCount % 5 === 0) {
+        persistChessSession()
       }
     }, 1000)
   }
@@ -365,7 +407,6 @@ export function GamesChessPage(props: GamesChessPageProps) {
   onCleanup(() => {
     if (timerInterval) clearInterval(timerInterval)
     if (victoryDialogTimer) clearTimeout(victoryDialogTimer)
-    if (wsClient) wsClient.close()
     if (unsubscribeFirebase) unsubscribeFirebase()
   })
 
@@ -395,9 +436,10 @@ export function GamesChessPage(props: GamesChessPageProps) {
   }
 
   // Update Game Status
-  const updateStatus = () => {
+  const updateStatus = (fallbackHistory?: string[]) => {
     setFen(game.fen())
-    setHistory(game.history())
+    const currentHist = game.history()
+    setHistory(currentHist.length > 0 ? currentHist : (fallbackHistory ?? []))
 
     if (game.isCheckmate()) {
       if (!isGameOver()) {
@@ -419,8 +461,39 @@ export function GamesChessPage(props: GamesChessPageProps) {
       setGameStatus(locale() === "id" ? "SKAK!" : "CHECK!")
       playSound("check")
     } else {
+      setIsGameOver(false)
       setGameStatus("")
     }
+  }
+
+  const restoreBoardState = (
+    targetFen: string,
+    savedHistory?: string[],
+    savedLastMove?: { from: Square; to: Square } | null,
+  ) => {
+    let replayed = false
+    if (savedHistory && savedHistory.length > 0) {
+      try {
+        game.reset()
+        for (const san of savedHistory) {
+          game.move(san)
+        }
+        if (game.fen() === targetFen) {
+          replayed = true
+        }
+      } catch {
+        replayed = false
+      }
+    }
+    if (!replayed) {
+      try {
+        game.load(targetFen)
+      } catch {
+        game.reset()
+      }
+    }
+    setLastMove(savedLastMove ?? null)
+    updateStatus(savedHistory)
   }
 
   // Reset Game
@@ -440,6 +513,17 @@ export function GamesChessPage(props: GamesChessPageProps) {
     setBlackTime(timeControl())
     updateStatus()
     startTimer()
+
+    if (mode() === "online" && roomCode()) {
+      void updateFirebaseChessRoom(roomCode(), {
+        fen: game.fen(),
+        history: [],
+        lastMove: null,
+        whiteScore: whiteScore(),
+        blackScore: blackScore(),
+      })
+    }
+    persistChessSession()
 
     // If AI is White, trigger AI move
     if (mode() === "ai" && playerColor() === "b") {
@@ -493,11 +577,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
         if (moveRes.captured) playSound("capture")
         else playSound("move")
         updateStatus()
-
-        // Broadcast to Online WS if applicable
-        if (mode() === "online" && wsClient && wsClient.readyState === WebSocket.OPEN) {
-          wsClient.send(JSON.stringify({ type: "move", from: moveRes.from, to: moveRes.to, promotion: moveRes.promotion }))
-        }
+        persistChessSession()
       }
     }, 350)
   }
@@ -547,28 +627,17 @@ export function GamesChessPage(props: GamesChessPageProps) {
 
           updateStatus()
 
-          // Broadcast to Firebase RTDB
+          // Sync to Firebase RTDB
           if (mode() === "online" && roomCode()) {
-            updateFirebaseChessRoom(roomCode(), {
+            void updateFirebaseChessRoom(roomCode(), {
               fen: game.fen(),
               history: game.history(),
               lastMove: { from: moveRes.from, to: moveRes.to },
+              whiteScore: whiteScore(),
+              blackScore: blackScore(),
             })
-
-            if (wsClient && wsClient.readyState === WebSocket.OPEN) {
-              wsClient.send(
-                JSON.stringify({
-                  type: "move",
-                  senderId: myPlayerId(),
-                  from: moveRes.from,
-                  to: moveRes.to,
-                  promotion: moveRes.promotion,
-                  fen: game.fen(),
-                  history: game.history(),
-                })
-              )
-            }
           }
+          persistChessSession()
 
           // Trigger AI turn if in AI mode
           if (mode() === "ai" && !game.isGameOver()) {
@@ -594,16 +663,14 @@ export function GamesChessPage(props: GamesChessPageProps) {
 
   let unsubscribeFirebase: (() => void) | null = null
 
-  // Setup Online Multiplayer WebSocket & Firebase RTDB
+  // Setup Online Multiplayer via Firebase Realtime Database
   const joinOnlineRoom = async (codeToJoin: string) => {
     if (!codeToJoin.trim()) return
     const cleanCode = codeToJoin.trim().toLowerCase()
     setRoomCode(cleanCode)
     setOnlineError(null)
 
-    // Save last room to localStorage so refresh auto-joins
     try {
-      localStorage.setItem("dedypry:chess_last_room", cleanCode)
       const urlObj = new URL(window.location.href)
       urlObj.searchParams.set("room", cleanCode)
       window.history.pushState({}, "", urlObj.toString())
@@ -613,143 +680,79 @@ export function GamesChessPage(props: GamesChessPageProps) {
 
     let myId = myPlayerId()
     if (!myId) {
-      myId = localStorage.getItem("dedypry:chess_player_id") || Math.random().toString(36).substring(2, 9)
-      localStorage.setItem("dedypry:chess_player_id", myId)
+      myId = getOrCreateFirebasePlayerId()
       setMyPlayerId(myId)
     }
 
-    const desiredName = playerNameInput().trim() || getSavedGamePlayerName() || "Player"
+    const desiredName =
+      playerNameInput().trim() || getSavedGamePlayerName() || "Player"
 
-    // Register player in Firebase RTDB with UNIQUE name guarantee
-    const { assignedColor, uniqueName } = await registerFirebaseChessPlayer(
-      cleanCode,
-      myId,
-      desiredName,
-      preferredColor()
-    )
+    const { assignedColor, uniqueName, room } =
+      await registerFirebaseChessPlayer(
+        cleanCode,
+        myId,
+        desiredName,
+        preferredColor(),
+        "chess_rooms",
+      )
 
     setMyOnlineColor(assignedColor)
     setPlayerColor(assignedColor)
     setPlayerNameInput(uniqueName)
     setIsOnlineConnected(true)
 
-    // Subscribe to Firebase RTDB updates
+    if (room) {
+      if (room.players) {
+        setOnlinePlayers(Object.values(room.players))
+      }
+      if (typeof room.whiteScore === "number") setWhiteScore(room.whiteScore)
+      if (typeof room.blackScore === "number") setBlackScore(room.blackScore)
+      if (room.fen) {
+        restoreBoardState(
+          room.fen,
+          room.history,
+          room.lastMove
+            ? {
+                from: room.lastMove.from as Square,
+                to: room.lastMove.to as Square,
+              }
+            : null,
+        )
+      }
+    }
+
+    startTimer()
+    persistChessSession()
+
     if (unsubscribeFirebase) unsubscribeFirebase()
-    unsubscribeFirebase = subscribeFirebaseChessRoom(cleanCode, (roomData) => {
-      if (roomData.players) {
-        setOnlinePlayers(Object.values(roomData.players) as any)
-      }
-      if (roomData.fen && roomData.fen !== game.fen()) {
-        try {
-          game.load(roomData.fen)
-          if (roomData.lastMove) setLastMove(roomData.lastMove as any)
-          updateStatus()
-        } catch {
-          // fallback
+    unsubscribeFirebase = subscribeFirebaseChessRoom(
+      cleanCode,
+      (roomData) => {
+        if (roomData.players) {
+          setOnlinePlayers(Object.values(roomData.players))
         }
-      }
-    })
-
-    if (wsClient) wsClient.close()
-
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
-    let wsHost = window.location.host
-    if (import.meta.env.VITE_API_BASE_URL) {
-      try {
-        wsHost = new URL(import.meta.env.VITE_API_BASE_URL).host
-      } catch {
-        // fallback
-      }
-    }
-
-    const name = encodeURIComponent(playerNameInput().trim() || "Player")
-    const color = preferredColor()
-    const url = `${protocol}//${wsHost}/ws/chess?room=${encodeURIComponent(cleanCode)}&name=${name}&color=${color}`
-    wsClient = new WebSocket(url)
-
-    wsClient.onopen = () => {
-      setIsOnlineConnected(true)
-    }
-
-    wsClient.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data)
-        if (data.type === "error") {
-          setOnlineError(data.message || "Room penuh!")
-          setIsOnlineConnected(false)
-          wsClient?.close()
-          return
+        if (typeof roomData.whiteScore === "number") {
+          setWhiteScore(roomData.whiteScore)
         }
-        if (data.type === "welcome") {
-          if (data.playerId) setMyPlayerId(data.playerId)
-          setMyOnlineColor(data.color)
-          setPlayerColor(data.color)
-          if (Array.isArray(data.players)) {
-            setOnlinePlayers(data.players)
-          }
-          if (data.fen) {
-            try {
-              game.load(data.fen)
-              updateStatus()
-            } catch {
-              // ignore
-            }
-          }
-        } else if (data.type === "players_update") {
-          if (Array.isArray(data.players)) {
-            setOnlinePlayers(data.players)
-          }
-        } else if (data.type === "move") {
-          if (data.senderId && data.senderId === myPlayerId()) {
-            return // Ignore own move already executed locally
-          }
-          if (data.fen) {
-            try {
-              game.load(data.fen)
-              if (data.from && data.to) {
-                setLastMove({ from: data.from, to: data.to })
-              }
-              playSound("move")
-              updateStatus()
-            } catch {
-              if (data.from && data.to) {
-                const moveRes = game.move({
-                  from: data.from,
-                  to: data.to,
-                  promotion: data.promotion || "q",
-                })
-                if (moveRes) {
-                  setLastMove({ from: moveRes.from, to: moveRes.to })
-                  if (moveRes.captured) playSound("capture")
-                  else playSound("move")
-                  updateStatus()
+        if (typeof roomData.blackScore === "number") {
+          setBlackScore(roomData.blackScore)
+        }
+        if (roomData.fen && roomData.fen !== game.fen()) {
+          restoreBoardState(
+            roomData.fen,
+            roomData.history,
+            roomData.lastMove
+              ? {
+                  from: roomData.lastMove.from as Square,
+                  to: roomData.lastMove.to as Square,
                 }
-              }
-            }
-          } else if (data.from && data.to) {
-            const moveRes = game.move({
-              from: data.from,
-              to: data.to,
-              promotion: data.promotion || "q",
-            })
-            if (moveRes) {
-              setLastMove({ from: moveRes.from, to: moveRes.to })
-              if (moveRes.captured) playSound("capture")
-              else playSound("move")
-              updateStatus()
-            }
-          }
-        } else if (data.type === "reset") {
-          resetGame()
+              : null,
+          )
+          playSound("move")
         }
-      } catch {
-        // ignore
-      }
-    }
-
-    wsClient.onclose = () => {
-      setIsOnlineConnected(false)
-    }
+      },
+      "chess_rooms",
+    )
   }
 
   const whitePlayerName = () => {
@@ -782,6 +785,8 @@ export function GamesChessPage(props: GamesChessPageProps) {
     return `${playerNameInput() || "Player 2"} (Hitam)`
   }
 
+  let hasRestoredSession = false
+
   onSettled(() => {
     const autoStart = consumePendingGameAutoStart("chess")
     const saved = getSavedGamePlayerName()
@@ -793,26 +798,62 @@ export function GamesChessPage(props: GamesChessPageProps) {
       // fallback
     }
 
-    if ((autoStart || saved) && saved) {
-      setPlayerName(saved)
-      setPlayerNameInput(saved)
-      setHasStarted(true)
-      if (roomParam) {
-        setMode("online")
-        setInputRoom(roomParam)
-        joinOnlineRoom(roomParam)
-      } else {
-        resetGame()
-      }
-      return
-    }
+    setMyPlayerId(getOrCreateFirebasePlayerId())
 
-    updateStatus()
-    if (roomParam) {
-      setMode("online")
-      setInputRoom(roomParam)
-    }
-    setStartDialogOpen(true)
+    void (async () => {
+      isHydratingSession = true
+      const session = await loadFirebaseGameSession<ChessSavedSession>("chess")
+      const targetRoom =
+        roomParam ||
+        (session?.mode === "online" && session.roomCode ? session.roomCode : null)
+
+      if (session) {
+        hasRestoredSession = true
+        setMode(targetRoom ? "online" : session.mode)
+        setAiDiff(session.aiDiff ?? "medium")
+        setPlayerColor(session.playerColor ?? "w")
+        setTimeControl(session.timeControl ?? 300)
+        setWhiteTime(session.whiteTime ?? session.timeControl ?? 300)
+        setBlackTime(session.blackTime ?? session.timeControl ?? 300)
+        setWhiteScore(session.whiteScore ?? 0)
+        setBlackScore(session.blackScore ?? 0)
+        if (!targetRoom && session.fen) {
+          restoreBoardState(session.fen, session.history, session.lastMove)
+        }
+      } else {
+        updateStatus()
+      }
+      isHydratingSession = false
+
+      if ((autoStart || saved) && saved) {
+        setPlayerName(saved)
+        setPlayerNameInput(saved)
+        setHasStarted(true)
+        if (targetRoom) {
+          setMode("online")
+          setInputRoom(targetRoom)
+          await joinOnlineRoom(targetRoom)
+        } else if (hasRestoredSession) {
+          startTimer()
+          if (
+            !game.isGameOver() &&
+            mode() === "ai" &&
+            game.turn() !== playerColor()
+          ) {
+            makeAiMove()
+          }
+        } else {
+          resetGame()
+        }
+        return
+      }
+
+      if (targetRoom) {
+        setMode("online")
+        setInputRoom(targetRoom)
+      }
+      setStartDialogOpen(true)
+    })()
   })
 
   return (
@@ -820,7 +861,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
       <FireworksCanvas active={showFireworks()} />
       <MetaSEO
         title={locale() === "id" ? "Game Catur Real-Time vs AI & Online" : "Real-time Chess Game vs AI & Online"}
-        description="Main catur online gratis di dedypry.site — Tanding lawan AI (Stockfish), Pass & Play 2P, atau Online Multiplayer real-time via WebSocket."
+        description="Main catur online gratis di dedypry.site — Tanding lawan AI (Stockfish), Pass & Play 2P, atau Online Multiplayer real-time via Firebase Realtime Database."
       />
       <Navigation
         portfolio={props.portfolio}
@@ -1218,10 +1259,12 @@ export function GamesChessPage(props: GamesChessPageProps) {
                 onClick={() => {
                   if (history().length > 0) {
                     game.undo()
-                    if (mode() === "ai") game.undo() // undo bot's move as well
+                    if (mode() === "ai") game.undo()
                     setSelectedSquare(null)
                     setPossibleMoves([])
+                    setLastMove(null)
                     updateStatus()
+                    persistChessSession()
                   }
                 }}
                 disabled={history().length === 0 || isGameOver()}
@@ -1297,9 +1340,6 @@ export function GamesChessPage(props: GamesChessPageProps) {
         onPlayAgain={() => {
           setPlayAgainOpen(false)
           setShowFireworks(false)
-          if (mode() === "online" && wsClient && wsClient.readyState === WebSocket.OPEN) {
-            wsClient.send(JSON.stringify({ type: "reset" }))
-          }
           resetGame()
         }}
       />
@@ -1316,7 +1356,10 @@ export function GamesChessPage(props: GamesChessPageProps) {
           setStartDialogOpen(false)
           setHasStarted(true)
           if (mode() === "online" && inputRoom().trim()) {
-            joinOnlineRoom(inputRoom())
+            void joinOnlineRoom(inputRoom())
+          } else if (hasRestoredSession) {
+            startTimer()
+            persistChessSession()
           } else {
             resetGame()
           }

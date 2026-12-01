@@ -188,6 +188,24 @@ export class FreeChessGame {
     return [...this.moveHistory]
   }
 
+  getMoveInputs(): { from: Square; to: Square; promotion?: PieceSymbol }[] {
+    return this.snapshots.map((s) => ({
+      from: s.lastMoveObj.from,
+      to: s.lastMoveObj.to,
+      promotion: s.lastMoveObj.promotion,
+    }))
+  }
+
+  replayMoveInputs(
+    inputs: { from: Square; to: Square; promotion?: PieceSymbol }[],
+  ): boolean {
+    this.reset()
+    for (const item of inputs) {
+      if (!this.move(item)) return false
+    }
+    return true
+  }
+
   get(sq: Square): BoardPiece | undefined {
     const { r, c } = squareToCoords(sq)
     if (!inBounds(r, c)) return undefined
