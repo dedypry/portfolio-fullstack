@@ -700,27 +700,31 @@ export function GamesChessPage(props: GamesChessPageProps) {
   const whitePlayerName = () => {
     if (mode() === "online") {
       const p = onlinePlayers().find((x) => x.color === "w")
-      return p ? `${p.name} (White)` : "Menunggu Pemain Putih..."
+      if (p) return `${p.name} (Putih)`
+      if (myOnlineColor() === "w") return `${playerNameInput() || "Anda"} (Putih)`
+      return "Menunggu Pemain Putih..."
     }
     if (mode() === "ai") {
       return playerColor() === "w"
-        ? `${playerName() || (locale() === "id" ? "Anda" : "You")} (White)`
+        ? `${playerNameInput() || (locale() === "id" ? "Anda" : "You")} (Putih)`
         : `Bot Computer (${aiDiff().toUpperCase()})`
     }
-    return `${playerName() || "Player 1"} (White)`
+    return `${playerNameInput() || "Player 1"} (Putih)`
   }
 
   const blackPlayerName = () => {
     if (mode() === "online") {
       const p = onlinePlayers().find((x) => x.color === "b")
-      return p ? `${p.name} (Black)` : "Menunggu Pemain Hitam..."
+      if (p) return `${p.name} (Hitam)`
+      if (myOnlineColor() === "b") return `${playerNameInput() || "Anda"} (Hitam)`
+      return "Menunggu Pemain Hitam..."
     }
     if (mode() === "ai") {
       return playerColor() === "b"
-        ? `${playerName() || (locale() === "id" ? "Anda" : "You")} (Black)`
+        ? `${playerNameInput() || (locale() === "id" ? "Anda" : "You")} (Hitam)`
         : `Bot Computer (${aiDiff().toUpperCase()})`
     }
-    return "Player 2 (Black)"
+    return `${playerNameInput() || "Player 2"} (Hitam)`
   }
 
   onSettled(() => {
@@ -800,10 +804,10 @@ export function GamesChessPage(props: GamesChessPageProps) {
                       {locale() === "id" ? "Skor" : "Score"}: {playerColor() === "w" ? blackScore() : whiteScore()}
                     </span>
                   </div>
-                  <div class="text-[10px] text-white/50">
+                  <div class="text-[10px] font-bold text-white/70">
                     {(playerColor() === "w" ? game.turn() === "b" : game.turn() === "w")
-                      ? (isAiThinking() ? "Thinking..." : "Turn Now")
-                      : "Waiting..."}
+                      ? (isAiThinking() ? "🤖 AI Berpikir..." : "🟢 Giliran Lawan Jalan")
+                      : "⏳ Menunggu Langkah Anda..."}
                   </div>
                 </div>
               </div>
@@ -872,10 +876,10 @@ export function GamesChessPage(props: GamesChessPageProps) {
                       {locale() === "id" ? "Skor" : "Score"}: {playerColor() === "w" ? whiteScore() : blackScore()}
                     </span>
                   </div>
-                  <div class="text-[10px] text-white/50">
+                  <div class="text-[10px] font-bold text-white/70">
                     {(playerColor() === "w" ? game.turn() === "w" : game.turn() === "b")
-                      ? "Turn Now"
-                      : "Waiting..."}
+                      ? "🟢 Giliran Anda Jalan!"
+                      : "⏳ Menunggu Langkah Lawan..."}
                   </div>
                 </div>
               </div>
