@@ -434,7 +434,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
   }
 
   // Update Game Status
-  const updateStatus = (fallbackHistory?: string[]) => {
+  const updateStatus = (fallbackHistory?: string[], isFromFirebaseRestore?: boolean) => {
     setFen(game.fen())
     const currentHist = game.history()
     setHistory(currentHist.length > 0 ? currentHist : (fallbackHistory ?? []))
@@ -446,7 +446,9 @@ export function GamesChessPage(props: GamesChessPageProps) {
         const winnerName = winnerColor === "w" ? (locale() === "id" ? "Putih" : "White") : (locale() === "id" ? "Hitam" : "Black")
         setGameStatus(locale() === "id" ? `Skakmat! ${winnerName} Menang! 🎉` : `Checkmate! ${winnerName} Wins! 🎉`)
         playSound("gameover")
-        triggerVictory(winnerColor)
+        if (!isFromFirebaseRestore) {
+          triggerVictory(winnerColor)
+        }
       }
     } else if (game.isDraw()) {
       setIsGameOver(true)
@@ -491,7 +493,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
       }
     }
     setLastMove(savedLastMove ?? null)
-    updateStatus(savedHistory)
+    updateStatus(savedHistory, true)
   }
 
   // Reset Game
