@@ -280,13 +280,31 @@ export function GamesChessPage(props: GamesChessPageProps) {
   let victoryDialogTimer: ReturnType<typeof setTimeout> | null = null
 
   const triggerVictory = (winnerColor: "w" | "b") => {
+    let newWhiteScore = whiteScore()
+    let newBlackScore = blackScore()
+
     if (winnerColor === "w") {
-      setWhiteScore((s) => s + 1)
+      newWhiteScore += 1
+      setWhiteScore(newWhiteScore)
     } else {
-      setBlackScore((s) => s + 1)
+      newBlackScore += 1
+      setBlackScore(newBlackScore)
     }
     setShowFireworks(true)
     setTimeout(() => setShowFireworks(false), 7000)
+
+    if (mode() === "online" && roomCode()) {
+      void updateFirebaseChessRoom(
+        roomCode(),
+        {
+          whiteScore: newWhiteScore,
+          blackScore: newBlackScore,
+        } as any,
+        "chess_rooms"
+      )
+    }
+
+    persistChessSession()
 
     const isPlayerVictory =
       mode() === "local" ||
@@ -732,10 +750,10 @@ export function GamesChessPage(props: GamesChessPageProps) {
           setOnlinePlayers(Object.values(roomData.players))
         }
         if (typeof roomData.whiteScore === "number") {
-          setWhiteScore(roomData.whiteScore)
+          setWhiteScore((prev) => Math.max(prev, roomData.whiteScore!))
         }
         if (typeof roomData.blackScore === "number") {
-          setBlackScore(roomData.blackScore)
+          setBlackScore((prev) => Math.max(prev, roomData.blackScore!))
         }
         if (roomData.fen && roomData.fen !== game.fen()) {
           restoreBoardState(

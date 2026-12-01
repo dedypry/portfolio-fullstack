@@ -887,10 +887,10 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
           setOnlinePlayers(Object.values(roomData.players))
         }
         if (typeof roomData.whiteScore === "number") {
-          setWhiteScore(roomData.whiteScore)
+          setWhiteScore((prev) => Math.max(prev, roomData.whiteScore!))
         }
         if (typeof roomData.blackScore === "number") {
-          setBlackScore(roomData.blackScore)
+          setBlackScore((prev) => Math.max(prev, roomData.blackScore!))
         }
         if (roomData.fen && roomData.fen !== game.fen()) {
           restoreBoard3dState(
