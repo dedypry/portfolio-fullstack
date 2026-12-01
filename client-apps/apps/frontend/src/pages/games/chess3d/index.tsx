@@ -365,15 +365,15 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
       mode: mode(),
       aiDiff: aiDiff(),
       playerColor: playerColor(),
-      timeControl: timeControl(),
+      timeControl: 0,
       fen: game.fen(),
       history: history(),
       movesJson: JSON.stringify(game.getMoveInputs()),
       lastMove: lastMove(),
-      whiteTime: whiteTime(),
-      blackTime: blackTime(),
-      whiteScore: whiteScore(),
-      blackScore: blackScore(),
+      whiteTime: 0,
+      blackTime: 0,
+      whiteScore: mode() === "online" ? 0 : whiteScore(),
+      blackScore: mode() === "online" ? 0 : blackScore(),
       theme3d: theme3d(),
       cameraPreset: cameraPreset(),
       roomCode: roomCode(),
@@ -992,17 +992,22 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
         setTimeControl(session.timeControl ?? 300)
         setWhiteTime(session.whiteTime ?? session.timeControl ?? 300)
         setBlackTime(session.blackTime ?? session.timeControl ?? 300)
-        setWhiteScore(session.whiteScore ?? 0)
-        setBlackScore(session.blackScore ?? 0)
         if (session.theme3d) setTheme3d(session.theme3d)
         if (session.cameraPreset) setCameraPreset(session.cameraPreset)
-        if (!targetRoom && session.fen) {
-          restoreBoard3dState(
-            session.fen,
-            session.history,
-            session.movesJson,
-            session.lastMove,
-          )
+        if (!targetRoom) {
+          setWhiteScore(session.whiteScore ?? 0)
+          setBlackScore(session.blackScore ?? 0)
+          if (session.fen) {
+            restoreBoard3dState(
+              session.fen,
+              session.history,
+              session.movesJson,
+              session.lastMove,
+            )
+          }
+        } else {
+          setWhiteScore(0)
+          setBlackScore(0)
         }
       } else {
         updateStatus()
