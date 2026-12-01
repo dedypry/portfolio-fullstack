@@ -629,8 +629,8 @@ export function GamesChessPage(props: GamesChessPageProps) {
 
           updateStatus()
 
-          // Sync to Firebase RTDB
-          if (mode() === "online" && roomCode()) {
+          // Sync to Firebase RTDB (only if game is not over; if game is over, triggerVictory synced it)
+          if (mode() === "online" && roomCode() && !game.isGameOver()) {
             void updateFirebaseChessRoom(roomCode(), {
               fen: game.fen(),
               history: game.history(),
