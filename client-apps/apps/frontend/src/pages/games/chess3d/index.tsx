@@ -761,8 +761,10 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
           lastMove: null,
           whiteScore: whiteScore(),
           blackScore: blackScore(),
-        },
-        "chess3d_rooms",
+          isGameOver: false,
+          winnerColor: null,
+        } as any,
+        "chess3d_rooms"
       )
     }
     persistChess3dSession()

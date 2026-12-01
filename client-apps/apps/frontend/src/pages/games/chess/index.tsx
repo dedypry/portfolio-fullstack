@@ -567,7 +567,9 @@ export function GamesChessPage(props: GamesChessPageProps) {
         lastMove: null,
         whiteScore: whiteScore(),
         blackScore: blackScore(),
-      })
+        isGameOver: false,
+        winnerColor: null,
+      } as any)
     }
     persistChessSession()
 
@@ -791,9 +793,47 @@ export function GamesChessPage(props: GamesChessPageProps) {
         }
         if ((roomData as any).isGameOver && (roomData as any).winnerColor) {
           setIsGameOver(true)
-          if (!playAgainOpen()) {
-            triggerVictory((roomData as any).winnerColor)
+          const wColor = (roomData as any).winnerColor
+          let myColor: "w" | "b" = myOnlineColor()
+          const myPlayerInList = onlinePlayers().find((p) => p.id === myPlayerId())
+          if (myPlayerInList) {
+            myColor = myPlayerInList.color
           }
+
+          const isPlayerVictory =
+            mode() === "local" ||
+            (mode() === "ai" && wColor === playerColor()) ||
+            (mode() === "online" && wColor === myColor)
+
+          if (isPlayerVictory) {
+            if (mode() === "local") {
+              setVictoryTitle(
+                locale() === "id"
+                  ? wColor === "w"
+                    ? "Selamat, Putih Menang! 🎉"
+                    : "Selamat, Hitam Menang! 🎉"
+                  : wColor === "w"
+                    ? "Congratulations, White Wins! 🎉"
+                    : "Congratulations, Black Wins! 🎉"
+              )
+            } else {
+              setVictoryTitle(
+                locale() === "id"
+                  ? "Selamat, Anda Menang! 🎉"
+                  : "Congratulations, You Won! 🎉"
+              )
+            }
+          } else {
+            setVictoryTitle(
+              locale() === "id"
+                ? "Sayang sekali, kamu kalah 💔"
+                : "Sorry, you lost 💔"
+            )
+          }
+          setPlayAgainOpen(true)
+        } else if ((roomData as any).isGameOver === false) {
+          setIsGameOver(false)
+          setPlayAgainOpen(false)
         }
         if (roomData.fen && roomData.fen !== game.fen()) {
           restoreBoardState(
