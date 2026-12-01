@@ -102,6 +102,8 @@ export function Projects(props: ProjectsProps) {
                       <img
                         src={resolveAssetUrl(img())}
                         alt={item.name}
+                        loading="lazy"
+                        decoding="async"
                         class="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                       />
                     </div>

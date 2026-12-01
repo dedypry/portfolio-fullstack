@@ -22,14 +22,14 @@ import { ScrollProgress } from "./components/ScrollProgress.tsx"
 import { ThemeProvider } from "./context/ThemeContext.tsx"
 import { FrontendI18nProvider, useFrontendI18n } from "./i18n/context.tsx"
 import { fetchPortfolio } from "./lib/api.ts"
-import { BlogDetailPage } from "./pages/blogs/detail.tsx"
-import { BlogIndexPage } from "./pages/blogs/index.tsx"
-import { ContactPage } from "./pages/contact/index.tsx"
-import { GamesIndexPage } from "./pages/games/index.tsx"
-import { GamesChessPage } from "./pages/games/chess/index.tsx"
-import { GamesQuizPage } from "./pages/games/quiz/index.tsx"
 import { HomePage } from "./pages/home/index.tsx"
 
+const BlogDetailPage = lazy(() => import("./pages/blogs/detail.tsx").then(m => ({ default: m.BlogDetailPage })))
+const BlogIndexPage = lazy(() => import("./pages/blogs/index.tsx").then(m => ({ default: m.BlogIndexPage })))
+const ContactPage = lazy(() => import("./pages/contact/index.tsx").then(m => ({ default: m.ContactPage })))
+const GamesIndexPage = lazy(() => import("./pages/games/index.tsx").then(m => ({ default: m.GamesIndexPage })))
+const GamesChessPage = lazy(() => import("./pages/games/chess/index.tsx").then(m => ({ default: m.GamesChessPage })))
+const GamesQuizPage = lazy(() => import("./pages/games/quiz/index.tsx").then(m => ({ default: m.GamesQuizPage })))
 const GamesChess3dPage = lazy(() => import("./pages/games/chess3d/index.tsx"))
 const GamesSudokuPage = lazy(() => import("./pages/games/sodoku/index.tsx"))
 

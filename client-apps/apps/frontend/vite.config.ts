@@ -8,6 +8,27 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "../../dist/frontend"),
     emptyOutDir: true,
+    target: "es2022",
+    cssCodeSplit: true,
+    chunkSizeWarningLimit: 1500,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/@babylonjs")) {
+            return "vendor-babylon3d"
+          }
+          if (id.includes("node_modules/jspdf") || id.includes("node_modules/html2canvas")) {
+            return "vendor-pdf"
+          }
+          if (id.includes("node_modules/firebase")) {
+            return "vendor-firebase"
+          }
+          if (id.includes("node_modules/chess.js")) {
+            return "vendor-chess"
+          }
+        },
+      },
+    },
   },
   cacheDir: "../../node_modules/.vite/frontend",
   plugins: [tailwindcss(), solid()],
