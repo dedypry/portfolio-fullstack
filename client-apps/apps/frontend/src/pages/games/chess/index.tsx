@@ -390,8 +390,8 @@ export function GamesChessPage(props: GamesChessPageProps) {
       lastMove: lastMove(),
       whiteTime: 0,
       blackTime: 0,
-      whiteScore: whiteScore(),
-      blackScore: blackScore(),
+      whiteScore: mode() === "online" ? 0 : whiteScore(),
+      blackScore: mode() === "online" ? 0 : blackScore(),
       roomCode: roomCode(),
     })
   }
@@ -865,10 +865,15 @@ export function GamesChessPage(props: GamesChessPageProps) {
         setTimeControl(session.timeControl ?? 300)
         setWhiteTime(session.whiteTime ?? session.timeControl ?? 300)
         setBlackTime(session.blackTime ?? session.timeControl ?? 300)
-        setWhiteScore(session.whiteScore ?? 0)
-        setBlackScore(session.blackScore ?? 0)
-        if (!targetRoom && session.fen) {
-          restoreBoardState(session.fen, session.history, session.lastMove)
+        if (!targetRoom) {
+          setWhiteScore(session.whiteScore ?? 0)
+          setBlackScore(session.blackScore ?? 0)
+          if (session.fen) {
+            restoreBoardState(session.fen, session.history, session.lastMove)
+          }
+        } else {
+          setWhiteScore(0)
+          setBlackScore(0)
         }
       } else {
         updateStatus()
