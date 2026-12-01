@@ -3,7 +3,13 @@ import { Link, type PortfolioResponse } from "@repo/libs"
 import { Footer } from "../../components/Footer.tsx"
 import { Navigation } from "../../components/Navigation.tsx"
 import { MetaSEO } from "../../components/MetaSEO.tsx"
-import { GameCommentsSection } from "../../components/GameCommentsSection.tsx"
+import { GameCommentsSection } from "./components/GameCommentsSection.tsx"
+import { GamePlayAgainDialog } from "./components/GamePlayAgainDialog.tsx"
+import {
+  GameStartDialog,
+  consumePendingGameAutoStart,
+  getSavedGamePlayerName,
+} from "./components/GameStartDialog.tsx"
 import { useFrontendI18n } from "../../i18n/context.tsx"
 import { QUIZ_QUESTIONS, type QuizQuestion } from "./questions.ts"
 
@@ -86,6 +92,7 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
   const [maxStreak, setMaxStreak] = createSignal(0)
   const [selectedOption, setSelectedOption] = createSignal<number | null>(null)
   const [isAnswered, setIsAnswered] = createSignal(false)
+  const [playAgainOpen, setPlayAgainOpen] = createSignal(false)
 
   // AI Bot Score Tracking
   const [botScore, setBotScore] = createSignal(0)
@@ -94,8 +101,10 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
   // Online Multiplayer WS
   const [roomCode, setRoomCode] = createSignal("")
   const [inputRoom, setInputRoom] = createSignal("")
+  const [playerName, setPlayerName] = createSignal(getSavedGamePlayerName())
+  const [startDialogOpen, setStartDialogOpen] = createSignal(false)
   const [playerNameInput, setPlayerNameInput] = createSignal(
-    props.portfolio?.profile.name || "Dedy Pry"
+    getSavedGamePlayerName()
   )
   const [isOnlineConnected, setIsOnlineConnected] = createSignal(false)
   const [onlineOpponentScore, setOnlineOpponentScore] = createSignal(0)
@@ -133,18 +142,49 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
   })
 
   onSettled(() => {
+    const autoStart = consumePendingGameAutoStart("quiz")
+    const saved = getSavedGamePlayerName()
+    let roomParam: string | null = null
     try {
       const params = new URLSearchParams(window.location.search)
-      const roomParam = params.get("room")
-      if (roomParam) {
-        setMode("multiplayer")
-        setInputRoom(roomParam)
-        joinQuizRoom(roomParam)
-      }
+      roomParam = params.get("room")
     } catch {
       // fallback
     }
+
+    if (roomParam) {
+      setMode("multiplayer")
+      setInputRoom(roomParam)
+      if (saved) {
+        setPlayerName(saved)
+        setPlayerNameInput(saved)
+        joinQuizRoom(roomParam)
+      } else {
+        setStartDialogOpen(true)
+      }
+      return
+    }
+
+    if (autoStart && saved) {
+      setPlayerName(saved)
+      setPlayerNameInput(saved)
+      void startQuiz()
+    }
   })
+
+  const handleRequestStartQuiz = () => {
+    const activeName =
+      mode() === "multiplayer" ? playerNameInput().trim() : playerName().trim()
+    if (!activeName) {
+      setStartDialogOpen(true)
+      return
+    }
+    if (mode() === "multiplayer") {
+      joinQuizRoom(inputRoom())
+    } else {
+      void startQuiz()
+    }
+  }
 
   // Start Kuis Session from Database API
   const startQuiz = async () => {
@@ -182,6 +222,7 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
     setBotAnswer(null)
     setSelectedOption(null)
     setIsAnswered(false)
+    setPlayAgainOpen(false)
     setGameState("playing")
 
     startTimer()
@@ -284,6 +325,17 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
       // Quiz Finished!
       setGameState("summary")
       playQuizSound("finish")
+
+      const didWin =
+        mode() === "vs_bot"
+          ? score() >= botScore()
+          : mode() === "multiplayer"
+            ? score() >= onlineOpponentScore()
+            : accuracyPercent() >= 60
+
+      if (didWin) {
+        setPlayAgainOpen(true)
+      }
     }
   }
 
@@ -381,7 +433,7 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
 
         {/* LOBBY STATE */}
         <Show when={gameState() === "lobby"}>
-          <div class="mx-auto max-w-3xl glass rounded-3xl p-6 sm:p-8 border-white/10 bg-white/[0.03]">
+          <div class="mx-auto max-w-3xl glass rounded-3xl p-6 sm:p-8 border-white/10 bg-white/3">
             <div class="text-center">
               <span class="text-4xl">⚡</span>
               <h1 class="font-display mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">
@@ -492,7 +544,7 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
                       type="text"
                       value={playerNameInput()}
                       onInput={(e) => setPlayerNameInput(e.currentTarget.value)}
-                      class="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-white focus:border-accent focus:outline-none"
+                      class="w-full rounded-xl border border-white/10 bg-white/4 px-3 py-2 text-xs text-white focus:border-accent focus:outline-none"
                     />
                   </div>
                   <div>
@@ -504,7 +556,7 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
                       placeholder="misal: quiz123"
                       value={inputRoom()}
                       onInput={(e) => setInputRoom(e.currentTarget.value)}
-                      class="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-white focus:border-accent focus:outline-none"
+                      class="w-full rounded-xl border border-white/10 bg-white/4 px-3 py-2 text-xs text-white focus:border-accent focus:outline-none"
                     />
                   </div>
                 </div>
@@ -513,26 +565,20 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
 
             {/* Start CTA Button */}
             <div class="mt-8 flex justify-end">
-              <Show
-                when={mode() !== "multiplayer"}
-                fallback={
-                  <button
-                    type="button"
-                    onClick={() => joinQuizRoom(inputRoom())}
-                    class="rounded-2xl bg-gradient-to-r from-accent to-cyan-neon px-8 py-3.5 text-xs font-bold text-ink-950 shadow-xl transition hover:opacity-95"
-                  >
-                    🚀 {locale() === "id" ? "Masuk Room & Mulai Duel" : "Join Room & Start Duel"}
-                  </button>
-                }
+              <button
+                type="button"
+                onClick={handleRequestStartQuiz}
+                class="rounded-2xl bg-linear-to-r from-accent to-cyan-neon px-8 py-3.5 text-xs font-bold text-ink-950 shadow-xl transition hover:opacity-95 cursor-pointer"
               >
-                <button
-                  type="button"
-                  onClick={startQuiz}
-                  class="rounded-2xl bg-gradient-to-r from-accent to-cyan-neon px-8 py-3.5 text-xs font-bold text-ink-950 shadow-xl transition hover:opacity-95"
-                >
-                  🚀 {locale() === "id" ? "Mulai Kuis Sekarang" : "Start Quiz Now"}
-                </button>
-              </Show>
+                🚀{" "}
+                {mode() === "multiplayer"
+                  ? locale() === "id"
+                    ? "Masuk Room & Mulai Duel"
+                    : "Join Room & Start Duel"
+                  : locale() === "id"
+                    ? "Mulai Kuis Sekarang"
+                    : "Start Quiz Now"}
+              </button>
             </div>
           </div>
         </Show>
@@ -541,13 +587,18 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
         <Show when={gameState() === "playing" && currentQuestion()}>
           <div class="mx-auto max-w-3xl space-y-6">
             {/* Top Scoreboard & Timer Bar */}
-            <div class="glass rounded-2xl p-4 border-white/10 bg-white/[0.03] flex items-center justify-between gap-4">
+            <div class="glass rounded-2xl p-4 border-white/10 bg-white/3 flex items-center justify-between gap-4">
               <div class="flex items-center gap-3">
                 <span class="rounded-full bg-white/10 px-3 py-1 font-mono text-xs font-bold text-amber-300">
                   {currentIndex() + 1} / {questionsList().length}
                 </span>
+                <Show when={playerName()}>
+                  <span class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold text-white/80">
+                    👤 {playerName()}
+                  </span>
+                </Show>
                 <Show when={streak() >= 2}>
-                  <span class="rounded-full bg-gradient-to-r from-rose-500 to-amber-500 px-3 py-1 text-xs font-extrabold text-white animate-bounce shadow-glow">
+                  <span class="rounded-full bg-linear-to-r from-rose-500 to-amber-500 px-3 py-1 text-xs font-extrabold text-white animate-bounce shadow-glow">
                     🔥 {streak()}x Streak!
                   </span>
                 </Show>
@@ -608,13 +659,13 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
             {/* Countdown Timer Bar */}
             <div class="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
               <div
-                class="h-full bg-gradient-to-r from-cyan-400 to-amber-400 transition-all duration-1000 ease-linear"
+                class="h-full bg-linear-to-r from-cyan-400 to-amber-400 transition-all duration-1000 ease-linear"
                 style={{ width: `${(timeLeft() / 15) * 100}%` }}
               />
             </div>
 
             {/* Question Card */}
-            <div class="glass rounded-3xl p-6 sm:p-8 border-white/10 bg-white/[0.03]">
+            <div class="glass rounded-3xl p-6 sm:p-8 border-white/10 bg-white/3">
               <span class="text-accent-soft font-mono text-[11px] font-semibold tracking-wider uppercase">
                 CATEGORY: {currentQuestion().category}
               </span>
@@ -684,7 +735,7 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
         {/* SUMMARY / RESULTS STATE */}
         <Show when={gameState() === "summary"}>
           <div class="mx-auto max-w-3xl space-y-6">
-            <div class="glass rounded-3xl p-6 sm:p-8 text-center border-white/10 bg-white/[0.03]">
+            <div class="glass rounded-3xl p-6 sm:p-8 text-center border-white/10 bg-white/3">
               <span class="text-xs font-bold tracking-wider text-slate-400 uppercase">
                 QUIZ COMPLETED
               </span>
@@ -725,7 +776,7 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
                 <button
                   type="button"
                   onClick={startQuiz}
-                  class="rounded-2xl bg-gradient-to-r from-accent to-cyan-neon px-6 py-3 text-xs font-bold text-ink-950 shadow-xl transition hover:opacity-95"
+                  class="rounded-2xl bg-linear-to-r from-accent to-cyan-neon px-6 py-3 text-xs font-bold text-ink-950 shadow-xl transition hover:opacity-95"
                 >
                   🔄 {locale() === "id" ? "Main Lagi" : "Play Again"}
                 </button>
@@ -740,7 +791,7 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
             </div>
 
             {/* Detailed Question Review List */}
-            <div class="glass rounded-3xl p-6 sm:p-8 border-white/10 bg-white/[0.03]">
+            <div class="glass rounded-3xl p-6 sm:p-8 border-white/10 bg-white/3">
               <h3 class="font-display text-lg font-bold text-white mb-4">
                 📋 {locale() === "id" ? "Review Jawaban & Penjelasan" : "Answer Review & Explanations"}
               </h3>
@@ -796,6 +847,45 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
 
         <GameCommentsSection gameSlug="quiz" />
       </main>
+
+      <GamePlayAgainDialog
+        open={playAgainOpen()}
+        onOpenChange={setPlayAgainOpen}
+        title={
+          locale() === "id"
+            ? "Selamat, Anda Menang! 🏆"
+            : "Congratulations, You Won! 🏆"
+        }
+        subtitle={performanceGrade().title}
+        stats={[
+          { label: "Grade", value: performanceGrade().grade },
+          { label: "Score", value: String(score()) },
+          { label: "Accuracy", value: `${accuracyPercent()}%` },
+        ]}
+        secondaryLabel={locale() === "id" ? "Lihat Review" : "View Review"}
+        onPlayAgain={() => {
+          setPlayAgainOpen(false)
+          void startQuiz()
+        }}
+      />
+
+      <GameStartDialog
+        open={startDialogOpen()}
+        onOpenChange={setStartDialogOpen}
+        gameId="quiz"
+        gameTitle="Tech & AI Quiz Arena"
+        initialName={playerName()}
+        onConfirmStart={(name) => {
+          setPlayerName(name)
+          setPlayerNameInput(name)
+          setStartDialogOpen(false)
+          if (mode() === "multiplayer" && inputRoom().trim()) {
+            joinQuizRoom(inputRoom())
+          } else {
+            void startQuiz()
+          }
+        }}
+      />
 
       <Footer profile={props.portfolio?.profile} />
     </div>

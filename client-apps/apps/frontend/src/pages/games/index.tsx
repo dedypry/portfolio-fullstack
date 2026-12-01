@@ -1,9 +1,15 @@
-import { For, Show } from "solid-js"
-import { Link, type PortfolioResponse } from "@repo/libs"
+import { For, Show, createSignal } from "solid-js"
+import { useRouter, type PortfolioResponse } from "@repo/libs"
 import { Footer } from "../../components/Footer.tsx"
 import { Navigation } from "../../components/Navigation.tsx"
 import { MetaSEO } from "../../components/MetaSEO.tsx"
 import { useFrontendI18n } from "../../i18n/context.tsx"
+import {
+  GameStartDialog,
+  getSavedGamePlayerName,
+  markPendingGameAutoStart,
+  type GameThemeId,
+} from "./components/GameStartDialog.tsx"
 
 interface GamesIndexPageProps {
   portfolio?: PortfolioResponse | null
@@ -12,6 +18,12 @@ interface GamesIndexPageProps {
 
 export function GamesIndexPage(props: GamesIndexPageProps) {
   const { locale } = useFrontendI18n()
+  const router = useRouter()
+  const [pendingGame, setPendingGame] = createSignal<{
+    id: GameThemeId
+    title: string
+    href: string
+  } | null>(null)
 
   const games = [
     {
@@ -34,6 +46,28 @@ export function GamesIndexPage(props: GamesIndexPageProps) {
       ],
       icon: "♟️",
       accent: "from-amber-500/20 via-orange-500/10 to-transparent",
+    },
+    {
+      id: "chess3d",
+      title: locale() === "id" ? "Game Catur 3D" : "3D Chess Arena",
+      slug: "chess3d",
+      href: "/games/chess3d",
+      badge: "3D WEBGL",
+      category: locale() === "id" ? "3D WebGL & Strategi" : "3D WebGL & Strategy",
+      description:
+        locale() === "id"
+          ? "Arena catur 3D interaktif berbasis Babylon.js WebGL dengan kamera orbit 360°, bayangan real-time, 3 tema papan, VS AI, 2P lokal, dan Online Multiplayer."
+          : "Interactive 3D chess arena powered by Babylon.js WebGL featuring 360° orbit camera, real-time shadows, 3 board themes, VS AI, Local 2P, and Online Multiplayer.",
+      tags: [
+        "Babylon.js 3D",
+        "360° Orbit Camera",
+        "VS AI",
+        "Online WebSocket",
+        "3D Themes",
+      ],
+      icon: "👑",
+      accent: "from-violet-500/20 via-indigo-500/10 to-transparent",
+      disabled: false,
     },
     {
       id: "sudoku",
@@ -106,12 +140,12 @@ export function GamesIndexPage(props: GamesIndexPageProps) {
                 class={[
                   "glass group relative flex flex-col overflow-hidden rounded-3xl p-6 transition duration-300",
                   game.disabled
-                    ? "opacity-60 grayscale-[40%]"
+                    ? "opacity-60 grayscale-40"
                     : "hover:-translate-y-1.5 hover:border-white/20 hover:shadow-2xl",
                 ]}
               >
                 <div
-                  class={`pointer-events-none absolute inset-0 bg-gradient-to-br ${game.accent}`}
+                  class={`pointer-events-none absolute inset-0 bg-linear-to-br ${game.accent}`}
                 />
 
                 <div class="relative flex items-center justify-between gap-2">
@@ -121,7 +155,9 @@ export function GamesIndexPage(props: GamesIndexPageProps) {
                       "rounded-full border px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase",
                       game.badge === "FEATURED"
                         ? "border-amber-400/40 bg-amber-400/10 text-amber-300"
-                        : "border-white/10 bg-white/5 text-white/50",
+                        : game.badge === "3D WEBGL"
+                          ? "border-violet-400/40 bg-violet-400/15 text-violet-300"
+                          : "border-white/10 bg-white/5 text-white/50",
                     ]}
                   >
                     {game.badge}
@@ -142,7 +178,7 @@ export function GamesIndexPage(props: GamesIndexPageProps) {
                   <div class="mt-4 flex flex-wrap gap-1.5">
                     <For each={game.tags}>
                       {(tag) => (
-                        <span class="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-white/65">
+                        <span class="rounded-full border border-white/10 bg-white/4 px-2.5 py-1 text-[11px] text-white/65">
                           {tag}
                         </span>
                       )}
@@ -159,12 +195,19 @@ export function GamesIndexPage(props: GamesIndexPageProps) {
                       </span>
                     }
                   >
-                    <Link
-                      href={game.href}
-                      class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-accent to-cyan-neon py-3 px-4 text-xs font-bold text-ink-950 shadow-lg transition duration-200 hover:opacity-95"
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPendingGame({
+                          id: game.id as GameThemeId,
+                          title: game.title,
+                          href: game.href,
+                        })
+                      }
+                      class="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-linear-to-r from-accent to-cyan-neon py-3 px-4 text-xs font-bold text-ink-950 shadow-lg transition duration-200 hover:opacity-95"
                     >
                       {locale() === "id" ? "Mainkan Sekarang" : "Play Game Now"} →
-                    </Link>
+                    </button>
                   </Show>
                 </div>
               </div>
@@ -172,6 +215,23 @@ export function GamesIndexPage(props: GamesIndexPageProps) {
           </For>
         </section>
       </main>
+
+      <GameStartDialog
+        open={Boolean(pendingGame())}
+        onOpenChange={(open) => {
+          if (!open) setPendingGame(null)
+        }}
+        gameId={pendingGame()?.id ?? "chess"}
+        gameTitle={pendingGame()?.title ?? ""}
+        initialName={getSavedGamePlayerName()}
+        onConfirmStart={() => {
+          const target = pendingGame()
+          if (!target) return
+          markPendingGameAutoStart(target.id)
+          setPendingGame(null)
+          router.navigate(target.href)
+        }}
+      />
 
       <Footer profile={props.portfolio?.profile} />
     </div>

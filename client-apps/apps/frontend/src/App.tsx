@@ -1,9 +1,11 @@
 import {
+  Loading,
   Match,
   Switch,
   createEffect,
   createMemo,
   createSignal,
+  lazy,
   onSettled,
 } from "solid-js"
 import {
@@ -20,13 +22,15 @@ import { ScrollProgress } from "./components/ScrollProgress.tsx"
 import { ThemeProvider } from "./context/ThemeContext.tsx"
 import { FrontendI18nProvider, useFrontendI18n } from "./i18n/context.tsx"
 import { fetchPortfolio } from "./lib/api.ts"
-import { BlogDetailPage } from "./pages/blog_detail/index.tsx"
-import { BlogIndexPage } from "./pages/blog_index/index.tsx"
+import { BlogDetailPage } from "./pages/blogs/detail.tsx"
+import { BlogIndexPage } from "./pages/blogs/index.tsx"
 import { ContactPage } from "./pages/contact/index.tsx"
-import { GamesIndexPage } from "./pages/games_index/index.tsx"
-import { GamesChessPage } from "./pages/games_chess/index.tsx"
-import { GamesQuizPage } from "./pages/games_quiz/index.tsx"
+import { GamesIndexPage } from "./pages/games/index.tsx"
+import { GamesChessPage } from "./pages/games/chess.tsx"
+import { GamesQuizPage } from "./pages/games/quiz.tsx"
 import { HomePage } from "./pages/home/index.tsx"
+
+const GamesChess3dPage = lazy(() => import("./pages/games/chess3d.tsx"))
 
 function FrontendRoutes() {
   const router = useRouter()
@@ -109,6 +113,16 @@ function FrontendRoutes() {
     )
   })
 
+  const isChess3dGame = createMemo(() => {
+    const p = pathname()
+    return (
+      p === "/games/chess3d" ||
+      p === "/games/chess-3d" ||
+      p === "/en/games/chess3d" ||
+      p === "/id/games/chess3d"
+    )
+  })
+
   const isQuizGame = createMemo(() => {
     const p = pathname()
     return (
@@ -179,6 +193,20 @@ function FrontendRoutes() {
             portfolio={portfolio()}
             onOpenCommand={() => setCommandOpen(true)}
           />
+        </Match>
+        <Match when={isChess3dGame()}>
+          <Loading
+            fallback={
+              <main class="container-x flex min-h-screen items-center justify-center text-sm font-mono text-white/60">
+                Loading 3D Chess Arena...
+              </main>
+            }
+          >
+            <GamesChess3dPage
+              portfolio={portfolio()}
+              onOpenCommand={() => setCommandOpen(true)}
+            />
+          </Loading>
         </Match>
         <Match when={isQuizGame()}>
           <GamesQuizPage

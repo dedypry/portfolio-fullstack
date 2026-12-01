@@ -1,5 +1,5 @@
 import { For, Show, createSignal, onSettled } from "solid-js"
-import { useFrontendI18n } from "../i18n/context.tsx"
+import { useFrontendI18n } from "../../../i18n/context.tsx"
 
 export interface GameCommentNode {
   id: string

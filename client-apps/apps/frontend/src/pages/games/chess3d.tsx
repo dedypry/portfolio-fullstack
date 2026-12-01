@@ -1,13 +1,25 @@
-import { For, Show, createEffect, createSignal, onCleanup, onSettled } from "solid-js"
-import { Chess, type Square, type PieceSymbol } from "chess.js"
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js"
+import { Chess, type PieceSymbol, type Square } from "chess.js"
 import { Link, type PortfolioResponse } from "@repo/libs"
+import { Button } from "@repo/ui"
 import { Footer } from "../../components/Footer.tsx"
-import { Navigation } from "../../components/Navigation.tsx"
 import { MetaSEO } from "../../components/MetaSEO.tsx"
-import { GameCommentsSection } from "../../components/GameCommentsSection.tsx"
+import { Navigation } from "../../components/Navigation.tsx"
 import { useFrontendI18n } from "../../i18n/context.tsx"
+import {
+  Chess3dBoard,
+  type BoardTheme3d,
+  type CameraPreset3d,
+} from "./components/Chess3dBoard.tsx"
+import { GameCommentsSection } from "./components/GameCommentsSection.tsx"
+import { GamePlayAgainDialog } from "./components/GamePlayAgainDialog.tsx"
+import {
+  GameStartDialog,
+  consumePendingGameAutoStart,
+  getSavedGamePlayerName,
+} from "./components/GameStartDialog.tsx"
 
-interface GamesChessPageProps {
+interface GamesChess3dPageProps {
   portfolio?: PortfolioResponse | null
   onOpenCommand: () => void
 }
@@ -15,7 +27,6 @@ interface GamesChessPageProps {
 type GameMode = "ai" | "local" | "online"
 type AiDifficulty = "easy" | "medium" | "hard"
 
-// Interactive Fireworks Exploding Canvas
 function FireworksCanvas(props: { active: boolean }) {
   let canvasRef!: HTMLCanvasElement
 
@@ -160,17 +171,21 @@ function FireworksCanvas(props: { active: boolean }) {
 
   return (
     <canvas
-      ref={canvasRef}
+      ref={(el) => {
+        canvasRef = el
+      }}
       class={`fixed inset-0 z-50 pointer-events-none ${!props.active ? "hidden" : ""}`}
     />
   )
 }
 
-// Web Audio Sound FX Generator
 function playSound(type: "move" | "capture" | "check" | "gameover") {
   if (typeof window === "undefined") return
   try {
-    const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    const ctx = new AudioCtx()
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
 
@@ -213,36 +228,27 @@ function playSound(type: "move" | "capture" | "check" | "gameover") {
       osc.stop(now + 0.4)
     }
   } catch {
-    // Audio Context restricted
+    // AudioContext restricted
   }
 }
 
-// Chess Piece SVG Image URLs (Local Vector Asset Set)
-const PIECE_SVG: Record<string, string> = {
-  wP: "/chess-pieces/wP.svg",
-  wN: "/chess-pieces/wN.svg",
-  wB: "/chess-pieces/wB.svg",
-  wR: "/chess-pieces/wR.svg",
-  wQ: "/chess-pieces/wQ.svg",
-  wK: "/chess-pieces/wK.svg",
-  bP: "/chess-pieces/bP.svg",
-  bN: "/chess-pieces/bN.svg",
-  bB: "/chess-pieces/bB.svg",
-  bR: "/chess-pieces/bR.svg",
-  bQ: "/chess-pieces/bQ.svg",
-  bK: "/chess-pieces/bK.svg",
-}
-
-// Material Evaluation weights
 const PIECE_VALUES: Record<PieceSymbol, number> = {
-  p: 1, n: 3, b: 3, r: 5, q: 9, k: 0,
+  p: 1,
+  n: 3,
+  b: 3,
+  r: 5,
+  q: 9,
+  k: 0,
 }
 
-export function GamesChessPage(props: GamesChessPageProps) {
+const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"] as const
+const RANKS = ["1", "2", "3", "4", "5", "6", "7", "8"] as const
+
+export function GamesChess3dPage(props: GamesChess3dPageProps) {
   const { locale } = useFrontendI18n()
   const game = new Chess()
 
-  // Signals
+  // Core chess signals
   const [fen, setFen] = createSignal(game.fen())
   const [mode, setMode] = createSignal<GameMode>("ai")
   const [aiDiff, setAiDiff] = createSignal<AiDifficulty>("medium")
@@ -255,27 +261,63 @@ export function GamesChessPage(props: GamesChessPageProps) {
   const [isGameOver, setIsGameOver] = createSignal(false)
   const [isAiThinking, setIsAiThinking] = createSignal(false)
 
-  // Score & Celebration Fireworks
+  // 3D Scene controls
+  const [theme3d, setTheme3d] = createSignal<BoardTheme3d>("royal")
+  const [cameraPreset, setCameraPreset] = createSignal<CameraPreset3d>("perspective")
+  const [cameraFlipped, setCameraFlipped] = createSignal(false)
+  const [autoFlipLocal, setAutoFlipLocal] = createSignal(false)
+  const [resetCameraTrigger, setResetCameraTrigger] = createSignal(0)
+  const [isFullscreen, setIsFullscreen] = createSignal(false)
+  let arenaContainerRef!: HTMLDivElement
+
+  const toggleFullscreen = async () => {
+    if (typeof document === "undefined" || !arenaContainerRef) return
+    if (document.fullscreenElement) {
+      try {
+        await document.exitFullscreen()
+      } catch {
+        // ignore
+      }
+      setIsFullscreen(false)
+      return
+    }
+    if (isFullscreen()) {
+      setIsFullscreen(false)
+      return
+    }
+    try {
+      const el = arenaContainerRef as HTMLDivElement & {
+        webkitRequestFullscreen?: () => Promise<void> | void
+      }
+      if (el.requestFullscreen) {
+        await el.requestFullscreen()
+      } else if (el.webkitRequestFullscreen) {
+        await el.webkitRequestFullscreen()
+      }
+      setIsFullscreen(true)
+    } catch {
+      // Fallback to CSS fixed fullscreen
+      setIsFullscreen(true)
+    }
+  }
+
+  // Score & Celebration
   const [whiteScore, setWhiteScore] = createSignal(0)
   const [blackScore, setBlackScore] = createSignal(0)
   const [showFireworks, setShowFireworks] = createSignal(false)
+  const [playAgainOpen, setPlayAgainOpen] = createSignal(false)
+  const [victoryTitle, setVictoryTitle] = createSignal("")
+  let victoryDialogTimer: ReturnType<typeof setTimeout> | null = null
 
-  const triggerVictory = (winnerColor: "w" | "b") => {
-    if (winnerColor === "w") {
-      setWhiteScore((s) => s + 1)
-    } else {
-      setBlackScore((s) => s + 1)
-    }
-    setShowFireworks(true)
-    setTimeout(() => setShowFireworks(false), 7000)
-  }
-
-  // Online Multiplayer State
+  // Online Multiplayer
   const [roomCode, setRoomCode] = createSignal("")
   const [inputRoom, setInputRoom] = createSignal("")
   const [myPlayerId, setMyPlayerId] = createSignal("")
+  const [playerName, setPlayerName] = createSignal(getSavedGamePlayerName())
+  const [hasStarted, setHasStarted] = createSignal(false)
+  const [startDialogOpen, setStartDialogOpen] = createSignal(false)
   const [playerNameInput, setPlayerNameInput] = createSignal(
-    props.portfolio?.profile.name || "Dedy Pry"
+    getSavedGamePlayerName()
   )
   const [preferredColor, setPreferredColor] = createSignal<"w" | "b">("w")
   const [myOnlineColor, setMyOnlineColor] = createSignal<"w" | "b">("w")
@@ -286,13 +328,52 @@ export function GamesChessPage(props: GamesChessPageProps) {
   >([])
   let wsClient: WebSocket | null = null
 
-  // Timer / Clock state (in seconds)
-  const [timeControl, setTimeControl] = createSignal<number>(300) // 5 min default
+  // Timer state
+  const [timeControl, setTimeControl] = createSignal<number>(300)
   const [whiteTime, setWhiteTime] = createSignal<number>(300)
   const [blackTime, setBlackTime] = createSignal<number>(300)
   let timerInterval: ReturnType<typeof setInterval> | null = null
 
-  // Start clock timer
+  const triggerVictory = (winnerColor: "w" | "b") => {
+    if (winnerColor === "w") {
+      setWhiteScore((s) => s + 1)
+    } else {
+      setBlackScore((s) => s + 1)
+    }
+    setShowFireworks(true)
+    setTimeout(() => setShowFireworks(false), 7000)
+
+    const isPlayerVictory =
+      mode() === "local" ||
+      (mode() === "ai" && winnerColor === playerColor()) ||
+      (mode() === "online" && winnerColor === myOnlineColor())
+
+    if (isPlayerVictory) {
+      if (mode() === "local") {
+        setVictoryTitle(
+          locale() === "id"
+            ? winnerColor === "w"
+              ? "Selamat, Putih Menang! 🎉"
+              : "Selamat, Hitam Menang! 🎉"
+            : winnerColor === "w"
+              ? "Congratulations, White Wins! 🎉"
+              : "Congratulations, Black Wins! 🎉"
+        )
+      } else {
+        setVictoryTitle(
+          locale() === "id"
+            ? "Selamat, Anda Menang! 🎉"
+            : "Congratulations, You Won! 🎉"
+        )
+      }
+
+      if (victoryDialogTimer) clearTimeout(victoryDialogTimer)
+      victoryDialogTimer = setTimeout(() => {
+        setPlayAgainOpen(true)
+      }, 450)
+    }
+  }
+
   const startTimer = () => {
     if (timerInterval) clearInterval(timerInterval)
     if (timeControl() <= 0) return
@@ -304,7 +385,11 @@ export function GamesChessPage(props: GamesChessPageProps) {
           if (t <= 1) {
             if (!isGameOver()) {
               setIsGameOver(true)
-              setGameStatus(locale() === "id" ? "Hitam menang! (Putih kehabisan waktu) 🎉" : "Black wins! (White timeout) 🎉")
+              setGameStatus(
+                locale() === "id"
+                  ? "Hitam menang! (Putih kehabisan waktu) 🎉"
+                  : "Black wins! (White timeout) 🎉"
+              )
               playSound("gameover")
               triggerVictory("b")
             }
@@ -317,7 +402,11 @@ export function GamesChessPage(props: GamesChessPageProps) {
           if (t <= 1) {
             if (!isGameOver()) {
               setIsGameOver(true)
-              setGameStatus(locale() === "id" ? "Putih menang! (Hitam kehabisan waktu) 🎉" : "White wins! (Black timeout) 🎉")
+              setGameStatus(
+                locale() === "id"
+                  ? "Putih menang! (Hitam kehabisan waktu) 🎉"
+                  : "White wins! (Black timeout) 🎉"
+              )
               playSound("gameover")
               triggerVictory("w")
             }
@@ -331,10 +420,10 @@ export function GamesChessPage(props: GamesChessPageProps) {
 
   onCleanup(() => {
     if (timerInterval) clearInterval(timerInterval)
+    if (victoryDialogTimer) clearTimeout(victoryDialogTimer)
     if (wsClient) wsClient.close()
   })
 
-  // Format Timer mm:ss
   const formatTime = (secs: number) => {
     if (secs <= 0 && timeControl() <= 0) return "∞"
     const m = Math.floor(secs / 60)
@@ -342,24 +431,53 @@ export function GamesChessPage(props: GamesChessPageProps) {
     return `${m}:${s < 10 ? "0" : ""}${s}`
   }
 
-  // Material evaluation advantage
   const materialAdvantage = () => {
-    let whiteScore = 0
-    let blackScore = 0
-    const board = game.board()
-    for (const row of board) {
+    let w = 0
+    let b = 0
+    for (const row of game.board()) {
       for (const cell of row) {
         if (cell) {
           const val = PIECE_VALUES[cell.type]
-          if (cell.color === "w") whiteScore += val
-          else blackScore += val
+          if (cell.color === "w") w += val
+          else b += val
         }
       }
     }
-    return whiteScore - blackScore
+    return w - b
   }
 
-  // Update Game Status
+  const checkedKingSquare = createMemo<Square | null>(() => {
+    fen()
+    if (!game.inCheck()) return null
+    const turn = game.turn()
+    for (const r of RANKS) {
+      for (const f of FILES) {
+        const sq = `${f}${r}` as Square
+        const p = game.get(sq)
+        if (p && p.type === "k" && p.color === turn) {
+          return sq
+        }
+      }
+    }
+    return null
+  })
+
+  const activeTurn = createMemo<"w" | "b">(() => {
+    fen()
+    return game.turn()
+  })
+
+  const cameraOrientation = createMemo<"w" | "b">(() => {
+    let base: "w" | "b" = playerColor()
+    if (mode() === "local" && autoFlipLocal()) {
+      base = activeTurn()
+    }
+    if (cameraFlipped()) {
+      return base === "w" ? "b" : "w"
+    }
+    return base
+  })
+
   const updateStatus = () => {
     setFen(game.fen())
     setHistory(game.history())
@@ -368,16 +486,36 @@ export function GamesChessPage(props: GamesChessPageProps) {
       if (!isGameOver()) {
         setIsGameOver(true)
         const winnerColor: "w" | "b" = game.turn() === "w" ? "b" : "w"
-        const winnerName = winnerColor === "w" ? (locale() === "id" ? "Putih" : "White") : (locale() === "id" ? "Hitam" : "Black")
-        setGameStatus(locale() === "id" ? `Skakmat! ${winnerName} Menang! 🎉` : `Checkmate! ${winnerName} Wins! 🎉`)
+        const winnerName =
+          winnerColor === "w"
+            ? locale() === "id"
+              ? "Putih"
+              : "White"
+            : locale() === "id"
+              ? "Hitam"
+              : "Black"
+        setGameStatus(
+          locale() === "id"
+            ? `Skakmat! ${winnerName} Menang! 🎉`
+            : `Checkmate! ${winnerName} Wins! 🎉`
+        )
         playSound("gameover")
         triggerVictory(winnerColor)
       }
     } else if (game.isDraw()) {
       setIsGameOver(true)
-      if (game.isStalemate()) setGameStatus(locale() === "id" ? "Remis! (Stalemate)" : "Draw! (Stalemate)")
-      else if (game.isThreefoldRepetition()) setGameStatus(locale() === "id" ? "Remis! (3x Pengulangan)" : "Draw! (3fold repetition)")
-      else if (game.isInsufficientMaterial()) setGameStatus(locale() === "id" ? "Remis! (Kekurangan Bidak)" : "Draw! (Insufficient Material)")
+      if (game.isStalemate())
+        setGameStatus(locale() === "id" ? "Remis! (Stalemate)" : "Draw! (Stalemate)")
+      else if (game.isThreefoldRepetition())
+        setGameStatus(
+          locale() === "id" ? "Remis! (3x Pengulangan)" : "Draw! (3fold repetition)"
+        )
+      else if (game.isInsufficientMaterial())
+        setGameStatus(
+          locale() === "id"
+            ? "Remis! (Kekurangan Bidak)"
+            : "Draw! (Insufficient Material)"
+        )
       else setGameStatus(locale() === "id" ? "Remis!" : "Draw!")
       playSound("gameover")
     } else if (game.inCheck()) {
@@ -388,26 +526,6 @@ export function GamesChessPage(props: GamesChessPageProps) {
     }
   }
 
-  // Reset Game
-  const resetGame = () => {
-    game.reset()
-    setSelectedSquare(null)
-    setPossibleMoves([])
-    setLastMove(null)
-    setIsGameOver(false)
-    setGameStatus("")
-    setWhiteTime(timeControl())
-    setBlackTime(timeControl())
-    updateStatus()
-    startTimer()
-
-    // If AI is White, trigger AI move
-    if (mode() === "ai" && playerColor() === "b") {
-      makeAiMove()
-    }
-  }
-
-  // AI Move Decision (Stockfish-like heuristic Engine)
   const makeAiMove = () => {
     if (game.isGameOver()) return
     setIsAiThinking(true)
@@ -422,10 +540,8 @@ export function GamesChessPage(props: GamesChessPageProps) {
       let selectedMove = moves[0]!
 
       if (aiDiff() === "easy") {
-        // Random move
         selectedMove = moves[Math.floor(Math.random() * moves.length)]!
       } else {
-        // Greedy / Heuristic move evaluation (Captures & Checks priority)
         let bestScore = -9999
         for (const m of moves) {
           game.move(m)
@@ -435,7 +551,6 @@ export function GamesChessPage(props: GamesChessPageProps) {
           if (m.san.includes("#")) score += 1000
           game.undo()
 
-          // Add slight randomness for variety
           score += Math.random() * (aiDiff() === "medium" ? 3 : 1)
 
           if (score > bestScore) {
@@ -453,36 +568,50 @@ export function GamesChessPage(props: GamesChessPageProps) {
         if (moveRes.captured) playSound("capture")
         else playSound("move")
         updateStatus()
-
-        // Broadcast to Online WS if applicable
-        if (mode() === "online" && wsClient && wsClient.readyState === WebSocket.OPEN) {
-          wsClient.send(JSON.stringify({ type: "move", from: moveRes.from, to: moveRes.to, promotion: moveRes.promotion }))
-        }
       }
     }, 350)
   }
 
-  // Handle Square Selection and Move Execution
+  const resetGame = () => {
+    if (victoryDialogTimer) {
+      clearTimeout(victoryDialogTimer)
+      victoryDialogTimer = null
+    }
+    setPlayAgainOpen(false)
+    game.reset()
+    setSelectedSquare(null)
+    setPossibleMoves([])
+    setLastMove(null)
+    setIsGameOver(false)
+    setGameStatus("")
+    setWhiteTime(timeControl())
+    setBlackTime(timeControl())
+    updateStatus()
+    startTimer()
+
+    if (mode() === "ai" && playerColor() === "b") {
+      makeAiMove()
+    }
+  }
+
   const handleSquareClick = (sq: Square) => {
+    if (!hasStarted()) {
+      setStartDialogOpen(true)
+      return
+    }
     if (isGameOver() || isAiThinking()) return
-
-    // In AI mode, check turn match
     if (mode() === "ai" && game.turn() !== playerColor()) return
-
-    // In Online mode, check turn match and assigned color
     if (mode() === "online" && game.turn() !== myOnlineColor()) return
 
     const selected = selectedSquare()
 
     if (selected) {
       if (selected === sq) {
-        // Deselect
         setSelectedSquare(null)
         setPossibleMoves([])
         return
       }
 
-      // Try making a move
       const moves = game.moves({ square: selected, verbose: true })
       const validMove = moves.find((m) => m.to === sq)
 
@@ -490,7 +619,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
         const moveRes = game.move({
           from: selected,
           to: sq,
-          promotion: "q", // Auto queen promotion for smooth play
+          promotion: "q",
         })
 
         if (moveRes) {
@@ -503,7 +632,6 @@ export function GamesChessPage(props: GamesChessPageProps) {
 
           updateStatus()
 
-          // Broadcast to Online WS
           if (mode() === "online" && wsClient && wsClient.readyState === WebSocket.OPEN) {
             wsClient.send(
               JSON.stringify({
@@ -518,7 +646,6 @@ export function GamesChessPage(props: GamesChessPageProps) {
             )
           }
 
-          // Trigger AI turn if in AI mode
           if (mode() === "ai" && !game.isGameOver()) {
             makeAiMove()
           }
@@ -527,7 +654,6 @@ export function GamesChessPage(props: GamesChessPageProps) {
       }
     }
 
-    // Select piece on square if belongs to active turn and assigned color
     const piece = game.get(sq)
     if (piece && piece.color === game.turn()) {
       if (mode() === "online" && piece.color !== myOnlineColor()) return
@@ -540,14 +666,12 @@ export function GamesChessPage(props: GamesChessPageProps) {
     }
   }
 
-  // Setup Online Multiplayer WebSocket
   const joinOnlineRoom = (codeToJoin: string) => {
     if (!codeToJoin.trim()) return
     const cleanCode = codeToJoin.trim().toLowerCase()
     setRoomCode(cleanCode)
     setOnlineError(null)
 
-    // Update URL search parameter ?room=cleanCode in browser without reload
     try {
       const urlObj = new URL(window.location.href)
       urlObj.searchParams.set("room", cleanCode)
@@ -607,9 +731,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
             setOnlinePlayers(data.players)
           }
         } else if (data.type === "move") {
-          if (data.senderId && data.senderId === myPlayerId()) {
-            return // Ignore own move already executed locally
-          }
+          if (data.senderId && data.senderId === myPlayerId()) return
           if (data.fen) {
             try {
               game.load(data.fen)
@@ -665,9 +787,11 @@ export function GamesChessPage(props: GamesChessPageProps) {
       return p ? `${p.name} (White)` : "Menunggu Pemain Putih..."
     }
     if (mode() === "ai") {
-      return playerColor() === "w" ? (props.portfolio?.profile.name || "You (White)") : `Bot Computer (${aiDiff().toUpperCase()})`
+      return playerColor() === "w"
+        ? `${playerName() || (locale() === "id" ? "Anda" : "You")} (White)`
+        : `Bot Computer (${aiDiff().toUpperCase()})`
     }
-    return "Player 1 (White)"
+    return `${playerName() || "Player 1"} (White)`
   }
 
   const blackPlayerName = () => {
@@ -676,39 +800,70 @@ export function GamesChessPage(props: GamesChessPageProps) {
       return p ? `${p.name} (Black)` : "Menunggu Pemain Hitam..."
     }
     if (mode() === "ai") {
-      return playerColor() === "b" ? (props.portfolio?.profile.name || "You (Black)") : `Bot Computer (${aiDiff().toUpperCase()})`
+      return playerColor() === "b"
+        ? `${playerName() || (locale() === "id" ? "Anda" : "You")} (Black)`
+        : `Bot Computer (${aiDiff().toUpperCase()})`
     }
     return "Player 2 (Black)"
   }
 
   onSettled(() => {
-    resetGame()
+    const autoStart = consumePendingGameAutoStart("chess3d")
+    const saved = getSavedGamePlayerName()
+    let roomParam: string | null = null
     try {
       const params = new URLSearchParams(window.location.search)
-      const roomParam = params.get("room")
+      roomParam = params.get("room")
+    } catch {
+      // fallback
+    }
+
+    if ((autoStart || saved) && saved) {
+      setPlayerName(saved)
+      setPlayerNameInput(saved)
+      setHasStarted(true)
       if (roomParam) {
         setMode("online")
         setInputRoom(roomParam)
         joinOnlineRoom(roomParam)
+      } else {
+        resetGame()
       }
-    } catch {
-      // fallback
+    } else {
+      updateStatus()
+      if (roomParam) {
+        setMode("online")
+        setInputRoom(roomParam)
+      }
+      setStartDialogOpen(true)
+    }
+
+    const onFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement))
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isFullscreen() && !document.fullscreenElement) {
+        setIsFullscreen(false)
+      }
+    }
+    document.addEventListener("fullscreenchange", onFullscreenChange)
+    window.addEventListener("keydown", onKeyDown)
+    return () => {
+      document.removeEventListener("fullscreenchange", onFullscreenChange)
+      window.removeEventListener("keydown", onKeyDown)
     }
   })
-
-  // Render board ranks and files
-  const files = ["a", "b", "c", "d", "e", "f", "g", "h"]
-  const ranks = [8, 7, 6, 5, 4, 3, 2, 1]
-
-  const displayRanks = () => (playerColor() === "b" ? [...ranks].reverse() : ranks)
-  const displayFiles = () => (playerColor() === "b" ? [...files].reverse() : files)
 
   return (
     <div class="relative min-h-screen bg-slate-950 text-slate-100">
       <FireworksCanvas active={showFireworks()} />
       <MetaSEO
-        title={locale() === "id" ? "Game Catur Real-Time vs AI & Online" : "Real-time Chess Game vs AI & Online"}
-        description="Main catur online gratis di dedypry.site — Tanding lawan AI (Stockfish), Pass & Play 2P, atau Online Multiplayer real-time via WebSocket."
+        title={
+          locale() === "id"
+            ? "Game Catur 3D (Babylon.js) vs AI & Online"
+            : "3D Chess Arena (Babylon.js) vs AI & Online"
+        }
+        description="Main catur 3D interaktif berbasis Babylon.js WebGL — Kamera orbit 360°, bayangan real-time, tanding lawan AI, 2P lokal, atau online multiplayer WebSocket."
       />
       <Navigation
         portfolio={props.portfolio}
@@ -717,23 +872,45 @@ export function GamesChessPage(props: GamesChessPageProps) {
 
       <main class="container-x pt-28 pb-20 sm:pt-32">
         {/* Header Breadcrumb */}
-        <div class="mb-6 flex items-center justify-between gap-4">
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
           <Link
             href="/games"
             class="group inline-flex items-center gap-2 text-xs font-mono text-white/60 hover:text-white transition"
           >
             ← {locale() === "id" ? "Kembali ke Arcade Games" : "Back to Arcade Games"}
           </Link>
-          <span class="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-300">
-            ♟️ CHESS ARENA
-          </span>
+
+          <div class="flex items-center gap-2">
+            <Link
+              href="/games/chess"
+              class="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/75 hover:bg-white/10 hover:text-white transition"
+            >
+              ♟️ {locale() === "id" ? "Mode 2D Klasik" : "Classic 2D Mode"}
+            </Link>
+            <span class="rounded-full border border-violet-400/40 bg-violet-400/15 px-3 py-1 text-xs font-semibold text-violet-300">
+              👑 3D BABYLON.JS
+            </span>
+          </div>
         </div>
 
         <div class="grid gap-8 lg:grid-cols-12">
-          {/* Main Chess Board (Col 8) */}
-          <div class="lg:col-span-8 flex flex-col items-center">
-            {/* Top Opponent Info Bar */}
-            <div class="w-full max-w-[560px] mb-2 flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 backdrop-blur-sm">
+          {/* Main 3D Chess Viewport (Col 8) */}
+          <div
+            ref={(el) => {
+              arenaContainerRef = el
+            }}
+            class={[
+              "flex flex-col items-center",
+              isFullscreen()
+                ? "fixed inset-0 z-50 h-screen w-screen bg-slate-900 p-3 sm:p-4"
+                : "lg:col-span-8",
+            ]}
+          >
+            <Show when={isFullscreen()}>
+              <FireworksCanvas active={showFireworks()} />
+            </Show>
+            {/* Top Opponent Bar */}
+            <div class="w-full mb-2 flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 backdrop-blur-sm">
               <div class="flex items-center gap-3">
                 <div class="grid h-8 w-8 place-items-center rounded-xl bg-slate-800 text-lg">
                   {mode() === "ai" ? "🤖" : "👤"}
@@ -741,43 +918,55 @@ export function GamesChessPage(props: GamesChessPageProps) {
                 <div>
                   <div class="flex items-center gap-2">
                     <span class="text-xs font-bold text-white">
-                      {playerColor() === "w" ? blackPlayerName() : whitePlayerName()}
+                      {cameraOrientation() === "w" ? blackPlayerName() : whitePlayerName()}
                     </span>
                     <span class="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
-                      {locale() === "id" ? "Skor" : "Score"}: {playerColor() === "w" ? blackScore() : whiteScore()}
+                      {locale() === "id" ? "Skor" : "Score"}:{" "}
+                      {cameraOrientation() === "w" ? blackScore() : whiteScore()}
                     </span>
                   </div>
                   <div class="text-[10px] text-white/50">
-                    {(playerColor() === "w" ? game.turn() === "b" : game.turn() === "w")
-                      ? (isAiThinking() ? "Thinking..." : "Turn Now")
+                    {(cameraOrientation() === "w"
+                      ? activeTurn() === "b"
+                      : activeTurn() === "w")
+                      ? isAiThinking()
+                        ? "Thinking..."
+                        : "Turn Now"
                       : "Waiting..."}
                   </div>
                 </div>
               </div>
 
-              {/* Black/Top Clock */}
               <div
                 class={[
                   "rounded-xl border px-3 py-1 font-mono text-sm font-bold tabular-nums transition",
-                  (playerColor() === "w" ? game.turn() === "b" : game.turn() === "w")
+                  (cameraOrientation() === "w"
+                    ? activeTurn() === "b"
+                    : activeTurn() === "w")
                     ? "border-amber-400/50 bg-amber-400/10 text-amber-300 shadow-glow"
                     : "border-white/10 bg-white/5 text-white/60",
                 ]}
               >
-                {formatTime(playerColor() === "w" ? blackTime() : whiteTime())}
+                {formatTime(cameraOrientation() === "w" ? blackTime() : whiteTime())}
               </div>
             </div>
 
-            {/* Online Room Info & Share Link */}
+            {/* Online Room Banner */}
             <Show when={mode() === "online" && roomCode()}>
-              <div class="w-full max-w-[560px] mb-2 flex items-center justify-between rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-xs text-emerald-300">
-                <span>🟢 Room: <strong class="font-mono">{roomCode()}</strong></span>
+              <div class="w-full mb-2 flex items-center justify-between rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-xs text-emerald-300">
+                <span>
+                  🟢 Room: <strong class="font-mono">{roomCode()}</strong>
+                </span>
                 <button
                   type="button"
                   onClick={() => {
-                    const link = `${window.location.origin}/games/chess?room=${roomCode()}`
+                    const link = `${window.location.origin}/games/chess3d?room=${roomCode()}`
                     navigator.clipboard.writeText(link)
-                    alert(locale() === "id" ? "Link room disalin! Bagikan ke lawan." : "Room link copied! Share with opponent.")
+                    alert(
+                      locale() === "id"
+                        ? "Link room disalin! Bagikan ke lawan."
+                        : "Room link copied! Share with opponent."
+                    )
                   }}
                   class="rounded-lg bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-1 font-semibold hover:bg-emerald-500/30 transition"
                 >
@@ -786,106 +975,158 @@ export function GamesChessPage(props: GamesChessPageProps) {
               </div>
             </Show>
 
-            {/* Evaluation & Status Bar */}
+            {/* Status Banner */}
             <Show when={gameStatus()}>
-              <div class="w-full max-w-[560px] mb-3 rounded-xl border border-amber-400/40 bg-amber-400/15 p-2.5 text-center text-xs font-bold text-amber-200 animate-pulse">
+              <div class="w-full mb-3 rounded-xl border border-amber-400/40 bg-amber-400/15 p-2.5 text-center text-xs font-bold text-amber-200 animate-pulse">
                 {gameStatus()}
               </div>
             </Show>
 
-            {/* The Chess Board Grid */}
-            <div class="relative w-full max-w-[560px] aspect-square rounded-2xl border-2 border-white/15 bg-slate-900 shadow-2xl overflow-hidden select-none">
-              <div class="grid h-full w-full grid-cols-8 grid-rows-8">
-                <For each={displayRanks()}>
-                  {(r) => (
-                    <For each={displayFiles()}>
-                      {(f) => {
-                        const sq = `${f}${r}` as Square
-                        const fileNum = files.indexOf(f) + 1
-                        const isDarkSquare = (fileNum + r) % 2 === 0
+            {/* 3D Camera & Theme Toolbar */}
+            <div class="w-full mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setCameraPreset("perspective")}
+                  class={[
+                    "rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer",
+                    cameraPreset() === "perspective"
+                      ? "border-violet-400 bg-violet-400/20 text-violet-200"
+                      : "border-white/10 bg-white/5 text-white/60 hover:text-white",
+                  ]}
+                >
+                  🎥 {locale() === "id" ? "3D Orbit" : "3D Orbit"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCameraPreset("top")}
+                  class={[
+                    "rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer",
+                    cameraPreset() === "top"
+                      ? "border-violet-400 bg-violet-400/20 text-violet-200"
+                      : "border-white/10 bg-white/5 text-white/60 hover:text-white",
+                  ]}
+                >
+                  📐 {locale() === "id" ? "Tampak Atas" : "Top View"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCameraFlipped((v) => !v)}
+                  class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-white/75 hover:bg-white/10 hover:text-white transition cursor-pointer"
+                >
+                  🔄 {locale() === "id" ? "Balik Papan" : "Flip Board"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResetCameraTrigger((n) => n + 1)}
+                  class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-white/75 hover:bg-white/10 hover:text-white transition cursor-pointer"
+                >
+                  🧭 {locale() === "id" ? "Reset Kamera" : "Reset Camera"}
+                </button>
+              </div>
 
-                        const p = () => {
-                          fen() // Read fen signal for reactive re-render on move
-                          return game.get(sq)
-                        }
-                        const isSelected = () => selectedSquare() === sq
-                        const isPossible = () => possibleMoves().includes(sq)
-                        const isLastMove = () =>
-                          lastMove()?.from === sq || lastMove()?.to === sq
-
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => handleSquareClick(sq)}
-                            class={[
-                              "relative flex h-full w-full items-center justify-center transition-colors duration-150 cursor-pointer p-0.5 sm:p-1",
-                              isDarkSquare
-                                ? "bg-[#769656] text-[#eeeed2]"
-                                : "bg-[#eeeed2] text-[#769656]",
-                              isSelected() ? "!bg-[#baca44]" : "",
-                              isLastMove() ? "!bg-[#aaa23a]/80" : "",
-                            ]}
-                          >
-                            {/* Rank & File notation indicators */}
-                            <Show when={f === (playerColor() === "b" ? "h" : "a")}>
-                              <span
-                                class={[
-                                  "absolute top-0.5 left-1 text-[9px] font-mono font-bold select-none",
-                                  isDarkSquare ? "text-[#eeeed2]/80" : "text-[#769656]/80",
-                                ]}
-                              >
-                                {r}
-                              </span>
-                            </Show>
-                            <Show when={r === (playerColor() === "b" ? 8 : 1)}>
-                              <span
-                                class={[
-                                  "absolute bottom-0.5 right-1 text-[9px] font-mono font-bold select-none",
-                                  isDarkSquare ? "text-[#eeeed2]/80" : "text-[#769656]/80",
-                                ]}
-                              >
-                                {f}
-                              </span>
-                            </Show>
-
-                            {/* Possible Legal Move Target Indicator Dot */}
-                            <Show when={isPossible()}>
-                              <div
-                                class={[
-                                  "pointer-events-none absolute z-20 rounded-full",
-                                  p()
-                                    ? "h-full w-full ring-4 ring-emerald-400/80 bg-emerald-400/30"
-                                    : "h-3.5 w-3.5 bg-emerald-600/80 ring-2 ring-white/60",
-                                ]}
-                              />
-                            </Show>
-
-                            {/* Chess Piece Image */}
-                            <Show when={p()}>
-                              {(pc) => (
-                                <img
-                                  src={
-                                    PIECE_SVG[
-                                      `${pc().color}${pc().type.toUpperCase()}`
-                                    ] ?? ""
-                                  }
-                                  alt={`${pc().color}${pc().type}`}
-                                  draggable={false}
-                                  class="relative z-10 h-full w-full object-contain pointer-events-none drop-shadow-md transition-transform duration-150 hover:scale-105"
-                                />
-                              )}
-                            </Show>
-                          </button>
-                        )
-                      }}
-                    </For>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <For
+                  each={[
+                    { id: "royal" as const, label: "👑 Royal" },
+                    { id: "classic" as const, label: "🪵 Wood" },
+                    { id: "cyber" as const, label: "⚡ Cyber" },
+                  ]}
+                >
+                  {(item) => (
+                    <button
+                      type="button"
+                      onClick={() => setTheme3d(item.id)}
+                      class={[
+                        "rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer",
+                        theme3d() === item.id
+                          ? "border-cyan-400 bg-cyan-400/20 text-cyan-200"
+                          : "border-white/10 bg-white/5 text-white/60 hover:text-white",
+                      ]}
+                    >
+                      {item.label}
+                    </button>
                   )}
                 </For>
+
+                <Show when={isFullscreen()}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (history().length > 0) {
+                        game.undo()
+                        if (mode() === "ai") game.undo()
+                        setSelectedSquare(null)
+                        setPossibleMoves([])
+                        setLastMove(null)
+                        updateStatus()
+                      }
+                    }}
+                    disabled={history().length === 0 || isGameOver()}
+                    class="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-white/80 hover:bg-white/10 disabled:opacity-40 transition cursor-pointer"
+                  >
+                    ↩️ Undo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetGame}
+                    class="rounded-lg border border-amber-400/35 bg-amber-400/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-400/25 transition cursor-pointer"
+                  >
+                    🔄 {locale() === "id" ? "Baru" : "Reset"}
+                  </button>
+                </Show>
+
+                <button
+                  type="button"
+                  onClick={() => void toggleFullscreen()}
+                  class={[
+                    "rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer",
+                    isFullscreen()
+                      ? "border-rose-400/45 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30"
+                      : "border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25",
+                  ]}
+                >
+                  {isFullscreen()
+                    ? locale() === "id"
+                      ? "✕ Keluar Fullscreen"
+                      : "✕ Exit Fullscreen"
+                    : "⛶ Fullscreen"}
+                </button>
               </div>
             </div>
 
-            {/* Bottom Player Info Bar */}
-            <div class="w-full max-w-[560px] mt-2 flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 backdrop-blur-sm">
+            {/* Babylon.js 3D WebGL Canvas */}
+            <div
+              style={{
+                background:
+                  "radial-gradient(ellipse at 50% 52%, #58585e 0%, #323237 54%, #141417 100%)",
+              }}
+              class={[
+                "relative w-full rounded-3xl border-2 border-white/15 shadow-2xl overflow-hidden select-none",
+                isFullscreen() ? "flex-1 min-h-0" : "h-[460px] sm:h-[560px]",
+              ]}
+            >
+              <Chess3dBoard
+                fen={fen()}
+                selectedSquare={selectedSquare()}
+                possibleMoves={possibleMoves()}
+                lastMove={lastMove()}
+                checkedKingSquare={checkedKingSquare()}
+                cameraOrientation={cameraOrientation()}
+                cameraPreset={cameraPreset()}
+                theme={theme3d()}
+                resetCameraTrigger={resetCameraTrigger()}
+                onSquareClick={handleSquareClick}
+              />
+              <div class="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-white/15 bg-slate-900/75 px-2.5 py-1 text-[10px] font-mono text-white/80 backdrop-blur-sm">
+                {locale() === "id"
+                  ? "Drag: Putar 360° • Scroll: Zoom • Klik bidak & petak untuk jalan"
+                  : "Drag: Orbit 360° • Scroll: Zoom • Tap piece & square to move"}
+              </div>
+            </div>
+
+            {/* Bottom Player Bar */}
+            <div class="w-full mt-2 flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 backdrop-blur-sm">
               <div class="flex items-center gap-3">
                 <div class="grid h-8 w-8 place-items-center rounded-xl bg-indigo-600 text-lg">
                   👤
@@ -893,37 +1134,112 @@ export function GamesChessPage(props: GamesChessPageProps) {
                 <div>
                   <div class="flex items-center gap-2">
                     <span class="text-xs font-bold text-white">
-                      {playerColor() === "w" ? whitePlayerName() : blackPlayerName()}
+                      {cameraOrientation() === "w" ? whitePlayerName() : blackPlayerName()}
                     </span>
                     <span class="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
-                      {locale() === "id" ? "Skor" : "Score"}: {playerColor() === "w" ? whiteScore() : blackScore()}
+                      {locale() === "id" ? "Skor" : "Score"}:{" "}
+                      {cameraOrientation() === "w" ? whiteScore() : blackScore()}
                     </span>
                   </div>
                   <div class="text-[10px] text-white/50">
-                    {(playerColor() === "w" ? game.turn() === "w" : game.turn() === "b")
+                    {(cameraOrientation() === "w"
+                      ? activeTurn() === "w"
+                      : activeTurn() === "b")
                       ? "Turn Now"
                       : "Waiting..."}
                   </div>
                 </div>
               </div>
 
-              {/* White/Bottom Clock */}
               <div
                 class={[
                   "rounded-xl border px-3 py-1 font-mono text-sm font-bold tabular-nums transition",
-                  (playerColor() === "w" ? game.turn() === "w" : game.turn() === "b")
+                  (cameraOrientation() === "w"
+                    ? activeTurn() === "w"
+                    : activeTurn() === "b")
                     ? "border-amber-400/50 bg-amber-400/10 text-amber-300 shadow-glow"
                     : "border-white/10 bg-white/5 text-white/60",
                 ]}
               >
-                {formatTime(playerColor() === "w" ? whiteTime() : blackTime())}
+                {formatTime(cameraOrientation() === "w" ? whiteTime() : blackTime())}
               </div>
             </div>
+
+            {/* In-Fullscreen Victory Play-Again Modal */}
+            <Show when={isFullscreen() && playAgainOpen()}>
+              <div
+                role="dialog"
+                aria-modal="true"
+                class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+              >
+                <div class="w-full max-w-md rounded-2xl border border-amber-400/25 bg-slate-900/95 p-6 text-center text-slate-100 shadow-2xl">
+                  <div class="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl border border-amber-400/35 bg-amber-400/15 text-3xl shadow-lg">
+                    🏆
+                  </div>
+                  <h3 class="font-display text-xl font-bold text-white">
+                    {victoryTitle()}
+                  </h3>
+                  <Show when={gameStatus()}>
+                    <p class="mt-1 text-sm font-medium text-amber-200">
+                      {gameStatus()}
+                    </p>
+                  </Show>
+                  <p class="mt-1 text-sm text-slate-400">
+                    {locale() === "id"
+                      ? "Apakah Anda ingin bermain lagi?"
+                      : "Would you like to play again?"}
+                  </p>
+                  <div class="mt-4 grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+                    <div>
+                      <div class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                        {locale() === "id" ? "Skor Putih" : "White Score"}
+                      </div>
+                      <div class="mt-0.5 font-mono text-base font-bold text-amber-300">
+                        {whiteScore()}
+                      </div>
+                    </div>
+                    <div>
+                      <div class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                        {locale() === "id" ? "Skor Hitam" : "Black Score"}
+                      </div>
+                      <div class="mt-0.5 font-mono text-base font-bold text-amber-300">
+                        {blackScore()}
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mt-6 flex flex-wrap justify-center gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => setPlayAgainOpen(false)}
+                      class="border-white/15 bg-white/5 text-white hover:bg-white/10"
+                    >
+                      {locale() === "id" ? "Lihat Papan" : "View Board"}
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        setPlayAgainOpen(false)
+                        setShowFireworks(false)
+                        if (
+                          mode() === "online" &&
+                          wsClient &&
+                          wsClient.readyState === WebSocket.OPEN
+                        ) {
+                          wsClient.send(JSON.stringify({ type: "reset" }))
+                        }
+                        resetGame()
+                      }}
+                      class="bg-gradient-to-r from-accent to-cyan-neon font-bold text-ink-950 hover:opacity-95"
+                    >
+                      🔄 {locale() === "id" ? "Main Lagi" : "Play Again"}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </Show>
           </div>
 
-          {/* Right Game Control Panel (Col 4) */}
+          {/* Right Control Panel (Col 4) */}
           <div class="lg:col-span-4 space-y-5">
-            {/* Mode & Config Panel */}
             <div class="glass rounded-3xl p-5 border-white/10 bg-white/[0.03]">
               <h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase">
                 {locale() === "id" ? "Mode Permainan" : "Game Mode"}
@@ -962,9 +1278,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setMode("online")
-                  }}
+                  onClick={() => setMode("online")}
                   class={[
                     "rounded-xl border py-2 px-3 text-center text-xs font-bold transition",
                     mode() === "online"
@@ -976,7 +1290,26 @@ export function GamesChessPage(props: GamesChessPageProps) {
                 </button>
               </div>
 
-              {/* Mode AI Specific Config */}
+              <Show when={mode() === "local"}>
+                <div class="mt-4 pt-3 border-t border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setAutoFlipLocal((v) => !v)}
+                    class={[
+                      "w-full rounded-xl border py-2 px-3 text-xs font-semibold transition",
+                      autoFlipLocal()
+                        ? "border-violet-400 bg-violet-400/20 text-violet-200"
+                        : "border-white/10 bg-white/5 text-white/65 hover:text-white",
+                    ]}
+                  >
+                    🎥{" "}
+                    {locale() === "id"
+                      ? `Putar Kamera Otomatis per Giliran: ${autoFlipLocal() ? "ON" : "OFF"}`
+                      : `Auto-Rotate Camera per Turn: ${autoFlipLocal() ? "ON" : "OFF"}`}
+                  </button>
+                </div>
+              </Show>
+
               <Show when={mode() === "ai"}>
                 <div class="mt-4 pt-3 border-t border-white/10 space-y-3">
                   <div>
@@ -1046,7 +1379,6 @@ export function GamesChessPage(props: GamesChessPageProps) {
                 </div>
               </Show>
 
-              {/* Online Mode Specific Config */}
               <Show when={mode() === "online"}>
                 <div class="mt-4 pt-3 border-t border-white/10 space-y-3">
                   <div>
@@ -1064,7 +1396,9 @@ export function GamesChessPage(props: GamesChessPageProps) {
 
                   <div>
                     <label class="text-[11px] font-medium text-slate-400 block mb-1">
-                      {locale() === "id" ? "Pilihan Bidak (Pemain 1):" : "Preferred Piece Color (Player 1):"}
+                      {locale() === "id"
+                        ? "Pilihan Bidak (Pemain 1):"
+                        : "Preferred Piece Color (Player 1):"}
                     </label>
                     <div class="grid grid-cols-2 gap-2">
                       <button
@@ -1101,7 +1435,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
                     <div class="flex items-center gap-2">
                       <input
                         type="text"
-                        placeholder="misal: catur123"
+                        placeholder="misal: catur3d"
                         value={inputRoom()}
                         onInput={(e) => setInputRoom(e.currentTarget.value)}
                         class="flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-white focus:border-accent focus:outline-none"
@@ -1127,29 +1461,46 @@ export function GamesChessPage(props: GamesChessPageProps) {
                   <Show when={isOnlineConnected()}>
                     <div class="rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-3 text-xs font-semibold text-emerald-300 space-y-1.5">
                       <div class="flex items-center justify-between">
-                        <span>✓ Room: <span class="font-mono underline">{roomCode()}</span></span>
+                        <span>
+                          ✓ Room: <span class="font-mono underline">{roomCode()}</span>
+                        </span>
                         <span class="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] text-emerald-200">
                           {onlinePlayers().length}/2 Players
                         </span>
                       </div>
                       <div class="text-[11px] text-white/80">
-                        Bidak Anda: <span class="text-amber-300 font-bold">{myOnlineColor() === "w" ? "♔ Putih (White)" : "♚ Hitam (Black)"}</span>
+                        Bidak Anda:{" "}
+                        <span class="text-amber-300 font-bold">
+                          {myOnlineColor() === "w" ? "♔ Putih (White)" : "♚ Hitam (Black)"}
+                        </span>
                       </div>
                       <div class="text-[11px] text-white/60">
-                        Pemain di Room: {onlinePlayers().map((p) => `${p.name} (${p.color === "w" ? "Putih" : "Hitam"})`).join(" vs ")}
+                        Pemain di Room:{" "}
+                        {onlinePlayers()
+                          .map((p) => `${p.name} (${p.color === "w" ? "Putih" : "Hitam"})`)
+                          .join(" vs ")}
                       </div>
                     </div>
                   </Show>
                 </div>
               </Show>
 
-              {/* Time Control Config */}
+              {/* Time Control */}
               <div class="mt-4 pt-3 border-t border-white/10">
                 <label class="text-[11px] font-medium text-slate-400 block mb-1.5">
-                  {locale() === "id" ? "Pengaturan Waktu (Waktu Catur):" : "Time Control:"}
+                  {locale() === "id"
+                    ? "Pengaturan Waktu (Waktu Catur):"
+                    : "Time Control:"}
                 </label>
                 <div class="grid grid-cols-4 gap-1.5">
-                  <For each={[{ l: "1m", s: 60 }, { l: "3m", s: 180 }, { l: "5m", s: 300 }, { l: "10m", s: 600 }]}>
+                  <For
+                    each={[
+                      { l: "1m", s: 60 },
+                      { l: "3m", s: 180 },
+                      { l: "5m", s: 300 },
+                      { l: "10m", s: 600 },
+                    ]}
+                  >
                     {(tc) => (
                       <button
                         type="button"
@@ -1172,7 +1523,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
               </div>
             </div>
 
-            {/* Game Action Buttons */}
+            {/* Action Buttons */}
             <div class="flex gap-2">
               <button
                 type="button"
@@ -1186,9 +1537,10 @@ export function GamesChessPage(props: GamesChessPageProps) {
                 onClick={() => {
                   if (history().length > 0) {
                     game.undo()
-                    if (mode() === "ai") game.undo() // undo bot's move as well
+                    if (mode() === "ai") game.undo()
                     setSelectedSquare(null)
                     setPossibleMoves([])
+                    setLastMove(null)
                     updateStatus()
                   }
                 }}
@@ -1199,13 +1551,16 @@ export function GamesChessPage(props: GamesChessPageProps) {
               </button>
             </div>
 
-            {/* PGN Move History Log */}
+            {/* Move History */}
             <div class="glass rounded-3xl p-5 border-white/10 bg-white/[0.03]">
               <div class="flex items-center justify-between mb-3">
                 <h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase">
                   {locale() === "id" ? "Catatan Langkah (PGN)" : "Move History (PGN)"}
                 </h3>
-                <span class="text-[10px] font-mono text-white/40 truncate max-w-[140px]" title={fen()}>
+                <span
+                  class="text-[10px] font-mono text-white/40 truncate max-w-[140px]"
+                  title={fen()}
+                >
                   {fen().slice(0, 15)}...
                 </span>
               </div>
@@ -1229,7 +1584,9 @@ export function GamesChessPage(props: GamesChessPageProps) {
                             </span>
                             <span class="font-bold">{move}</span>
                             <Show when={history()[idx() + 1]}>
-                              <span class="text-slate-300 ml-2">{history()[idx() + 1]}</span>
+                              <span class="text-slate-300 ml-2">
+                                {history()[idx() + 1]}
+                              </span>
                             </Show>
                           </div>
                         </Show>
@@ -1242,10 +1599,61 @@ export function GamesChessPage(props: GamesChessPageProps) {
           </div>
         </div>
 
-        <GameCommentsSection gameSlug="chess" />
+        <GameCommentsSection gameSlug="chess3d" />
       </main>
+
+      <GamePlayAgainDialog
+        open={playAgainOpen() && !isFullscreen()}
+        onOpenChange={setPlayAgainOpen}
+        title={victoryTitle()}
+        subtitle={gameStatus()}
+        stats={[
+          {
+            label: locale() === "id" ? "Skor Putih" : "White Score",
+            value: String(whiteScore()),
+          },
+          {
+            label: locale() === "id" ? "Skor Hitam" : "Black Score",
+            value: String(blackScore()),
+          },
+        ]}
+        secondaryLabel={locale() === "id" ? "Lihat Papan" : "View Board"}
+        onPlayAgain={() => {
+          setPlayAgainOpen(false)
+          setShowFireworks(false)
+          if (mode() === "online" && wsClient && wsClient.readyState === WebSocket.OPEN) {
+            wsClient.send(JSON.stringify({ type: "reset" }))
+          }
+          resetGame()
+        }}
+      />
+
+      <GameStartDialog
+        open={startDialogOpen() && !isFullscreen()}
+        onOpenChange={setStartDialogOpen}
+        gameId="chess3d"
+        gameTitle={
+          locale() === "id"
+            ? "Game Catur 3D (Babylon.js)"
+            : "3D Chess Arena (Babylon.js)"
+        }
+        initialName={playerName()}
+        onConfirmStart={(name) => {
+          setPlayerName(name)
+          setPlayerNameInput(name)
+          setStartDialogOpen(false)
+          setHasStarted(true)
+          if (mode() === "online" && inputRoom().trim()) {
+            joinOnlineRoom(inputRoom())
+          } else {
+            resetGame()
+          }
+        }}
+      />
 
       <Footer profile={props.portfolio?.profile} />
     </div>
   )
 }
+
+export default GamesChess3dPage

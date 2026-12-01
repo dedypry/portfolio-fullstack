@@ -10,6 +10,7 @@
     "typecheck": "bunx --package @typescript/native tsc -b"
   },
   "dependencies": {
+    "@babylonjs/core": "^9.38.0",
     "@repo/libs": "workspace:*",
     "@repo/ui": "workspace:*",
     "@repo/utils": "workspace:*",
