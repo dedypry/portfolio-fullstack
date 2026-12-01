@@ -24,7 +24,7 @@ const ACCENT_BG: Record<string, string> = {
   rose: "from-rose-400/20 via-pink-500/5 to-transparent",
 }
 
-const CATEGORIES = ["all", "Web", "Mobile", "Backend", "Landing"] as const
+const CATEGORIES = ["all", "Web", "Mobile", "Backend", "Landing", "Games"] as const
 
 export function Projects(props: ProjectsProps) {
   const { dict } = useFrontendI18n()

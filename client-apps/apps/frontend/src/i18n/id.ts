@@ -90,6 +90,7 @@ export const frontendId: FrontendDictionary = {
       Mobile: "Mobile",
       Backend: "Backend",
       Landing: "Landing",
+      Games: "Games",
     },
     visitProject: "Lihat proyek",
     featured: "Unggulan",

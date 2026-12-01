@@ -87,6 +87,7 @@ export const frontendEn = {
       Mobile: "Mobile",
       Backend: "Backend",
       Landing: "Landing",
+      Games: "Games",
     },
     visitProject: "Visit project",
     featured: "Featured",
