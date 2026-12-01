@@ -1,6 +1,7 @@
-import { For, Show, createSignal, onSettled } from "solid-js"
+import { For, Show, createSignal, onCleanup, onSettled } from "solid-js"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
 import { getSavedGamePlayerName } from "./GameStartDialog.tsx"
+import { rtdb, ref, onValue, push } from "../../../lib/firebase.ts"
 
 export interface GameCommentNode {
   id: string
@@ -46,6 +47,8 @@ export function GameCommentsSection(props: GameCommentsSectionProps) {
   const [replyParentId, setReplyParentId] = createSignal<string | null>(null)
   const [replyBody, setReplyBody] = createSignal("")
 
+  let unsubscribeFirebase: (() => void) | null = null
+
   const resolveCommenterName = (): string => {
     const fromGame = getSavedGamePlayerName()
     if (fromGame) return fromGame
@@ -59,10 +62,56 @@ export function GameCommentsSection(props: GameCommentsSectionProps) {
   }
 
   onSettled(() => {
-    fetchComments()
+    // Listen to Firebase Realtime Database for comments
+    const commentsRef = ref(rtdb, `game_comments/${props.gameSlug}`)
+    unsubscribeFirebase = onValue(commentsRef, (snapshot) => {
+      const data = snapshot.val()
+      if (data) {
+        const flatList: GameCommentNode[] = []
+        Object.entries(data).forEach(([key, val]: [string, any]) => {
+          flatList.push({
+            id: key,
+            gameSlug: props.gameSlug,
+            parentId: val.parentId || null,
+            authorName: val.authorName || "Pemain",
+            body: val.body || "",
+            createdAt: val.createdAt || new Date().toISOString(),
+            replies: [],
+          })
+        })
+
+        // Sort flat list DESC by createdAt (newest first)
+        flatList.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+
+        // Build tree
+        const map = new Map<string, GameCommentNode>()
+        const rootNodes: GameCommentNode[] = []
+
+        flatList.forEach((item) => map.set(item.id, { ...item, replies: [] }))
+
+        map.forEach((node) => {
+          if (node.parentId && map.has(node.parentId)) {
+            map.get(node.parentId)!.replies.push(node)
+          } else {
+            rootNodes.push(node)
+          }
+        })
+
+        setComments(rootNodes)
+        setTotalCount(flatList.length)
+      } else {
+        fetchCommentsFallback()
+      }
+    })
+
+    fetchCommentsFallback()
   })
 
-  const fetchComments = async () => {
+  onCleanup(() => {
+    if (unsubscribeFirebase) unsubscribeFirebase()
+  })
+
+  const fetchCommentsFallback = async () => {
     setLoading(true)
     try {
       const apiBase = import.meta.env.VITE_API_BASE_URL || ""
@@ -70,8 +119,10 @@ export function GameCommentsSection(props: GameCommentsSectionProps) {
       if (res.ok) {
         const json = await res.json()
         if (json.success && Array.isArray(json.data)) {
-          setComments(json.data)
-          setTotalCount(json.count || 0)
+          if (comments().length === 0) {
+            setComments(json.data)
+            setTotalCount(json.count || 0)
+          }
         }
       }
     } catch {
@@ -81,61 +132,74 @@ export function GameCommentsSection(props: GameCommentsSectionProps) {
     }
   }
 
-  // Submit Top-Level Comment
+  // Submit Top-Level Comment to Firebase & API
   const handleSubmit = async (e: Event) => {
     e.preventDefault()
     if (!bodyText().trim() || submitting()) return
 
     const commenter = resolveCommenterName()
     setSubmitting(true)
+
+    const payload = {
+      authorName: commenter,
+      body: bodyText().trim(),
+      parentId: null,
+      createdAt: new Date().toISOString(),
+    }
+
     try {
+      // 1. Push to Firebase Realtime Database
+      const commentsRef = ref(rtdb, `game_comments/${props.gameSlug}`)
+      await push(commentsRef, payload)
+
+      // 2. Sync to Backend REST API
       const apiBase = import.meta.env.VITE_API_BASE_URL || ""
-      const res = await fetch(`${apiBase}/api/games/${props.gameSlug}/comments`, {
+      await fetch(`${apiBase}/api/games/${props.gameSlug}/comments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          authorName: commenter,
-          body: bodyText().trim(),
-        }),
-      })
+        body: JSON.stringify(payload),
+      }).catch(() => {})
 
-      if (res.ok) {
-        setBodyText("")
-        await fetchComments()
-      }
+      setBodyText("")
     } catch {
-      // error handling
+      // error
     } finally {
       setSubmitting(false)
     }
   }
 
-  // Submit Reply Comment
+  // Submit Reply Comment to Firebase & API
   const handleReplySubmit = async (e: Event, parentId: string) => {
     e.preventDefault()
     if (!replyBody().trim() || submitting()) return
 
     const commenter = resolveCommenterName()
     setSubmitting(true)
+
+    const payload = {
+      authorName: commenter,
+      body: replyBody().trim(),
+      parentId,
+      createdAt: new Date().toISOString(),
+    }
+
     try {
+      // 1. Push to Firebase Realtime Database
+      const commentsRef = ref(rtdb, `game_comments/${props.gameSlug}`)
+      await push(commentsRef, payload)
+
+      // 2. Sync to Backend REST API
       const apiBase = import.meta.env.VITE_API_BASE_URL || ""
-      const res = await fetch(`${apiBase}/api/games/${props.gameSlug}/comments`, {
+      await fetch(`${apiBase}/api/games/${props.gameSlug}/comments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          authorName: commenter,
-          body: replyBody().trim(),
-          parentId,
-        }),
-      })
+        body: JSON.stringify(payload),
+      }).catch(() => {})
 
-      if (res.ok) {
-        setReplyBody("")
-        setReplyParentId(null)
-        await fetchComments()
-      }
+      setReplyBody("")
+      setReplyParentId(null)
     } catch {
-      // error handling
+      // error
     } finally {
       setSubmitting(false)
     }
@@ -146,7 +210,7 @@ export function GameCommentsSection(props: GameCommentsSectionProps) {
       <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
         <h3 class="font-display text-xl font-bold text-white flex items-center gap-2">
           💬 {locale() === "id" ? "Komentar Pemain" : "Player Comments"}
-          <span class="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-mono font-bold text-accent">
+          <span class="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-mono font-bold text-amber-300">
             {totalCount()}
           </span>
         </h3>
@@ -156,7 +220,7 @@ export function GameCommentsSection(props: GameCommentsSectionProps) {
       <form onSubmit={handleSubmit} class="space-y-4 mb-8">
         <div>
           <label class="block text-xs font-bold text-slate-300 mb-1">
-            {locale() === "id" ? "Komentar:" : "Comment:"}
+            {locale() === "id" ? "Komentar Anda:" : "Your Comment:"}
           </label>
           <textarea
             required
@@ -172,14 +236,18 @@ export function GameCommentsSection(props: GameCommentsSectionProps) {
           />
         </div>
 
-        <div class="flex justify-end">
+        <div class="flex items-center justify-between">
+          <div class="text-[11px] text-white/50">
+            {locale() === "id" ? "Komentar sebagai:" : "Commenting as:"}{" "}
+            <strong class="text-amber-300">{resolveCommenterName()}</strong>
+          </div>
           <button
             type="submit"
             disabled={submitting()}
             class="rounded-2xl bg-gradient-to-r from-accent to-cyan-neon px-6 py-2.5 text-xs font-bold text-ink-950 shadow-lg transition hover:opacity-95 disabled:opacity-50"
           >
             {submitting()
-              ? "Sending..."
+              ? "Posting..."
               : locale() === "id"
               ? "Kirim Komentar"
               : "Post Comment"}
