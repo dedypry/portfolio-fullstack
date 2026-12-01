@@ -307,6 +307,8 @@ export function GamesChessPage(props: GamesChessPageProps) {
         {
           whiteScore: newWhiteScore,
           blackScore: newBlackScore,
+          winnerColor,
+          isGameOver: true,
         } as any,
         "chess_rooms"
       )
@@ -774,6 +776,12 @@ export function GamesChessPage(props: GamesChessPageProps) {
         }
         if (typeof roomData.blackScore === "number") {
           setBlackScore((prev) => Math.max(prev, roomData.blackScore!))
+        }
+        if ((roomData as any).isGameOver && (roomData as any).winnerColor) {
+          setIsGameOver(true)
+          if (!playAgainOpen()) {
+            triggerVictory((roomData as any).winnerColor)
+          }
         }
         if (roomData.fen && roomData.fen !== game.fen()) {
           restoreBoardState(
