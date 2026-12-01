@@ -391,8 +391,16 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
       newBlackScore += 1
       setBlackScore(newBlackScore)
     }
-    setShowFireworks(true)
-    setTimeout(() => setShowFireworks(false), 7000)
+
+    const isPlayerVictory =
+      mode() === "local" ||
+      (mode() === "ai" && winnerColor === playerColor()) ||
+      (mode() === "online" && winnerColor === myOnlineColor())
+
+    if (isPlayerVictory) {
+      setShowFireworks(true)
+      setTimeout(() => setShowFireworks(false), 7000)
+    }
 
     if (mode() === "online" && roomCode()) {
       updateFirebaseChessRoom(
@@ -406,11 +414,6 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
     }
 
     persistChess3dSession()
-
-    const isPlayerVictory =
-      mode() === "local" ||
-      (mode() === "ai" && winnerColor === playerColor()) ||
-      (mode() === "online" && winnerColor === myOnlineColor())
 
     if (isPlayerVictory) {
       if (mode() === "local") {
@@ -430,12 +433,18 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
             : "Congratulations, You Won! 🎉"
         )
       }
-
-      if (victoryDialogTimer) clearTimeout(victoryDialogTimer)
-      victoryDialogTimer = setTimeout(() => {
-        setPlayAgainOpen(true)
-      }, 450)
+    } else {
+      setVictoryTitle(
+        locale() === "id"
+          ? "Sayang sekali, kamu kalah 💔"
+          : "Sorry, you lost 💔"
+      )
     }
+
+    if (victoryDialogTimer) clearTimeout(victoryDialogTimer)
+    victoryDialogTimer = setTimeout(() => {
+      setPlayAgainOpen(true)
+    }, 450)
   }
 
   const startTimer = () => {

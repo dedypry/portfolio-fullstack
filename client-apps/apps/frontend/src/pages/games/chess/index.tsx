@@ -290,8 +290,16 @@ export function GamesChessPage(props: GamesChessPageProps) {
       newBlackScore += 1
       setBlackScore(newBlackScore)
     }
-    setShowFireworks(true)
-    setTimeout(() => setShowFireworks(false), 7000)
+
+    const isPlayerVictory =
+      mode() === "local" ||
+      (mode() === "ai" && winnerColor === playerColor()) ||
+      (mode() === "online" && winnerColor === myOnlineColor())
+
+    if (isPlayerVictory) {
+      setShowFireworks(true)
+      setTimeout(() => setShowFireworks(false), 7000)
+    }
 
     if (mode() === "online" && roomCode()) {
       void updateFirebaseChessRoom(
@@ -305,11 +313,6 @@ export function GamesChessPage(props: GamesChessPageProps) {
     }
 
     persistChessSession()
-
-    const isPlayerVictory =
-      mode() === "local" ||
-      (mode() === "ai" && winnerColor === playerColor()) ||
-      (mode() === "online" && winnerColor === myOnlineColor())
 
     if (isPlayerVictory) {
       if (mode() === "local") {
@@ -329,12 +332,18 @@ export function GamesChessPage(props: GamesChessPageProps) {
             : "Congratulations, You Won! 🎉"
         )
       }
-
-      if (victoryDialogTimer) clearTimeout(victoryDialogTimer)
-      victoryDialogTimer = setTimeout(() => {
-        setPlayAgainOpen(true)
-      }, 450)
+    } else {
+      setVictoryTitle(
+        locale() === "id"
+          ? "Sayang sekali, kamu kalah 💔"
+          : "Sorry, you lost 💔"
+      )
     }
+
+    if (victoryDialogTimer) clearTimeout(victoryDialogTimer)
+    victoryDialogTimer = setTimeout(() => {
+      setPlayAgainOpen(true)
+    }, 450)
   }
 
   // Online Multiplayer State
