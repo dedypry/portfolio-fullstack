@@ -738,10 +738,10 @@ export function GamesChessPage(props: GamesChessPageProps) {
           }
         }
         if (typeof roomData.whiteScore === "number") {
-          setWhiteScore((prev) => Math.max(prev, roomData.whiteScore!))
+          setWhiteScore(roomData.whiteScore)
         }
         if (typeof roomData.blackScore === "number") {
-          setBlackScore((prev) => Math.max(prev, roomData.blackScore!))
+          setBlackScore(roomData.blackScore)
         }
         if ((roomData as any).isGameOver && (roomData as any).winnerColor) {
           setIsGameOver(true)
