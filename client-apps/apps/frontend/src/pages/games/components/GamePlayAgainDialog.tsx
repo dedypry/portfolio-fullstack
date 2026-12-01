@@ -12,7 +12,7 @@ import { useFrontendI18n } from "../../../i18n/context.tsx"
 
 export interface GamePlayAgainStat {
   label: string
-  value: string
+  value: string | number | (() => string | number)
 }
 
 export interface GamePlayAgainDialogProps {
@@ -66,7 +66,7 @@ export function GamePlayAgainDialog(props: GamePlayAgainDialogProps) {
                     {stat.label}
                   </div>
                   <div class="mt-0.5 font-mono text-base font-bold text-amber-300">
-                    {stat.value}
+                    {typeof stat.value === "function" ? stat.value() : stat.value}
                   </div>
                 </div>
               )}

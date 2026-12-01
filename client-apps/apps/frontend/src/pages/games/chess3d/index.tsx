@@ -1780,11 +1780,11 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
         stats={[
           {
             label: locale() === "id" ? "Skor Putih" : "White Score",
-            value: String(whiteScore()),
+            value: () => String(whiteScore()),
           },
           {
             label: locale() === "id" ? "Skor Hitam" : "Black Score",
-            value: String(blackScore()),
+            value: () => String(blackScore()),
           },
         ]}
         secondaryLabel={locale() === "id" ? "Lihat Papan" : "View Board"}
