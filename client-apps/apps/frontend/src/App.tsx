@@ -137,8 +137,11 @@ function FrontendRoutes() {
     const p = pathname()
     return (
       p === "/games/sudoku" ||
+      p === "/games/sodoku" ||
       p === "/en/games/sudoku" ||
-      p === "/id/games/sudoku"
+      p === "/id/games/sudoku" ||
+      p === "/en/games/sodoku" ||
+      p === "/id/games/sodoku"
     )
   })
 
