@@ -514,7 +514,7 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
     return base
   })
 
-  const updateStatus = () => {
+  const updateStatus = (isFromFirebaseRestore?: boolean) => {
     setFen(game.fen())
     setHistory(game.history())
 
@@ -536,7 +536,9 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
             : `CHECKMATE! ${winnerName} Wins! 🎉`
         )
         playSound("gameover")
-        triggerVictory(winnerColor)
+        if (!isFromFirebaseRestore) {
+          triggerVictory(winnerColor)
+        }
       }
       return
     }
@@ -559,7 +561,9 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
             : `King Captured! ${winnerName} Wins! 🎉`
         )
         playSound("gameover")
-        triggerVictory(winnerColor)
+        if (!isFromFirebaseRestore) {
+          triggerVictory(winnerColor)
+        }
       }
       return
     }
@@ -614,7 +618,7 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
       game.load(targetFen, savedHistory)
     }
     setLastMove(savedLastMove ?? null)
-    updateStatus()
+    updateStatus(true)
   }
 
   const makeAiMove = () => {
