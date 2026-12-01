@@ -354,9 +354,9 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
   let isHydratingSession = false
 
   // Timer state
-  const [timeControl, setTimeControl] = createSignal<number>(300)
-  const [whiteTime, setWhiteTime] = createSignal<number>(300)
-  const [blackTime, setBlackTime] = createSignal<number>(300)
+  const [timeControl, setTimeControl] = createSignal<number>(0)
+  const [whiteTime, setWhiteTime] = createSignal<number>(0)
+  const [blackTime, setBlackTime] = createSignal<number>(0)
   let timerInterval: ReturnType<typeof setInterval> | null = null
 
   const persistChess3dSession = () => {
@@ -455,66 +455,10 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
     }, 450)
   }
 
+  // Clock timer disabled (untimed mode)
   const startTimer = () => {
     if (timerInterval) clearInterval(timerInterval)
-    if (timeControl() <= 0) return
-
-    let tickCount = 0
-    timerInterval = setInterval(() => {
-      if (isGameOver() || !hasStarted()) return
-      tickCount++
-      if (game.turn() === "w") {
-        setWhiteTime((t) => {
-          if (t <= 1) {
-            if (!isGameOver()) {
-              setIsGameOver(true)
-              setGameStatus(
-                locale() === "id"
-                  ? "Hitam menang! (Putih kehabisan waktu) 🎉"
-                  : "Black wins! (White timeout) 🎉"
-              )
-              playSound("gameover")
-              triggerVictory("b")
-              persistChess3dSession()
-            }
-            return 0
-          }
-          return t - 1
-        })
-      } else {
-        setBlackTime((t) => {
-          if (t <= 1) {
-            if (!isGameOver()) {
-              setIsGameOver(true)
-              setGameStatus(
-                locale() === "id"
-                  ? "Putih menang! (Hitam kehabisan waktu) 🎉"
-                  : "White wins! (Black timeout) 🎉"
-              )
-              playSound("gameover")
-              triggerVictory("w")
-              persistChess3dSession()
-            }
-            return 0
-          }
-          return t - 1
-        })
-      }
-      if (tickCount % 5 === 0) {
-        persistChess3dSession()
-        if (mode() === "online" && roomCode()) {
-          void updateFirebaseChessRoom(
-            roomCode(),
-            {
-              whiteTime: whiteTime(),
-              blackTime: blackTime(),
-              timeControl: timeControl(),
-            } as any,
-            "chess3d_rooms"
-          )
-        }
-      }
-    }, 1000)
+    return
   }
 
   onCleanup(() => {
@@ -1175,21 +1119,23 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
                 <span>
                   🟢 Room: <strong class="font-mono">{roomCode()}</strong>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const link = `${window.location.origin}/games/chess3d?room=${roomCode()}`
-                    navigator.clipboard.writeText(link)
-                    alert(
-                      locale() === "id"
-                        ? "Link room disalin! Bagikan ke lawan."
-                        : "Room link copied! Share with opponent."
-                    )
-                  }}
-                  class="rounded-lg bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-1 font-semibold hover:bg-emerald-500/30 transition"
-                >
-                  🔗 {locale() === "id" ? "Salin Link Room" : "Copy Room Link"}
-                </button>
+                <Show when={onlinePlayers().length < 2}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const link = `${window.location.origin}/games/chess3d?room=${roomCode()}`
+                      navigator.clipboard.writeText(link)
+                      alert(
+                        locale() === "id"
+                          ? "Link room disalin! Bagikan ke lawan."
+                          : "Room link copied! Share with opponent."
+                      )
+                    }}
+                    class="rounded-lg bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-1 font-semibold hover:bg-emerald-500/30 transition"
+                  >
+                    🔗 {locale() === "id" ? "Salin Link Room" : "Copy Room Link"}
+                  </button>
+                </Show>
               </div>
             </Show>
 
@@ -1696,43 +1642,6 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
                   </Show>
                 </div>
               </Show>
-
-              {/* Time Control */}
-              <div class="mt-4 pt-3 border-t border-white/10">
-                <label class="text-[11px] font-medium text-slate-400 block mb-1.5">
-                  {locale() === "id"
-                    ? "Pengaturan Waktu (Waktu Catur):"
-                    : "Time Control:"}
-                </label>
-                <div class="grid grid-cols-4 gap-1.5">
-                  <For
-                    each={[
-                      { l: "3m", s: 180 },
-                      { l: "5m", s: 300 },
-                      { l: "10m", s: 600 },
-                      { l: "∞ Tanpa Waktu", s: 0 },
-                    ]}
-                  >
-                    {(tc) => (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTimeControl(tc.s)
-                          resetGame()
-                        }}
-                        class={[
-                          "rounded-lg border py-1 text-center text-[11px] font-mono transition",
-                          timeControl() === tc.s
-                            ? "border-cyan-400 bg-cyan-400/20 text-cyan-300"
-                            : "border-white/10 bg-white/5 text-white/50 hover:text-white",
-                        ]}
-                      >
-                        {tc.l}
-                      </button>
-                    )}
-                  </For>
-                </div>
-              </div>
             </div>
 
             {/* Action Buttons */}
