@@ -647,11 +647,13 @@ export function Chess3dBoard(props: Chess3dBoardProps) {
     for (const [sq, entry] of pieceNodes) {
       const isSelected = props.selectedSquare === sq
       const baseMat = entry.color === "w" ? whitePieceMatRef : blackPieceMatRef
-      for (const mesh of entry.node.getChildMeshes()) {
-        mesh.material = isSelected && selectedMatRef ? selectedMatRef : baseMat
+      if (baseMat) {
+        for (const mesh of entry.node.getChildMeshes()) {
+          mesh.material = baseMat
+        }
       }
       if (sq !== animatedToSquare) {
-        entry.node.position.y = isSelected ? 0.16 : 0
+        entry.node.position.y = isSelected ? 0.2 : 0
       }
     }
   }
