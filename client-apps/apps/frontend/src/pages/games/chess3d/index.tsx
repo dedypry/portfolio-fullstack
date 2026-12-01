@@ -395,10 +395,14 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
     setTimeout(() => setShowFireworks(false), 7000)
 
     if (mode() === "online" && roomCode()) {
-      updateFirebaseChessRoom(roomCode(), {
-        whiteScore: newWhiteScore,
-        blackScore: newBlackScore,
-      } as any)
+      updateFirebaseChessRoom(
+        roomCode(),
+        {
+          whiteScore: newWhiteScore,
+          blackScore: newBlackScore,
+        } as any,
+        "chess3d_rooms"
+      )
     }
 
     persistChess3dSession()
