@@ -1,17 +1,19 @@
 import { For, Show, createEffect, createSignal, onCleanup, onSettled } from "solid-js"
 import { Chess, type Square, type PieceSymbol } from "chess.js"
 import { Link, type PortfolioResponse } from "@repo/libs"
-import { Footer } from "../../components/Footer.tsx"
-import { Navigation } from "../../components/Navigation.tsx"
-import { MetaSEO } from "../../components/MetaSEO.tsx"
-import { GameCommentsSection } from "./components/GameCommentsSection.tsx"
-import { GamePlayAgainDialog } from "./components/GamePlayAgainDialog.tsx"
+import { Footer } from "../../../components/Footer.tsx"
+import { Navigation } from "../../../components/Navigation.tsx"
+import { MetaSEO } from "../../../components/MetaSEO.tsx"
+import { GameCommentsSection } from "../components/GameCommentsSection.tsx"
+import { GameHowToPlaySection } from "../components/GameHowToPlaySection.tsx"
+import { GamePlayAgainDialog } from "../components/GamePlayAgainDialog.tsx"
 import {
   GameStartDialog,
   consumePendingGameAutoStart,
   getSavedGamePlayerName,
-} from "./components/GameStartDialog.tsx"
-import { useFrontendI18n } from "../../i18n/context.tsx"
+} from "../components/GameStartDialog.tsx"
+import { useFrontendI18n } from "../../../i18n/context.tsx"
+import { Chess2dBoard } from "./components/Chess2dBoard.tsx"
 
 interface GamesChessPageProps {
   portfolio?: PortfolioResponse | null
@@ -221,22 +223,6 @@ function playSound(type: "move" | "capture" | "check" | "gameover") {
   } catch {
     // Audio Context restricted
   }
-}
-
-// Chess Piece SVG Image URLs (Local Vector Asset Set)
-const PIECE_SVG: Record<string, string> = {
-  wP: "/chess-pieces/wP.svg",
-  wN: "/chess-pieces/wN.svg",
-  wB: "/chess-pieces/wB.svg",
-  wR: "/chess-pieces/wR.svg",
-  wQ: "/chess-pieces/wQ.svg",
-  wK: "/chess-pieces/wK.svg",
-  bP: "/chess-pieces/bP.svg",
-  bN: "/chess-pieces/bN.svg",
-  bB: "/chess-pieces/bB.svg",
-  bR: "/chess-pieces/bR.svg",
-  bQ: "/chess-pieces/bQ.svg",
-  bK: "/chess-pieces/bK.svg",
 }
 
 // Material Evaluation weights
@@ -770,13 +756,6 @@ export function GamesChessPage(props: GamesChessPageProps) {
     setStartDialogOpen(true)
   })
 
-  // Render board ranks and files
-  const files = ["a", "b", "c", "d", "e", "f", "g", "h"]
-  const ranks = [8, 7, 6, 5, 4, 3, 2, 1]
-
-  const displayRanks = () => (playerColor() === "b" ? [...ranks].reverse() : ranks)
-  const displayFiles = () => (playerColor() === "b" ? [...files].reverse() : files)
-
   return (
     <div class="relative min-h-screen bg-slate-950 text-slate-100">
       <FireworksCanvas active={showFireworks()} />
@@ -868,95 +847,15 @@ export function GamesChessPage(props: GamesChessPageProps) {
             </Show>
 
             {/* The Chess Board Grid */}
-            <div class="relative w-full max-w-[560px] aspect-square rounded-2xl border-2 border-white/15 bg-slate-900 shadow-2xl overflow-hidden select-none">
-              <div class="grid h-full w-full grid-cols-8 grid-rows-8">
-                <For each={displayRanks()}>
-                  {(r) => (
-                    <For each={displayFiles()}>
-                      {(f) => {
-                        const sq = `${f}${r}` as Square
-                        const fileNum = files.indexOf(f) + 1
-                        const isDarkSquare = (fileNum + r) % 2 === 0
-
-                        const p = () => {
-                          fen() // Read fen signal for reactive re-render on move
-                          return game.get(sq)
-                        }
-                        const isSelected = () => selectedSquare() === sq
-                        const isPossible = () => possibleMoves().includes(sq)
-                        const isLastMove = () =>
-                          lastMove()?.from === sq || lastMove()?.to === sq
-
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => handleSquareClick(sq)}
-                            class={[
-                              "relative flex h-full w-full items-center justify-center transition-colors duration-150 cursor-pointer p-0.5 sm:p-1",
-                              isDarkSquare
-                                ? "bg-[#769656] text-[#eeeed2]"
-                                : "bg-[#eeeed2] text-[#769656]",
-                              isSelected() ? "!bg-[#baca44]" : "",
-                              isLastMove() ? "!bg-[#aaa23a]/80" : "",
-                            ]}
-                          >
-                            {/* Rank & File notation indicators */}
-                            <Show when={f === (playerColor() === "b" ? "h" : "a")}>
-                              <span
-                                class={[
-                                  "absolute top-0.5 left-1 text-[9px] font-mono font-bold select-none",
-                                  isDarkSquare ? "text-[#eeeed2]/80" : "text-[#769656]/80",
-                                ]}
-                              >
-                                {r}
-                              </span>
-                            </Show>
-                            <Show when={r === (playerColor() === "b" ? 8 : 1)}>
-                              <span
-                                class={[
-                                  "absolute bottom-0.5 right-1 text-[9px] font-mono font-bold select-none",
-                                  isDarkSquare ? "text-[#eeeed2]/80" : "text-[#769656]/80",
-                                ]}
-                              >
-                                {f}
-                              </span>
-                            </Show>
-
-                            {/* Possible Legal Move Target Indicator Dot */}
-                            <Show when={isPossible()}>
-                              <div
-                                class={[
-                                  "pointer-events-none absolute z-20 rounded-full",
-                                  p()
-                                    ? "h-full w-full ring-4 ring-emerald-400/80 bg-emerald-400/30"
-                                    : "h-3.5 w-3.5 bg-emerald-600/80 ring-2 ring-white/60",
-                                ]}
-                              />
-                            </Show>
-
-                            {/* Chess Piece Image */}
-                            <Show when={p()}>
-                              {(pc) => (
-                                <img
-                                  src={
-                                    PIECE_SVG[
-                                      `${pc().color}${pc().type.toUpperCase()}`
-                                    ] ?? ""
-                                  }
-                                  alt={`${pc().color}${pc().type}`}
-                                  draggable={false}
-                                  class="relative z-10 h-full w-full object-contain pointer-events-none drop-shadow-md transition-transform duration-150 hover:scale-105"
-                                />
-                              )}
-                            </Show>
-                          </button>
-                        )
-                      }}
-                    </For>
-                  )}
-                </For>
-              </div>
-            </div>
+            <Chess2dBoard
+              fen={fen()}
+              orientation={playerColor()}
+              selectedSquare={selectedSquare()}
+              possibleMoves={possibleMoves()}
+              lastMove={lastMove()}
+              getPiece={(sq) => game.get(sq)}
+              onSquareClick={handleSquareClick}
+            />
 
             {/* Bottom Player Info Bar */}
             <div class="w-full max-w-[560px] mt-2 flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 backdrop-blur-sm">
@@ -1316,6 +1215,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
           </div>
         </div>
 
+        <GameHowToPlaySection gameId="chess" />
         <GameCommentsSection gameSlug="chess" />
       </main>
 

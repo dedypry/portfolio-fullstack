@@ -19,8 +19,9 @@ import {
   TransformNode,
   Vector3,
 } from "@babylonjs/core"
-import { Chess, type PieceSymbol, type Square } from "chess.js"
+import type { PieceSymbol, Square } from "chess.js"
 import { createEffect, onSettled } from "solid-js"
+import { parseFenPieces } from "../freeChessEngine.ts"
 
 export type BoardTheme3d = "royal" | "classic" | "cyber"
 export type CameraPreset3d = "perspective" | "top"
@@ -556,10 +557,10 @@ export function Chess3dBoard(props: Chess3dBoardProps) {
       indicatorMeshes.pop()?.dispose()
     }
 
-    const chess = new Chess(props.fen)
+    const piecesMap = parseFenPieces(props.fen)
     for (const sq of props.possibleMoves) {
       const pos = squareToPosition(sq)
-      const occupied = Boolean(chess.get(sq))
+      const occupied = piecesMap.has(sq)
 
       const mesh = occupied
         ? MeshBuilder.CreateTorus(
@@ -585,21 +586,15 @@ export function Chess3dBoard(props: Chess3dBoardProps) {
     const scene = sceneRef
     if (!scene || !whitePieceMatRef || !blackPieceMatRef) return
 
-    const chess = new Chess(props.fen)
+    const piecesMap = parseFenPieces(props.fen)
     const desired = new Map<Square, { key: string; type: PieceSymbol; color: "w" | "b" }>()
 
-    for (const r of RANKS) {
-      for (const f of FILES) {
-        const sq = `${f}${r}` as Square
-        const piece = chess.get(sq)
-        if (piece) {
-          desired.set(sq, {
-            key: `${piece.color}${piece.type}`,
-            type: piece.type,
-            color: piece.color,
-          })
-        }
-      }
+    for (const [sq, piece] of piecesMap) {
+      desired.set(sq, {
+        key: `${piece.color}${piece.type}`,
+        type: piece.type,
+        color: piece.color,
+      })
     }
 
     let animatedToSquare: Square | null = null

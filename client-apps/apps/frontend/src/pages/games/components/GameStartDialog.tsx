@@ -13,7 +13,7 @@ import {
 } from "@repo/ui"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
 
-export type GameThemeId = "chess" | "chess3d" | "quiz"
+export type GameThemeId = "chess" | "chess3d" | "quiz" | "sudoku"
 
 export interface GameStartDialogProps {
   open: boolean
@@ -31,7 +31,11 @@ const PENDING_START_KEY = "dedypry:pending_game_start"
 export function getSavedGamePlayerName(): string {
   if (typeof window === "undefined") return ""
   try {
-    return window.sessionStorage.getItem(PLAYER_NAME_KEY)?.trim() ?? ""
+    return (
+      window.sessionStorage.getItem(PLAYER_NAME_KEY)?.trim() ||
+      window.localStorage.getItem(PLAYER_NAME_KEY)?.trim() ||
+      ""
+    )
   } catch {
     return ""
   }
@@ -42,6 +46,7 @@ export function saveGamePlayerName(name: string): string {
   if (typeof window !== "undefined" && clean) {
     try {
       window.sessionStorage.setItem(PLAYER_NAME_KEY, clean)
+      window.localStorage.setItem(PLAYER_NAME_KEY, clean)
       window.localStorage.setItem(COMMENTER_NAME_KEY, clean)
     } catch {
       // ignore storage failure
@@ -114,6 +119,16 @@ const GAME_THEME_STYLES: Record<GameThemeId, ThemeStyle> = {
     buttonClass:
       "bg-linear-to-r from-cyan-400 to-emerald-400 text-slate-950 font-bold hover:opacity-95",
   },
+  sudoku: {
+    icon: "🧩",
+    badge: "3D SUDOKU ARENA",
+    border: "border-sky-400/35",
+    glow: "from-sky-500/25 via-indigo-500/10 to-transparent",
+    iconBox: "border-sky-400/40 bg-sky-400/15 text-sky-300",
+    badgeClass: "border-sky-400/40 bg-sky-400/15 text-sky-300",
+    buttonClass:
+      "bg-linear-to-r from-sky-400 to-indigo-400 text-slate-950 font-bold hover:opacity-95",
+  },
 }
 
 const PlayerNameSchema = v.object({
@@ -151,6 +166,7 @@ export function GameStartDialog(props: GameStartDialogProps) {
 
   const handleSubmit: SubmitHandler<PlayerNameFormValues> = (values) => {
     const clean = saveGamePlayerName(values.playerName)
+    props.onOpenChange(false)
     props.onConfirmStart(clean)
   }
 

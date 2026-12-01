@@ -1,5 +1,6 @@
 import { For, Show, createSignal, onSettled } from "solid-js"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
+import { getSavedGamePlayerName } from "./GameStartDialog.tsx"
 
 export interface GameCommentNode {
   id: string
@@ -38,26 +39,26 @@ export function GameCommentsSection(props: GameCommentsSectionProps) {
   const [loading, setLoading] = createSignal(false)
 
   // Top-level Form State
-  const [authorName, setAuthorName] = createSignal("")
   const [bodyText, setBodyText] = createSignal("")
   const [submitting, setSubmitting] = createSignal(false)
 
   // Active Reply Parent ID
   const [replyParentId, setReplyParentId] = createSignal<string | null>(null)
-  const [replyName, setReplyName] = createSignal("")
   const [replyBody, setReplyBody] = createSignal("")
 
-  // Load saved commenter name from localStorage
-  onSettled(() => {
+  const resolveCommenterName = (): string => {
+    const fromGame = getSavedGamePlayerName()
+    if (fromGame) return fromGame
     try {
-      const savedName = localStorage.getItem("dedypry:game_commenter_name") || ""
-      if (savedName) {
-        setAuthorName(savedName)
-        setReplyName(savedName)
-      }
+      const fromComment = localStorage.getItem("dedypry:game_commenter_name")?.trim()
+      if (fromComment) return fromComment
     } catch {
       // ignore
     }
+    return locale() === "id" ? "Pemain" : "Player"
+  }
+
+  onSettled(() => {
     fetchComments()
   })
 
@@ -83,8 +84,9 @@ export function GameCommentsSection(props: GameCommentsSectionProps) {
   // Submit Top-Level Comment
   const handleSubmit = async (e: Event) => {
     e.preventDefault()
-    if (!authorName().trim() || !bodyText().trim() || submitting()) return
+    if (!bodyText().trim() || submitting()) return
 
+    const commenter = resolveCommenterName()
     setSubmitting(true)
     try {
       const apiBase = import.meta.env.VITE_API_BASE_URL || ""
@@ -92,18 +94,12 @@ export function GameCommentsSection(props: GameCommentsSectionProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          authorName: authorName().trim(),
+          authorName: commenter,
           body: bodyText().trim(),
         }),
       })
 
       if (res.ok) {
-        // Save name to localStorage for future comments
-        try {
-          localStorage.setItem("dedypry:game_commenter_name", authorName().trim())
-        } catch {
-          // ignore
-        }
         setBodyText("")
         await fetchComments()
       }
@@ -117,8 +113,9 @@ export function GameCommentsSection(props: GameCommentsSectionProps) {
   // Submit Reply Comment
   const handleReplySubmit = async (e: Event, parentId: string) => {
     e.preventDefault()
-    if (!replyName().trim() || !replyBody().trim() || submitting()) return
+    if (!replyBody().trim() || submitting()) return
 
+    const commenter = resolveCommenterName()
     setSubmitting(true)
     try {
       const apiBase = import.meta.env.VITE_API_BASE_URL || ""
@@ -126,18 +123,13 @@ export function GameCommentsSection(props: GameCommentsSectionProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          authorName: replyName().trim(),
+          authorName: commenter,
           body: replyBody().trim(),
           parentId,
         }),
       })
 
       if (res.ok) {
-        try {
-          localStorage.setItem("dedypry:game_commenter_name", replyName().trim())
-        } catch {
-          // ignore
-        }
         setReplyBody("")
         setReplyParentId(null)
         await fetchComments()
@@ -164,29 +156,16 @@ export function GameCommentsSection(props: GameCommentsSectionProps) {
       <form onSubmit={handleSubmit} class="space-y-4 mb-8">
         <div>
           <label class="block text-xs font-bold text-slate-300 mb-1">
-            {locale() === "id" ? "Nama Anda:" : "Your Name:"}
-          </label>
-          <input
-            type="text"
-            required
-            placeholder="masukkan nama anda..."
-            value={authorName()}
-            onInput={(e) => {
-              setAuthorName(e.currentTarget.value)
-              setReplyName(e.currentTarget.value)
-            }}
-            class="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs text-white placeholder-white/40 focus:border-accent focus:outline-none transition"
-          />
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-slate-300 mb-1">
             {locale() === "id" ? "Komentar:" : "Comment:"}
           </label>
           <textarea
             required
             rows={3}
-            placeholder="tulis komentar atau tanggapan..."
+            placeholder={
+              locale() === "id"
+                ? "tulis komentar atau tanggapan..."
+                : "write a comment or feedback..."
+            }
             value={bodyText()}
             onInput={(e) => setBodyText(e.currentTarget.value)}
             class="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs text-white placeholder-white/40 focus:border-accent focus:outline-none transition resize-none"
@@ -217,8 +196,6 @@ export function GameCommentsSection(props: GameCommentsSectionProps) {
               locale={locale()}
               replyParentId={replyParentId()}
               setReplyParentId={setReplyParentId}
-              replyName={replyName()}
-              setReplyName={setReplyName}
               replyBody={replyBody()}
               setReplyBody={setReplyBody}
               handleReplySubmit={handleReplySubmit}
@@ -244,8 +221,6 @@ function CommentItem(props: {
   locale: string
   replyParentId: string | null
   setReplyParentId: (id: string | null) => void
-  replyName: string
-  setReplyName: (val: string) => void
   replyBody: string
   setReplyBody: (val: string) => void
   handleReplySubmit: (e: Event, parentId: string) => void
@@ -286,20 +261,14 @@ function CommentItem(props: {
           class="ml-11 mt-3 space-y-3 rounded-2xl border border-cyan-400/30 bg-cyan-400/10 p-3"
         >
           <div>
-            <input
-              type="text"
-              required
-              placeholder="nama anda..."
-              value={props.replyName}
-              onInput={(e) => props.setReplyName(e.currentTarget.value)}
-              class="w-full rounded-xl border border-white/10 bg-white/10 px-3 py-1.5 text-xs text-white placeholder-white/50 focus:outline-none"
-            />
-          </div>
-          <div>
             <textarea
               required
               rows={2}
-              placeholder="balasan komentar..."
+              placeholder={
+                props.locale === "id"
+                  ? "balasan komentar..."
+                  : "write a reply..."
+              }
               value={props.replyBody}
               onInput={(e) => props.setReplyBody(e.currentTarget.value)}
               class="w-full rounded-xl border border-white/10 bg-white/10 px-3 py-1.5 text-xs text-white placeholder-white/50 focus:outline-none resize-none"
@@ -311,7 +280,7 @@ function CommentItem(props: {
               disabled={props.submitting}
               class="rounded-xl bg-accent px-4 py-1.5 text-xs font-bold text-ink-950 hover:opacity-95 disabled:opacity-50"
             >
-              Kirim Balasan
+              {props.locale === "id" ? "Kirim Balasan" : "Post Reply"}
             </button>
           </div>
         </form>
@@ -327,8 +296,6 @@ function CommentItem(props: {
                 locale={props.locale}
                 replyParentId={props.replyParentId}
                 setReplyParentId={props.setReplyParentId}
-                replyName={props.replyName}
-                setReplyName={props.setReplyName}
                 replyBody={props.replyBody}
                 setReplyBody={props.setReplyBody}
                 handleReplySubmit={props.handleReplySubmit}

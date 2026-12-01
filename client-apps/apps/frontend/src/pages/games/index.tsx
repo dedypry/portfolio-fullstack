@@ -71,19 +71,19 @@ export function GamesIndexPage(props: GamesIndexPageProps) {
     },
     {
       id: "sudoku",
-      title: "Sudoku Challenge",
+      title: "Sudoku 3D Challenge",
       slug: "sudoku",
-      href: "#",
-      badge: "COMING SOON",
-      category: locale() === "id" ? "Logika & Angka" : "Logic & Puzzle",
+      href: "/games/sudoku",
+      badge: "3D WEBGL",
+      category: locale() === "id" ? "Logika & Angka 3D" : "3D Logic & Puzzle",
       description:
         locale() === "id"
-          ? "Asah otak dengan teka-teki Sudoku berbagai tingkat kesulitan dari Easy hingga Master dengan hint cerdas."
-          : "Challenge your brain with Sudoku puzzles ranging from Easy to Master with intelligent hint system.",
-      tags: ["Logic Puzzle", "Daily Challenge", "Hint Assist"],
+          ? "Asah otak dengan papan Sudoku 3D interaktif (Babylon.js) dari Easy hingga Master, mode Pencil Notes, dan hint cerdas."
+          : "Challenge your brain on an interactive 3D Babylon.js Sudoku board from Easy to Master with Pencil Notes and smart hints.",
+      tags: ["3D Babylon.js", "Logic Puzzle", "Hint Assist"],
       icon: "🧩",
-      accent: "from-cyan-500/20 via-blue-500/10 to-transparent",
-      disabled: true,
+      accent: "from-sky-500/20 via-indigo-500/10 to-transparent",
+      disabled: false,
     },
     {
       id: "quiz",

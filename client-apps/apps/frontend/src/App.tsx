@@ -26,11 +26,12 @@ import { BlogDetailPage } from "./pages/blogs/detail.tsx"
 import { BlogIndexPage } from "./pages/blogs/index.tsx"
 import { ContactPage } from "./pages/contact/index.tsx"
 import { GamesIndexPage } from "./pages/games/index.tsx"
-import { GamesChessPage } from "./pages/games/chess.tsx"
-import { GamesQuizPage } from "./pages/games/quiz.tsx"
+import { GamesChessPage } from "./pages/games/chess/index.tsx"
+import { GamesQuizPage } from "./pages/games/quiz/index.tsx"
 import { HomePage } from "./pages/home/index.tsx"
 
-const GamesChess3dPage = lazy(() => import("./pages/games/chess3d.tsx"))
+const GamesChess3dPage = lazy(() => import("./pages/games/chess3d/index.tsx"))
+const GamesSudokuPage = lazy(() => import("./pages/games/sodoku/index.tsx"))
 
 function FrontendRoutes() {
   const router = useRouter()
@@ -132,6 +133,15 @@ function FrontendRoutes() {
     )
   })
 
+  const isSudokuGame = createMemo(() => {
+    const p = pathname()
+    return (
+      p === "/games/sudoku" ||
+      p === "/en/games/sudoku" ||
+      p === "/id/games/sudoku"
+    )
+  })
+
   return (
     <>
       <ScrollProgress />
@@ -213,6 +223,20 @@ function FrontendRoutes() {
             portfolio={portfolio()}
             onOpenCommand={() => setCommandOpen(true)}
           />
+        </Match>
+        <Match when={isSudokuGame()}>
+          <Loading
+            fallback={
+              <main class="container-x flex min-h-screen items-center justify-center font-mono text-sm text-white/60">
+                Loading 3D Sudoku Challenge...
+              </main>
+            }
+          >
+            <GamesSudokuPage
+              portfolio={portfolio()}
+              onOpenCommand={() => setCommandOpen(true)}
+            />
+          </Loading>
         </Match>
       </Switch>
     </>

@@ -1,23 +1,25 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js"
-import { Chess, type PieceSymbol, type Square } from "chess.js"
+import type { PieceSymbol, Square } from "chess.js"
 import { Link, type PortfolioResponse } from "@repo/libs"
 import { Button } from "@repo/ui"
-import { Footer } from "../../components/Footer.tsx"
-import { MetaSEO } from "../../components/MetaSEO.tsx"
-import { Navigation } from "../../components/Navigation.tsx"
-import { useFrontendI18n } from "../../i18n/context.tsx"
+import { Footer } from "../../../components/Footer.tsx"
+import { MetaSEO } from "../../../components/MetaSEO.tsx"
+import { Navigation } from "../../../components/Navigation.tsx"
+import { useFrontendI18n } from "../../../i18n/context.tsx"
 import {
   Chess3dBoard,
   type BoardTheme3d,
   type CameraPreset3d,
 } from "./components/Chess3dBoard.tsx"
-import { GameCommentsSection } from "./components/GameCommentsSection.tsx"
-import { GamePlayAgainDialog } from "./components/GamePlayAgainDialog.tsx"
+import { FreeChessGame } from "./freeChessEngine.ts"
+import { GameCommentsSection } from "../components/GameCommentsSection.tsx"
+import { GameHowToPlaySection } from "../components/GameHowToPlaySection.tsx"
+import { GamePlayAgainDialog } from "../components/GamePlayAgainDialog.tsx"
 import {
   GameStartDialog,
   consumePendingGameAutoStart,
   getSavedGamePlayerName,
-} from "./components/GameStartDialog.tsx"
+} from "../components/GameStartDialog.tsx"
 
 interface GamesChess3dPageProps {
   portfolio?: PortfolioResponse | null
@@ -241,12 +243,9 @@ const PIECE_VALUES: Record<PieceSymbol, number> = {
   k: 0,
 }
 
-const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"] as const
-const RANKS = ["1", "2", "3", "4", "5", "6", "7", "8"] as const
-
 export function GamesChess3dPage(props: GamesChess3dPageProps) {
   const { locale } = useFrontendI18n()
-  const game = new Chess()
+  const game = new FreeChessGame()
 
   // Core chess signals
   const [fen, setFen] = createSignal(game.fen())
@@ -448,17 +447,10 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
 
   const checkedKingSquare = createMemo<Square | null>(() => {
     fen()
-    if (!game.inCheck()) return null
     const turn = game.turn()
-    for (const r of RANKS) {
-      for (const f of FILES) {
-        const sq = `${f}${r}` as Square
-        const p = game.get(sq)
-        if (p && p.type === "k" && p.color === turn) {
-          return sq
-        }
-      }
-    }
+    if (game.isKingInCheck(turn)) return game.findKingSquare(turn)
+    const other = turn === "w" ? "b" : "w"
+    if (game.isKingInCheck(other)) return game.findKingSquare(other)
     return null
   })
 
@@ -482,10 +474,10 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
     setFen(game.fen())
     setHistory(game.history())
 
-    if (game.isCheckmate()) {
+    const winnerColor = game.kingCapturedWinner()
+    if (winnerColor) {
       if (!isGameOver()) {
         setIsGameOver(true)
-        const winnerColor: "w" | "b" = game.turn() === "w" ? "b" : "w"
         const winnerName =
           winnerColor === "w"
             ? locale() === "id"
@@ -496,30 +488,26 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
               : "Black"
         setGameStatus(
           locale() === "id"
-            ? `Skakmat! ${winnerName} Menang! 🎉`
-            : `Checkmate! ${winnerName} Wins! 🎉`
+            ? `Raja Tertangkap! ${winnerName} Menang! 🎉`
+            : `King Captured! ${winnerName} Wins! 🎉`
         )
         playSound("gameover")
         triggerVictory(winnerColor)
       }
     } else if (game.isDraw()) {
       setIsGameOver(true)
-      if (game.isStalemate())
-        setGameStatus(locale() === "id" ? "Remis! (Stalemate)" : "Draw! (Stalemate)")
-      else if (game.isThreefoldRepetition())
-        setGameStatus(
-          locale() === "id" ? "Remis! (3x Pengulangan)" : "Draw! (3fold repetition)"
-        )
-      else if (game.isInsufficientMaterial())
+      if (game.isInsufficientMaterial()) {
         setGameStatus(
           locale() === "id"
             ? "Remis! (Kekurangan Bidak)"
             : "Draw! (Insufficient Material)"
         )
-      else setGameStatus(locale() === "id" ? "Remis!" : "Draw!")
+      } else {
+        setGameStatus(locale() === "id" ? "Remis!" : "Draw!")
+      }
       playSound("gameover")
     } else if (game.inCheck()) {
-      setGameStatus(locale() === "id" ? "SKAK!" : "CHECK!")
+      setGameStatus(locale() === "id" ? "SKAK! Jaga Raja Anda!" : "CHECK! Guard Your King!")
       playSound("check")
     } else {
       setGameStatus("")
@@ -531,31 +519,45 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
     setIsAiThinking(true)
 
     setTimeout(() => {
+      const aiColor = game.turn()
       const moves = game.moves({ verbose: true })
       if (moves.length === 0) {
         setIsAiThinking(false)
         return
       }
 
-      let selectedMove = moves[0]!
+      const kingCapture = moves.find((m) => m.captured === "k")
+      let selectedMove = kingCapture ?? moves[0]!
 
-      if (aiDiff() === "easy") {
-        selectedMove = moves[Math.floor(Math.random() * moves.length)]!
-      } else {
-        let bestScore = -9999
-        for (const m of moves) {
-          game.move(m)
-          let score = -materialAdvantage() * (game.turn() === "b" ? 1 : -1)
-          if (m.captured) score += PIECE_VALUES[m.captured] * 10
-          if (m.san.includes("+")) score += 5
-          if (m.san.includes("#")) score += 1000
-          game.undo()
+      if (!kingCapture) {
+        if (aiDiff() === "easy") {
+          const safeMoves = moves.filter((m) => {
+            game.move(m)
+            const safe = !game.isKingInCheck(aiColor)
+            game.undo()
+            return safe
+          })
+          const pool = safeMoves.length > 0 ? safeMoves : moves
+          selectedMove = pool[Math.floor(Math.random() * pool.length)]!
+        } else {
+          let bestScore = -999999
+          for (const m of moves) {
+            game.move(m)
+            let score =
+              aiColor === "w"
+                ? materialAdvantage() * 10
+                : -materialAdvantage() * 10
+            if (m.captured) score += PIECE_VALUES[m.captured] * 12
+            if (game.isKingInCheck(aiColor)) score -= 50000
+            if (game.inCheck()) score += 6
+            game.undo()
 
-          score += Math.random() * (aiDiff() === "medium" ? 3 : 1)
+            score += Math.random() * (aiDiff() === "medium" ? 3 : 1)
 
-          if (score > bestScore) {
-            bestScore = score
-            selectedMove = m
+            if (score > bestScore) {
+              bestScore = score
+              selectedMove = m
+            }
           }
         }
       }
@@ -720,7 +722,10 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
           }
           if (data.fen) {
             try {
-              game.load(data.fen)
+              game.load(
+                data.fen,
+                Array.isArray(data.history) ? data.history : undefined
+              )
               updateStatus()
             } catch {
               // ignore
@@ -734,7 +739,10 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
           if (data.senderId && data.senderId === myPlayerId()) return
           if (data.fen) {
             try {
-              game.load(data.fen)
+              game.load(
+                data.fen,
+                Array.isArray(data.history) ? data.history : undefined
+              )
               if (data.from && data.to) {
                 setLastMove({ from: data.from, to: data.to })
               }
@@ -1599,6 +1607,7 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
           </div>
         </div>
 
+        <GameHowToPlaySection gameId="chess3d" />
         <GameCommentsSection gameSlug="chess3d" />
       </main>
 

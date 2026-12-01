@@ -1,17 +1,20 @@
 import { For, Show, createSignal, onCleanup, onSettled } from "solid-js"
 import { Link, type PortfolioResponse } from "@repo/libs"
-import { Footer } from "../../components/Footer.tsx"
-import { Navigation } from "../../components/Navigation.tsx"
-import { MetaSEO } from "../../components/MetaSEO.tsx"
-import { GameCommentsSection } from "./components/GameCommentsSection.tsx"
-import { GamePlayAgainDialog } from "./components/GamePlayAgainDialog.tsx"
+import { Footer } from "../../../components/Footer.tsx"
+import { Navigation } from "../../../components/Navigation.tsx"
+import { MetaSEO } from "../../../components/MetaSEO.tsx"
+import { GameCommentsSection } from "../components/GameCommentsSection.tsx"
+import { GameHowToPlaySection } from "../components/GameHowToPlaySection.tsx"
+import { GamePlayAgainDialog } from "../components/GamePlayAgainDialog.tsx"
 import {
   GameStartDialog,
   consumePendingGameAutoStart,
   getSavedGamePlayerName,
-} from "./components/GameStartDialog.tsx"
-import { useFrontendI18n } from "../../i18n/context.tsx"
+} from "../components/GameStartDialog.tsx"
+import { useFrontendI18n } from "../../../i18n/context.tsx"
 import { QUIZ_QUESTIONS, type QuizQuestion } from "./questions.ts"
+import { QuizQuestionCard } from "./components/QuizQuestionCard.tsx"
+import { QuizSummaryView } from "./components/QuizSummaryView.tsx"
 
 interface GamesQuizPageProps {
   portfolio?: PortfolioResponse | null
@@ -665,186 +668,31 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
             </div>
 
             {/* Question Card */}
-            <div class="glass rounded-3xl p-6 sm:p-8 border-white/10 bg-white/3">
-              <span class="text-accent-soft font-mono text-[11px] font-semibold tracking-wider uppercase">
-                CATEGORY: {currentQuestion().category}
-              </span>
-              <h2 class="font-display mt-3 text-xl font-bold leading-relaxed text-white sm:text-2xl">
-                {locale() === "id" ? currentQuestion().question.id : currentQuestion().question.en}
-              </h2>
-
-              {/* Options Grid */}
-              <div class="mt-6 space-y-3">
-                <For
-                  each={
-                    locale() === "id"
-                      ? currentQuestion().options.id
-                      : currentQuestion().options.en
-                  }
-                >
-                  {(opt, idx) => {
-                    const isSelected = () => selectedOption() === idx()
-                    const isCorrect = () => idx() === currentQuestion().answer
-
-                    let btnClass = "border-white/10 bg-white/[0.03] text-white/85 hover:border-white/25 hover:bg-white/5"
-                    if (isAnswered()) {
-                      if (isCorrect()) {
-                        btnClass = "border-emerald-400/60 bg-emerald-500/20 text-emerald-200 ring-2 ring-emerald-400/50"
-                      } else if (isSelected()) {
-                        btnClass = "border-rose-500/60 bg-rose-500/20 text-rose-200 ring-2 ring-rose-500/50"
-                      }
-                    }
-
-                    return (
-                      <button
-                        type="button"
-                        onClick={() => selectOption(idx())}
-                        disabled={isAnswered()}
-                        class={[
-                          "group flex w-full items-start gap-4 rounded-2xl border p-4 text-left text-sm transition duration-200",
-                          btnClass,
-                        ]}
-                      >
-                        <span class="grid h-6 w-6 shrink-0 place-items-center rounded-lg border border-white/15 bg-white/5 font-mono text-xs font-bold">
-                          {String.fromCharCode(65 + idx())}
-                        </span>
-                        <span class="flex-1 leading-relaxed">{opt}</span>
-                      </button>
-                    )
-                  }}
-                </For>
-              </div>
-
-              {/* Explanation Reveal upon Answer */}
-              <Show when={isAnswered()}>
-                <div class="mt-6 rounded-2xl border border-cyan-400/30 bg-cyan-400/10 p-4 animate-fade-in">
-                  <div class="text-xs font-bold text-cyan-300 uppercase tracking-wider mb-1">
-                    💡 Penjelasan Teknis:
-                  </div>
-                  <p class="text-xs text-white/80 leading-relaxed">
-                    {locale() === "id"
-                      ? currentQuestion().explanation.id
-                      : currentQuestion().explanation.en}
-                  </p>
-                </div>
-              </Show>
-            </div>
+            <QuizQuestionCard
+              question={currentQuestion()!}
+              locale={locale()}
+              selectedOption={selectedOption()}
+              isAnswered={isAnswered()}
+              onSelectOption={selectOption}
+            />
           </div>
         </Show>
 
         {/* SUMMARY / RESULTS STATE */}
         <Show when={gameState() === "summary"}>
-          <div class="mx-auto max-w-3xl space-y-6">
-            <div class="glass rounded-3xl p-6 sm:p-8 text-center border-white/10 bg-white/3">
-              <span class="text-xs font-bold tracking-wider text-slate-400 uppercase">
-                QUIZ COMPLETED
-              </span>
-
-              {/* Grade Badge */}
-              <div class="mt-4 flex flex-col items-center justify-center">
-                <div
-                  class={[
-                    "grid h-24 w-24 place-items-center rounded-3xl border-2 font-display text-5xl font-black shadow-2xl",
-                    performanceGrade().color,
-                  ]}
-                >
-                  {performanceGrade().grade}
-                </div>
-                <h2 class="mt-3 text-xl font-bold text-white">
-                  {performanceGrade().title}
-                </h2>
-              </div>
-
-              {/* Stats Bar */}
-              <div class="mt-6 grid grid-cols-3 gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
-                <div>
-                  <div class="text-[10px] text-slate-400 uppercase font-bold">Total Score</div>
-                  <div class="font-mono text-xl font-black text-cyan-300">{score()}</div>
-                </div>
-                <div>
-                  <div class="text-[10px] text-slate-400 uppercase font-bold">Accuracy</div>
-                  <div class="font-mono text-xl font-black text-emerald-300">{accuracyPercent()}%</div>
-                </div>
-                <div>
-                  <div class="text-[10px] text-slate-400 uppercase font-bold">Max Streak</div>
-                  <div class="font-mono text-xl font-black text-amber-300">🔥 {maxStreak()}x</div>
-                </div>
-              </div>
-
-              {/* Action Controls */}
-              <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={startQuiz}
-                  class="rounded-2xl bg-linear-to-r from-accent to-cyan-neon px-6 py-3 text-xs font-bold text-ink-950 shadow-xl transition hover:opacity-95"
-                >
-                  🔄 {locale() === "id" ? "Main Lagi" : "Play Again"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGameState("lobby")}
-                  class="rounded-2xl border border-white/10 bg-white/5 px-6 py-3 text-xs font-bold text-white transition hover:bg-white/10"
-                >
-                  ⚙️ {locale() === "id" ? "Ganti Kategori / Mode" : "Change Category / Mode"}
-                </button>
-              </div>
-            </div>
-
-            {/* Detailed Question Review List */}
-            <div class="glass rounded-3xl p-6 sm:p-8 border-white/10 bg-white/3">
-              <h3 class="font-display text-lg font-bold text-white mb-4">
-                📋 {locale() === "id" ? "Review Jawaban & Penjelasan" : "Answer Review & Explanations"}
-              </h3>
-
-              <div class="space-y-4">
-                <For each={userAnswers()}>
-                  {(ans, idx) => {
-                    const q = QUIZ_QUESTIONS.find((item) => item.id === ans.questionId)
-                    if (!q) return null
-
-                    return (
-                      <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 space-y-2">
-                        <div class="flex items-start justify-between gap-2">
-                          <span class="font-mono text-xs font-bold text-slate-400">
-                            #{idx() + 1}. {q.category.toUpperCase()}
-                          </span>
-                          <span
-                            class={[
-                              "rounded-full px-2.5 py-0.5 text-[10px] font-bold",
-                              ans.isCorrect
-                                ? "bg-emerald-400/20 text-emerald-300 border border-emerald-400/30"
-                                : "bg-rose-500/20 text-rose-300 border border-rose-500/30",
-                            ]}
-                          >
-                            {ans.isCorrect ? "✓ BENAR" : "✕ SALAH"}
-                          </span>
-                        </div>
-
-                        <p class="text-sm font-semibold text-white leading-relaxed">
-                          {locale() === "id" ? q.question.id : q.question.en}
-                        </p>
-
-                        <div class="text-xs text-slate-300 pt-1 space-y-1">
-                          <div>
-                            Jawaban Benar:{" "}
-                            <span class="font-bold text-emerald-300">
-                              {locale() === "id" ? q.options.id[q.answer] : q.options.en[q.answer]}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div class="mt-2 rounded-xl bg-cyan-400/10 border border-cyan-400/20 p-3 text-[11px] text-white/80 leading-relaxed">
-                          💡 {locale() === "id" ? q.explanation.id : q.explanation.en}
-                        </div>
-                      </div>
-                    )
-                  }}
-                </For>
-              </div>
-            </div>
-          </div>
+          <QuizSummaryView
+            locale={locale()}
+            score={score()}
+            accuracyPercent={accuracyPercent()}
+            maxStreak={maxStreak()}
+            performanceGrade={performanceGrade()}
+            userAnswers={userAnswers()}
+            onPlayAgain={() => void startQuiz()}
+            onBackToLobby={() => setGameState("lobby")}
+          />
         </Show>
 
+        <GameHowToPlaySection gameId="quiz" />
         <GameCommentsSection gameSlug="quiz" />
       </main>
 
