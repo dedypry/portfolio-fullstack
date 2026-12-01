@@ -1,6 +1,7 @@
 import {
   Loading,
   Match,
+  Show,
   Switch,
   createEffect,
   createMemo,
@@ -147,8 +148,10 @@ function FrontendRoutes() {
 
   return (
     <>
-      <ScrollProgress />
-      <BackToTopFab />
+      <Show when={!isChess3dGame()}>
+        <ScrollProgress />
+        <BackToTopFab />
+      </Show>
       <CommandPalette
         open={commandOpen()}
         onClose={() => setCommandOpen(false)}

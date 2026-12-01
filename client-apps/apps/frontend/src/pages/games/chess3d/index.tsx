@@ -1,16 +1,16 @@
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js"
+import { Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js"
 import type { PieceSymbol, Square } from "chess.js"
 import { Link, type PortfolioResponse } from "@repo/libs"
 import { Button } from "@repo/ui"
-import { Footer } from "../../../components/Footer.tsx"
 import { MetaSEO } from "../../../components/MetaSEO.tsx"
-import { Navigation } from "../../../components/Navigation.tsx"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
 import {
   Chess3dBoard,
   type BoardTheme3d,
   type CameraPreset3d,
 } from "./components/Chess3dBoard.tsx"
+import { Chess3dHistoryDrawer } from "./components/Chess3dHistoryDrawer.tsx"
+import { Chess3dSettingsDrawer } from "./components/Chess3dSettingsDrawer.tsx"
 import { FreeChessGame } from "./freeChessEngine.ts"
 import {
   getOrCreateFirebasePlayerId,
@@ -41,7 +41,6 @@ interface Chess3dSavedSession {
 }
 import { GameCommentsSection } from "../components/GameCommentsSection.tsx"
 import { GameHowToPlaySection } from "../components/GameHowToPlaySection.tsx"
-import { GamePlayAgainDialog } from "../components/GamePlayAgainDialog.tsx"
 import {
   GameStartDialog,
   consumePendingGameAutoStart,
@@ -270,7 +269,7 @@ const PIECE_VALUES: Record<PieceSymbol, number> = {
   k: 0,
 }
 
-export function GamesChess3dPage(props: GamesChess3dPageProps) {
+export function GamesChess3dPage(_props: GamesChess3dPageProps) {
   const { locale } = useFrontendI18n()
   const game = new FreeChessGame()
 
@@ -294,6 +293,9 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
   const [autoFlipLocal, setAutoFlipLocal] = createSignal(false)
   const [resetCameraTrigger, setResetCameraTrigger] = createSignal(0)
   const [isFullscreen, setIsFullscreen] = createSignal(false)
+  const [activePanel, setActivePanel] = createSignal<
+    "none" | "settings" | "history" | "guide" | "comments"
+  >("none")
   let arenaContainerRef!: HTMLDivElement
 
   const toggleFullscreen = async () => {
@@ -371,10 +373,10 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
   let unsubscribeFirebase: (() => void) | null = null
   let isHydratingSession = false
 
-  // Timer state
+  // Untimed mode
   const [timeControl, setTimeControl] = createSignal<number>(0)
-  const [whiteTime, setWhiteTime] = createSignal<number>(0)
-  const [blackTime, setBlackTime] = createSignal<number>(0)
+  const [, setWhiteTime] = createSignal<number>(0)
+  const [, setBlackTime] = createSignal<number>(0)
   const timerInterval: ReturnType<typeof setInterval> | null = null
 
   const persistChess3dSession = (
@@ -496,13 +498,6 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
     if (victoryDialogTimer) clearTimeout(victoryDialogTimer)
     if (unsubscribeFirebase) unsubscribeFirebase()
   })
-
-  const formatTime = (secs: number) => {
-    if (timeControl() <= 0 || secs <= 0) return "∞"
-    const m = Math.floor(secs / 60)
-    const s = secs % 60
-    return `${m}:${s < 10 ? "0" : ""}${s}`
-  }
 
   const materialAdvantage = () => {
     let w = 0
@@ -1137,8 +1132,14 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
       setIsFullscreen(Boolean(document.fullscreenElement))
     }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isFullscreen() && !document.fullscreenElement) {
-        setIsFullscreen(false)
+      if (e.key === "Escape") {
+        if (activePanel() !== "none") {
+          setActivePanel("none")
+          return
+        }
+        if (isFullscreen() && !document.fullscreenElement) {
+          setIsFullscreen(false)
+        }
       }
     }
     document.addEventListener("fullscreenchange", onFullscreenChange)
@@ -1149,9 +1150,45 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
     }
   })
 
+  const handleCopyRoomLink = () => {
+    const link = `${window.location.origin}/games/chess3d?room=${roomCode()}`
+    navigator.clipboard.writeText(link)
+    alert(
+      locale() === "id"
+        ? "Link room disalin! Bagikan ke lawan."
+        : "Room link copied! Share with opponent.",
+    )
+  }
+
+  const handleUndo = () => {
+    if (history().length > 0 && !isGameOver()) {
+      game.undo()
+      if (mode() === "ai") game.undo()
+      setSelectedSquare(null)
+      setPossibleMoves([])
+      updateLastMove(null)
+      updateStatus()
+      persistChess3dSession()
+    }
+  }
+
+  const isTopPlayerTurn = () =>
+    cameraOrientation() === "w" ? activeTurn() === "b" : activeTurn() === "w"
+
+  const isBottomPlayerTurn = () =>
+    cameraOrientation() === "w" ? activeTurn() === "w" : activeTurn() === "b"
+
   return (
-    <div class="relative min-h-screen bg-slate-950 text-slate-100">
-      <FireworksCanvas active={showFireworks()} />
+    <div
+      ref={(el) => {
+        arenaContainerRef = el
+      }}
+      style={{
+        background:
+          "radial-gradient(ellipse at 50% 52%, #58585e 0%, #323237 54%, #141417 100%)",
+      }}
+      class="fixed inset-0 h-dvh w-screen overflow-hidden select-none text-slate-100"
+    >
       <MetaSEO
         title={
           locale() === "id"
@@ -1160,734 +1197,557 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
         }
         description="Main catur 3D interaktif berbasis Babylon.js WebGL — Kamera orbit 360°, bayangan real-time, tanding lawan AI, 2P lokal, atau online multiplayer Firebase Realtime Database."
       />
-      <Navigation
-        portfolio={props.portfolio}
-        onOpenCommand={props.onOpenCommand}
-      />
 
-      <main class="container-x pt-28 pb-20 sm:pt-32">
-        {/* Header Breadcrumb */}
-        <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <Link
-            href="/games"
-            class="group inline-flex items-center gap-2 text-xs font-mono text-white/60 hover:text-white transition"
-          >
-            ← {locale() === "id" ? "Kembali ke Arcade Games" : "Back to Arcade Games"}
-          </Link>
+      {/* Full-Viewport 3D Babylon.js Canvas */}
+      <div class="absolute inset-0 h-full w-full">
+        <Chess3dBoard
+          fen={fen()}
+          selectedSquare={selectedSquare()}
+          possibleMoves={possibleMoves()}
+          lastMove={lastMove()}
+          checkedKingSquare={checkedKingSquare()}
+          cameraOrientation={cameraOrientation()}
+          cameraPreset={cameraPreset()}
+          theme={theme3d()}
+          resetCameraTrigger={resetCameraTrigger()}
+          onSquareClick={handleSquareClick}
+        />
+      </div>
 
-          <div class="flex items-center gap-2">
+      {/* Victory Fireworks */}
+      <FireworksCanvas active={showFireworks()} />
+
+      {/* Floating In-Game HUD Overlay */}
+      <div class="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-3 sm:p-4">
+        {/* Top Row: Exit + Opponent Pill | Center Status | In-Game Menu Icons */}
+        <div class="flex items-start justify-between gap-2">
+          {/* Top-Left: Back to Arcade + Opponent Capsule */}
+          <div class="pointer-events-auto flex items-center gap-2">
             <Link
-              href="/games/chess"
-              class="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/75 hover:bg-white/10 hover:text-white transition"
+              href="/games"
+              title={
+                locale() === "id"
+                  ? "Kembali ke Arcade Games"
+                  : "Back to Arcade Games"
+              }
+              class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-white/15 bg-slate-950/70 text-sm font-bold text-white/80 shadow-xl backdrop-blur-md transition hover:bg-slate-800/90 hover:text-white"
             >
-              ♟️ {locale() === "id" ? "Mode 2D Klasik" : "Classic 2D Mode"}
+              ←
             </Link>
-            <span class="rounded-full border border-violet-400/40 bg-violet-400/15 px-3 py-1 text-xs font-semibold text-violet-300">
-              👑 3D BABYLON.JS
-            </span>
-          </div>
-        </div>
 
-        <div class="grid gap-8 lg:grid-cols-12">
-          {/* Main 3D Chess Viewport (Col 8) */}
-          <div
-            ref={(el) => {
-              arenaContainerRef = el
-            }}
-            class={[
-              "flex flex-col items-center",
-              isFullscreen()
-                ? "fixed inset-0 z-50 h-screen w-screen bg-slate-900 p-3 sm:p-4"
-                : "lg:col-span-8",
-            ]}
-          >
-            <Show when={isFullscreen()}>
-              <FireworksCanvas active={showFireworks()} />
-            </Show>
-            {/* Top Opponent Bar */}
-            <div class="w-full mb-2 flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 backdrop-blur-sm">
-              <div class="flex items-center gap-3">
-                <div class="grid h-8 w-8 place-items-center rounded-xl bg-slate-800 text-lg">
-                  {mode() === "ai" ? "🤖" : "👤"}
-                </div>
-                <div>
-                  <div class="flex items-center gap-2">
-                    <span class="text-xs font-bold text-white">
-                      {cameraOrientation() === "w" ? blackPlayerName() : whitePlayerName()}
-                    </span>
-                    <span class="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
-                      {locale() === "id" ? "Skor" : "Score"}:{" "}
-                      {cameraOrientation() === "w" ? blackScore() : whiteScore()}
-                    </span>
-                  </div>
-                  <div class="text-[10px] text-white/50">
-                    {(cameraOrientation() === "w"
-                      ? activeTurn() === "b"
-                      : activeTurn() === "w")
-                      ? isAiThinking()
-                        ? "Thinking..."
-                        : "Turn Now"
-                      : "Waiting..."}
-                  </div>
-                </div>
+            <div
+              class={[
+                "flex items-center gap-2.5 rounded-2xl border bg-slate-950/70 px-3 py-2 shadow-xl backdrop-blur-md transition",
+                isTopPlayerTurn()
+                  ? "border-amber-400/55 ring-1 ring-amber-400/30"
+                  : "border-white/15",
+              ]}
+            >
+              <div class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-slate-800/90 text-base">
+                {mode() === "ai" ? "🤖" : "👤"}
               </div>
-
-              <div
-                class={[
-                  "rounded-xl border px-3 py-1 font-mono text-sm font-bold tabular-nums transition",
-                  (cameraOrientation() === "w"
-                    ? activeTurn() === "b"
-                    : activeTurn() === "w")
-                    ? "border-amber-400/50 bg-amber-400/10 text-amber-300 shadow-glow"
-                    : "border-white/10 bg-white/5 text-white/60",
-                ]}
-              >
-                {formatTime(cameraOrientation() === "w" ? blackTime() : whiteTime())}
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="max-w-[130px] truncate text-xs font-bold text-white sm:max-w-[180px]">
+                    {cameraOrientation() === "w"
+                      ? blackPlayerName()
+                      : whitePlayerName()}
+                  </span>
+                  <span class="rounded-full bg-amber-400/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                    {locale() === "id" ? "Skor" : "Score"}:{" "}
+                    {cameraOrientation() === "w" ? blackScore() : whiteScore()}
+                  </span>
+                </div>
+                <div class="flex items-center gap-1.5 text-[10px] text-white/60">
+                  <span
+                    class={[
+                      "inline-block h-1.5 w-1.5 rounded-full",
+                      isTopPlayerTurn()
+                        ? "animate-pulse bg-emerald-400"
+                        : "bg-white/25",
+                    ]}
+                  />
+                  <span>
+                    {isTopPlayerTurn()
+                      ? isAiThinking()
+                        ? locale() === "id"
+                          ? "AI Berpikir..."
+                          : "AI Thinking..."
+                        : locale() === "id"
+                          ? "Giliran Lawan"
+                          : "Opponent Turn"
+                      : locale() === "id"
+                        ? "Menunggu..."
+                        : "Waiting..."}
+                  </span>
+                </div>
               </div>
             </div>
+          </div>
 
-            {/* Online Room Banner */}
+          {/* Top-Center: Dynamic Status & Online Room Pill (Desktop) */}
+          <div class="pointer-events-auto hidden flex-col items-center gap-1.5 md:flex">
+            <Show when={gameStatus()}>
+              <div class="animate-pulse rounded-2xl border border-amber-400/50 bg-slate-950/80 px-4 py-1.5 text-xs font-bold text-amber-200 shadow-xl backdrop-blur-md">
+                {gameStatus()}
+              </div>
+            </Show>
             <Show when={mode() === "online" && roomCode()}>
-              <div class="w-full mb-2 flex items-center justify-between rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-xs text-emerald-300">
+              <div class="flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-slate-950/75 px-3 py-1 text-[11px] text-emerald-300 shadow-lg backdrop-blur-md">
                 <span>
-                  🟢 Room: <strong class="font-mono">{roomCode()}</strong>
+                  🟢 Room: <strong class="font-mono">{roomCode()}</strong> (
+                  {onlinePlayers().length}/2)
                 </span>
                 <Show when={onlinePlayers().length < 2}>
                   <button
                     type="button"
-                    onClick={() => {
-                      const link = `${window.location.origin}/games/chess3d?room=${roomCode()}`
-                      navigator.clipboard.writeText(link)
-                      alert(
-                        locale() === "id"
-                          ? "Link room disalin! Bagikan ke lawan."
-                          : "Room link copied! Share with opponent."
-                      )
-                    }}
-                    class="rounded-lg bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-1 font-semibold hover:bg-emerald-500/30 transition"
+                    onClick={handleCopyRoomLink}
+                    class="cursor-pointer rounded-md border border-emerald-400/40 bg-emerald-500/20 px-2 py-0.5 font-semibold transition hover:bg-emerald-500/30"
                   >
-                    🔗 {locale() === "id" ? "Salin Link Room" : "Copy Room Link"}
+                    🔗 {locale() === "id" ? "Salin" : "Copy"}
                   </button>
                 </Show>
-              </div>
-            </Show>
-
-            {/* Status Banner */}
-            <Show when={gameStatus()}>
-              <div class="w-full mb-3 rounded-xl border border-amber-400/40 bg-amber-400/15 p-2.5 text-center text-xs font-bold text-amber-200 animate-pulse">
-                {gameStatus()}
-              </div>
-            </Show>
-
-            {/* 3D Camera & Theme Toolbar */}
-            <div class="w-full mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setCameraPreset("perspective")}
-                  class={[
-                    "rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer",
-                    cameraPreset() === "perspective"
-                      ? "border-violet-400 bg-violet-400/20 text-violet-200"
-                      : "border-white/10 bg-white/5 text-white/60 hover:text-white",
-                  ]}
-                >
-                  🎥 {locale() === "id" ? "3D Orbit" : "3D Orbit"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCameraPreset("top")}
-                  class={[
-                    "rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer",
-                    cameraPreset() === "top"
-                      ? "border-violet-400 bg-violet-400/20 text-violet-200"
-                      : "border-white/10 bg-white/5 text-white/60 hover:text-white",
-                  ]}
-                >
-                  📐 {locale() === "id" ? "Tampak Atas" : "Top View"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCameraFlipped((v) => !v)}
-                  class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-white/75 hover:bg-white/10 hover:text-white transition cursor-pointer"
-                >
-                  🔄 {locale() === "id" ? "Balik Papan" : "Flip Board"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setResetCameraTrigger((n) => n + 1)}
-                  class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-white/75 hover:bg-white/10 hover:text-white transition cursor-pointer"
-                >
-                  🧭 {locale() === "id" ? "Reset Kamera" : "Reset Camera"}
-                </button>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-1.5">
-                <For
-                  each={[
-                    { id: "royal" as const, label: "👑 Royal" },
-                    { id: "classic" as const, label: "🪵 Wood" },
-                    { id: "cyber" as const, label: "⚡ Cyber" },
-                  ]}
-                >
-                  {(item) => (
-                    <button
-                      type="button"
-                      onClick={() => setTheme3d(item.id)}
-                      class={[
-                        "rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer",
-                        theme3d() === item.id
-                          ? "border-cyan-400 bg-cyan-400/20 text-cyan-200"
-                          : "border-white/10 bg-white/5 text-white/60 hover:text-white",
-                      ]}
-                    >
-                      {item.label}
-                    </button>
-                  )}
-                </For>
-
-                <Show when={isFullscreen()}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (history().length > 0) {
-                        game.undo()
-                        if (mode() === "ai") game.undo()
-                        setSelectedSquare(null)
-                        setPossibleMoves([])
-                        updateLastMove(null)
-                        updateStatus()
-                        persistChess3dSession()
-                      }
-                    }}
-                    disabled={history().length === 0 || isGameOver()}
-                    class="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-white/80 hover:bg-white/10 disabled:opacity-40 transition cursor-pointer"
-                  >
-                    ↩️ Undo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => resetGame()}
-                    class="rounded-lg border border-amber-400/35 bg-amber-400/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-400/25 transition cursor-pointer"
-                  >
-                    🔄 {locale() === "id" ? "Baru" : "Reset"}
-                  </button>
-                </Show>
-
-                <button
-                  type="button"
-                  onClick={() => void toggleFullscreen()}
-                  class={[
-                    "rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer",
-                    isFullscreen()
-                      ? "border-rose-400/45 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30"
-                      : "border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25",
-                  ]}
-                >
-                  {isFullscreen()
-                    ? locale() === "id"
-                      ? "✕ Keluar Fullscreen"
-                      : "✕ Exit Fullscreen"
-                    : "⛶ Fullscreen"}
-                </button>
-              </div>
-            </div>
-
-            {/* Babylon.js 3D WebGL Canvas */}
-            <div
-              style={{
-                background:
-                  "radial-gradient(ellipse at 50% 52%, #58585e 0%, #323237 54%, #141417 100%)",
-              }}
-              class={[
-                "relative w-full rounded-3xl border-2 border-white/15 shadow-2xl overflow-hidden select-none",
-                isFullscreen() ? "flex-1 min-h-0" : "h-[460px] sm:h-[560px]",
-              ]}
-            >
-              <Chess3dBoard
-                fen={fen()}
-                selectedSquare={selectedSquare()}
-                possibleMoves={possibleMoves()}
-                lastMove={lastMove()}
-                checkedKingSquare={checkedKingSquare()}
-                cameraOrientation={cameraOrientation()}
-                cameraPreset={cameraPreset()}
-                theme={theme3d()}
-                resetCameraTrigger={resetCameraTrigger()}
-                onSquareClick={handleSquareClick}
-              />
-              <div class="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-white/15 bg-slate-900/75 px-2.5 py-1 text-[10px] font-mono text-white/80 backdrop-blur-sm">
-                {locale() === "id"
-                  ? "Drag: Putar 360° • Scroll: Zoom • Klik bidak & petak untuk jalan"
-                  : "Drag: Orbit 360° • Scroll: Zoom • Tap piece & square to move"}
-              </div>
-            </div>
-
-            {/* Bottom Player Bar */}
-            <div class="w-full mt-2 flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 backdrop-blur-sm">
-              <div class="flex items-center gap-3">
-                <div class="grid h-8 w-8 place-items-center rounded-xl bg-indigo-600 text-lg">
-                  👤
-                </div>
-                <div>
-                  <div class="flex items-center gap-2">
-                    <span class="text-xs font-bold text-white">
-                      {cameraOrientation() === "w" ? whitePlayerName() : blackPlayerName()}
-                    </span>
-                    <span class="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
-                      {locale() === "id" ? "Skor" : "Score"}:{" "}
-                      {cameraOrientation() === "w" ? whiteScore() : blackScore()}
-                    </span>
-                  </div>
-                  <div class="text-[10px] text-white/50">
-                    {(cameraOrientation() === "w"
-                      ? activeTurn() === "w"
-                      : activeTurn() === "b")
-                      ? "Turn Now"
-                      : "Waiting..."}
-                  </div>
-                </div>
-              </div>
-
-              <div
-                class={[
-                  "rounded-xl border px-3 py-1 font-mono text-sm font-bold tabular-nums transition",
-                  (cameraOrientation() === "w"
-                    ? activeTurn() === "w"
-                    : activeTurn() === "b")
-                    ? "border-amber-400/50 bg-amber-400/10 text-amber-300 shadow-glow"
-                    : "border-white/10 bg-white/5 text-white/60",
-                ]}
-              >
-                {formatTime(cameraOrientation() === "w" ? whiteTime() : blackTime())}
-              </div>
-            </div>
-
-            {/* In-Fullscreen Victory Play-Again Modal */}
-            <Show when={isFullscreen() && playAgainOpen()}>
-              <div
-                role="dialog"
-                aria-modal="true"
-                class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
-              >
-                <div class="w-full max-w-md rounded-2xl border border-amber-400/25 bg-slate-900/95 p-6 text-center text-slate-100 shadow-2xl">
-                  <div class="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl border border-amber-400/35 bg-amber-400/15 text-3xl shadow-lg">
-                    🏆
-                  </div>
-                  <h3 class="font-display text-xl font-bold text-white">
-                    {victoryTitle()}
-                  </h3>
-                  <Show when={gameStatus()}>
-                    <p class="mt-1 text-sm font-medium text-amber-200">
-                      {gameStatus()}
-                    </p>
-                  </Show>
-                  <p class="mt-1 text-sm text-slate-400">
-                    {locale() === "id"
-                      ? "Apakah Anda ingin bermain lagi?"
-                      : "Would you like to play again?"}
-                  </p>
-                  <div class="mt-4 grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
-                    <div>
-                      <div class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                        {locale() === "id" ? "Skor Putih" : "White Score"}
-                      </div>
-                      <div class="mt-0.5 font-mono text-base font-bold text-amber-300">
-                        {whiteScore()}
-                      </div>
-                    </div>
-                    <div>
-                      <div class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                        {locale() === "id" ? "Skor Hitam" : "Black Score"}
-                      </div>
-                      <div class="mt-0.5 font-mono text-base font-bold text-amber-300">
-                        {blackScore()}
-                      </div>
-                    </div>
-                  </div>
-                  <div class="mt-6 flex flex-wrap justify-center gap-2">
-                    <Button
-                      variant="outline"
-                      onClick={() => setPlayAgainOpen(false)}
-                      class="border-white/15 bg-white/5 text-white hover:bg-white/10"
-                    >
-                      {locale() === "id" ? "Lihat Papan" : "View Board"}
-                    </Button>
-                    <Button
-                      onClick={() => {
-                        setPlayAgainOpen(false)
-                        setShowFireworks(false)
-                        resetGame()
-                      }}
-                      class="bg-gradient-to-r from-accent to-cyan-neon font-bold text-ink-950 hover:opacity-95"
-                    >
-                      🔄 {locale() === "id" ? "Main Lagi" : "Play Again"}
-                    </Button>
-                  </div>
-                </div>
               </div>
             </Show>
           </div>
 
-          {/* Right Control Panel (Col 4) */}
-          <div class="lg:col-span-4 space-y-5">
-            <div class="glass rounded-3xl p-5 border-white/10 bg-white/[0.03]">
-              <h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase">
-                {locale() === "id" ? "Mode Permainan" : "Game Mode"}
-              </h3>
-
-              <div class="mt-3 grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const changed = mode() !== "ai"
-                    setMode("ai")
-                    resetGame({ nextMode: "ai", resetScores: changed })
-                  }}
-                  class={[
-                    "rounded-xl border py-2 px-3 text-center text-xs font-bold transition",
-                    mode() === "ai"
-                      ? "border-accent bg-accent/20 text-white"
-                      : "border-white/10 bg-white/5 text-white/60 hover:text-white",
-                  ]}
-                >
-                  🤖 VS AI
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const changed = mode() !== "local"
-                    setMode("local")
-                    resetGame({ nextMode: "local", resetScores: changed })
-                  }}
-                  class={[
-                    "rounded-xl border py-2 px-3 text-center text-xs font-bold transition",
-                    mode() === "local"
-                      ? "border-accent bg-accent/20 text-white"
-                      : "border-white/10 bg-white/5 text-white/60 hover:text-white",
-                  ]}
-                >
-                  👥 2P Local
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (mode() !== "online") {
-                      updateWhiteScore(0)
-                      updateBlackScore(0)
-                    }
-                    setMode("online")
-                  }}
-                  class={[
-                    "rounded-xl border py-2 px-3 text-center text-xs font-bold transition",
-                    mode() === "online"
-                      ? "border-accent bg-accent/20 text-white"
-                      : "border-white/10 bg-white/5 text-white/60 hover:text-white",
-                  ]}
-                >
-                  🌐 Online
-                </button>
-              </div>
-
-              <Show when={mode() === "local"}>
-                <div class="mt-4 pt-3 border-t border-white/10">
-                  <button
-                    type="button"
-                    onClick={() => setAutoFlipLocal((v) => !v)}
-                    class={[
-                      "w-full rounded-xl border py-2 px-3 text-xs font-semibold transition",
-                      autoFlipLocal()
-                        ? "border-violet-400 bg-violet-400/20 text-violet-200"
-                        : "border-white/10 bg-white/5 text-white/65 hover:text-white",
-                    ]}
-                  >
-                    🎥{" "}
-                    {locale() === "id"
-                      ? `Putar Kamera Otomatis per Giliran: ${autoFlipLocal() ? "ON" : "OFF"}`
-                      : `Auto-Rotate Camera per Turn: ${autoFlipLocal() ? "ON" : "OFF"}`}
-                  </button>
-                </div>
-              </Show>
-
-              <Show when={mode() === "ai"}>
-                <div class="mt-4 pt-3 border-t border-white/10 space-y-3">
-                  <div>
-                    <label class="text-[11px] font-medium text-slate-400 block mb-1.5">
-                      {locale() === "id" ? "Bermain Sebagai:" : "Play As:"}
-                    </label>
-                    <div class="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPlayerColor("w")
-                          resetGame({ nextColor: "w" })
-                        }}
-                        class={[
-                          "rounded-lg border py-1.5 text-center text-[11px] font-semibold transition",
-                          playerColor() === "w"
-                            ? "border-amber-400 bg-amber-400/20 text-amber-300"
-                            : "border-white/10 bg-white/5 text-white/50 hover:text-white",
-                        ]}
-                      >
-                        ♔ {locale() === "id" ? "Putih (White)" : "White"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPlayerColor("b")
-                          resetGame({ nextColor: "b" })
-                        }}
-                        class={[
-                          "rounded-lg border py-1.5 text-center text-[11px] font-semibold transition",
-                          playerColor() === "b"
-                            ? "border-amber-400 bg-amber-400/20 text-amber-300"
-                            : "border-white/10 bg-white/5 text-white/50 hover:text-white",
-                        ]}
-                      >
-                        ♚ {locale() === "id" ? "Hitam (Black)" : "Black"}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label class="text-[11px] font-medium text-slate-400 block mb-1.5">
-                      {locale() === "id" ? "Tingkat Kesulitan Bot:" : "Bot Difficulty:"}
-                    </label>
-                    <div class="grid grid-cols-3 gap-2">
-                      <For each={["easy", "medium", "hard"] as AiDifficulty[]}>
-                        {(diff) => (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAiDiff(diff)
-                              resetGame({ nextDiff: diff })
-                            }}
-                            class={[
-                              "rounded-lg border py-1.5 text-center text-[11px] font-semibold uppercase transition",
-                              aiDiff() === diff
-                                ? "border-amber-400 bg-amber-400/20 text-amber-300"
-                                : "border-white/10 bg-white/5 text-white/50 hover:text-white",
-                            ]}
-                          >
-                            {diff}
-                          </button>
-                        )}
-                      </For>
-                    </div>
-                  </div>
-                </div>
-              </Show>
-
-              <Show when={mode() === "online"}>
-                <div class="mt-4 pt-3 border-t border-white/10 space-y-3">
-                  <div>
-                    <label class="text-[11px] font-medium text-slate-400 block mb-1">
-                      {locale() === "id" ? "Nama Anda:" : "Your Name:"}
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Nama Anda"
-                      value={playerNameInput()}
-                      onInput={(e) => setPlayerNameInput(e.currentTarget.value)}
-                      class="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-white focus:border-accent focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label class="text-[11px] font-medium text-slate-400 block mb-1">
-                      {locale() === "id"
-                        ? "Pilihan Bidak (Pemain 1):"
-                        : "Preferred Piece Color (Player 1):"}
-                    </label>
-                    <div class="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setPreferredColor("w")}
-                        class={[
-                          "rounded-lg border py-1.5 text-center text-[11px] font-semibold transition",
-                          preferredColor() === "w"
-                            ? "border-amber-400 bg-amber-400/20 text-amber-300"
-                            : "border-white/10 bg-white/5 text-white/50 hover:text-white",
-                        ]}
-                      >
-                        ♔ {locale() === "id" ? "Putih (White)" : "White"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPreferredColor("b")}
-                        class={[
-                          "rounded-lg border py-1.5 text-center text-[11px] font-semibold transition",
-                          preferredColor() === "b"
-                            ? "border-amber-400 bg-amber-400/20 text-amber-300"
-                            : "border-white/10 bg-white/5 text-white/50 hover:text-white",
-                        ]}
-                      >
-                        ♚ {locale() === "id" ? "Hitam (Black)" : "Black"}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label class="text-[11px] font-medium text-slate-400 block mb-1">
-                      {locale() === "id" ? "Kode Room:" : "Room Code:"}
-                    </label>
-                    <div class="flex items-center gap-2">
-                      <input
-                        type="text"
-                        placeholder="misal: catur3d"
-                        value={inputRoom()}
-                        onInput={(e) => setInputRoom(e.currentTarget.value)}
-                        class="flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-white focus:border-accent focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => joinOnlineRoom(inputRoom())}
-                        class="rounded-xl bg-accent px-4 py-2 text-xs font-bold text-ink-950 hover:opacity-95"
-                      >
-                        {locale() === "id" ? "Masuk Room" : "Join Room"}
-                      </button>
-                    </div>
-                  </div>
-
-                  <Show when={onlineError()}>
-                    {(err) => (
-                      <div class="rounded-xl border border-rose-500/40 bg-rose-500/15 p-2.5 text-center text-xs font-semibold text-rose-300">
-                        ⚠️ {err()}
-                      </div>
-                    )}
-                  </Show>
-
-                  <Show when={isOnlineConnected()}>
-                    <div class="rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-3 text-xs font-semibold text-emerald-300 space-y-1.5">
-                      <div class="flex items-center justify-between">
-                        <span>
-                          ✓ Room: <span class="font-mono underline">{roomCode()}</span>
-                        </span>
-                        <span class="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] text-emerald-200">
-                          {onlinePlayers().length}/2 Players
-                        </span>
-                      </div>
-                      <div class="text-[11px] text-white/80">
-                        Bidak Anda:{" "}
-                        <span class="text-amber-300 font-bold">
-                          {myOnlineColor() === "w" ? "♔ Putih (White)" : "♚ Hitam (Black)"}
-                        </span>
-                      </div>
-                      <div class="text-[11px] text-white/60">
-                        Pemain di Room:{" "}
-                        {onlinePlayers()
-                          .map((p) => `${p.name} (${p.color === "w" ? "Putih" : "Hitam"})`)
-                          .join(" vs ")}
-                      </div>
-                    </div>
-                  </Show>
-                </div>
-              </Show>
-            </div>
-
-            {/* Action Buttons */}
-            <div class="flex gap-2">
-              <button
-                type="button"
-                onClick={() => resetGame()}
-                class="flex-1 rounded-2xl bg-gradient-to-r from-accent to-cyan-neon py-3 px-4 text-center text-xs font-bold text-ink-950 shadow-lg transition hover:opacity-95"
-              >
-                🔄 {locale() === "id" ? "Game Baru" : "New Game"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (history().length > 0) {
-                    game.undo()
-                    if (mode() === "ai") game.undo()
-                    setSelectedSquare(null)
-                    setPossibleMoves([])
-                    updateLastMove(null)
-                    updateStatus()
-                    persistChess3dSession()
-                  }
-                }}
-                disabled={history().length === 0 || isGameOver()}
-                class="rounded-2xl border border-white/10 bg-white/5 py-3 px-4 text-center text-xs font-bold text-white transition hover:bg-white/10 disabled:opacity-40"
-              >
-                ↩️ Undo
-              </button>
-            </div>
-
-            {/* Move History */}
-            <div class="glass rounded-3xl p-5 border-white/10 bg-white/[0.03]">
-              <div class="flex items-center justify-between mb-3">
-                <h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase">
-                  {locale() === "id" ? "Catatan Langkah (PGN)" : "Move History (PGN)"}
-                </h3>
-                <span
-                  class="text-[10px] font-mono text-white/40 truncate max-w-[140px]"
-                  title={fen()}
-                >
-                  {fen().slice(0, 15)}...
+          {/* Top-Right: In-Game Utility Menu Buttons */}
+          <div class="pointer-events-auto flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                setActivePanel((p) => (p === "history" ? "none" : "history"))
+              }
+              title={locale() === "id" ? "Riwayat Langkah" : "Move History"}
+              class={[
+                "flex h-10 cursor-pointer items-center gap-1.5 rounded-2xl border px-2.5 text-xs font-semibold shadow-xl backdrop-blur-md transition sm:px-3",
+                activePanel() === "history"
+                  ? "border-cyan-400 bg-cyan-500/25 text-cyan-200"
+                  : "border-white/15 bg-slate-950/70 text-white/85 hover:bg-slate-800/90 hover:text-white",
+              ]}
+            >
+              <span>📜</span>
+              <Show when={history().length > 0}>
+                <span class="rounded-full bg-white/15 px-1.5 py-0.5 font-mono text-[10px]">
+                  {history().length}
                 </span>
-              </div>
+              </Show>
+            </button>
 
-              <div class="max-h-48 overflow-y-auto pr-2 text-xs font-mono space-y-1">
-                <Show
-                  when={history().length > 0}
-                  fallback={
-                    <div class="text-white/40 italic text-center py-4">
-                      {locale() === "id" ? "Belum ada langkah" : "No moves played yet"}
-                    </div>
-                  }
-                >
-                  <div class="grid grid-cols-2 gap-x-4 gap-y-1">
-                    <For each={history()}>
-                      {(move, idx) => (
-                        <Show when={idx() % 2 === 0}>
-                          <div class="flex items-center gap-2 text-white/80">
-                            <span class="text-white/40 min-w-[20px]">
-                              {Math.floor(idx() / 2) + 1}.
-                            </span>
-                            <span class="font-bold">{move}</span>
-                            <Show when={history()[idx() + 1]}>
-                              <span class="text-slate-300 ml-2">
-                                {history()[idx() + 1]}
-                              </span>
-                            </Show>
-                          </div>
-                        </Show>
-                      )}
-                    </For>
-                  </div>
-                </Show>
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setActivePanel((p) => (p === "guide" ? "none" : "guide"))
+              }
+              title={locale() === "id" ? "Cara Bermain" : "How to Play"}
+              class={[
+                "grid h-10 w-10 cursor-pointer place-items-center rounded-2xl border text-sm shadow-xl backdrop-blur-md transition",
+                activePanel() === "guide"
+                  ? "border-cyan-400 bg-cyan-500/25 text-cyan-200"
+                  : "border-white/15 bg-slate-950/70 text-white/85 hover:bg-slate-800/90 hover:text-white",
+              ]}
+            >
+              📖
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setActivePanel((p) => (p === "comments" ? "none" : "comments"))
+              }
+              title={locale() === "id" ? "Komentar Pemain" : "Player Comments"}
+              class={[
+                "grid h-10 w-10 cursor-pointer place-items-center rounded-2xl border text-sm shadow-xl backdrop-blur-md transition",
+                activePanel() === "comments"
+                  ? "border-cyan-400 bg-cyan-500/25 text-cyan-200"
+                  : "border-white/15 bg-slate-950/70 text-white/85 hover:bg-slate-800/90 hover:text-white",
+              ]}
+            >
+              💬
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setActivePanel((p) => (p === "settings" ? "none" : "settings"))
+              }
+              title={locale() === "id" ? "Pengaturan Game" : "Game Settings"}
+              class={[
+                "flex h-10 cursor-pointer items-center gap-1.5 rounded-2xl border px-3 text-xs font-bold shadow-xl backdrop-blur-md transition",
+                activePanel() === "settings"
+                  ? "border-violet-400 bg-violet-500/30 text-violet-100"
+                  : "border-violet-400/40 bg-violet-500/20 text-violet-200 hover:bg-violet-500/30",
+              ]}
+            >
+              <span>⚙️</span>
+              <span class="hidden sm:inline">
+                {locale() === "id" ? "Pengaturan" : "Settings"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void toggleFullscreen()}
+              title={
+                isFullscreen()
+                  ? locale() === "id"
+                    ? "Keluar Layar Penuh"
+                    : "Exit Fullscreen"
+                  : locale() === "id"
+                    ? "Layar Penuh Browser"
+                    : "Browser Fullscreen"
+              }
+              class={[
+                "grid h-10 w-10 cursor-pointer place-items-center rounded-2xl border text-sm font-bold shadow-xl backdrop-blur-md transition",
+                isFullscreen()
+                  ? "border-rose-400/50 bg-rose-500/25 text-rose-200 hover:bg-rose-500/35"
+                  : "border-emerald-400/40 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30",
+              ]}
+            >
+              {isFullscreen() ? "↙" : "⛶"}
+            </button>
           </div>
         </div>
 
-        <GameHowToPlaySection gameId="chess3d" />
-        <GameCommentsSection gameSlug="chess3d" />
-      </main>
+        {/* Mobile Center Status Pill */}
+        <Show when={gameStatus() || (mode() === "online" && roomCode())}>
+          <div class="pointer-events-auto mx-auto mt-2 flex flex-col items-center gap-1 md:hidden">
+            <Show when={gameStatus()}>
+              <div class="animate-pulse rounded-xl border border-amber-400/50 bg-slate-950/80 px-3 py-1 text-[11px] font-bold text-amber-200 backdrop-blur-md">
+                {gameStatus()}
+              </div>
+            </Show>
+            <Show when={mode() === "online" && roomCode()}>
+              <div class="flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-slate-950/75 px-2.5 py-1 text-[10px] text-emerald-300 backdrop-blur-md">
+                <span>
+                  🟢 {roomCode()} ({onlinePlayers().length}/2)
+                </span>
+                <Show when={onlinePlayers().length < 2}>
+                  <button
+                    type="button"
+                    onClick={handleCopyRoomLink}
+                    class="rounded border border-emerald-400/40 bg-emerald-500/20 px-1.5 py-0.5 font-semibold"
+                  >
+                    🔗
+                  </button>
+                </Show>
+              </div>
+            </Show>
+          </div>
+        </Show>
 
-      <GamePlayAgainDialog
-        open={playAgainOpen() && !isFullscreen()}
-        onOpenChange={setPlayAgainOpen}
-        title={victoryTitle()}
-        subtitle={gameStatus()}
-        stats={[
-          {
-            label: locale() === "id" ? "Skor Putih" : "White Score",
-            value: () => String(whiteScore()),
-          },
-          {
-            label: locale() === "id" ? "Skor Hitam" : "Black Score",
-            value: () => String(blackScore()),
-          },
-        ]}
-        secondaryLabel={locale() === "id" ? "Lihat Papan" : "View Board"}
-        onPlayAgain={() => {
-          setPlayAgainOpen(false)
-          setShowFireworks(false)
-          resetGame()
+        {/* Bottom Row: Player Pill + Quick In-Game Action Dock */}
+        <div class="mt-auto flex flex-wrap items-end justify-between gap-2">
+          {/* Bottom-Left: Your Player Capsule */}
+          <div class="pointer-events-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setStartDialogOpen(true)}
+              title={
+                locale() === "id"
+                  ? "Klik untuk ubah nama"
+                  : "Click to change name"
+              }
+              class={[
+                "flex cursor-pointer items-center gap-2.5 rounded-2xl border bg-slate-950/70 px-3 py-2 text-left shadow-xl backdrop-blur-md transition hover:bg-slate-900/85",
+                isBottomPlayerTurn()
+                  ? "border-amber-400/55 ring-1 ring-amber-400/30"
+                  : "border-white/15",
+              ]}
+            >
+              <div class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-indigo-600/90 text-base">
+                👤
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="max-w-[130px] truncate text-xs font-bold text-white sm:max-w-[180px]">
+                    {cameraOrientation() === "w"
+                      ? whitePlayerName()
+                      : blackPlayerName()}
+                  </span>
+                  <span class="rounded-full bg-amber-400/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                    {locale() === "id" ? "Skor" : "Score"}:{" "}
+                    {cameraOrientation() === "w" ? whiteScore() : blackScore()}
+                  </span>
+                </div>
+                <div class="flex items-center gap-1.5 text-[10px] text-white/60">
+                  <span
+                    class={[
+                      "inline-block h-1.5 w-1.5 rounded-full",
+                      isBottomPlayerTurn()
+                        ? "animate-pulse bg-emerald-400"
+                        : "bg-white/25",
+                    ]}
+                  />
+                  <span>
+                    {isBottomPlayerTurn()
+                      ? locale() === "id"
+                        ? "Giliran Anda!"
+                        : "Your Turn!"
+                      : locale() === "id"
+                        ? "Menunggu..."
+                        : "Waiting..."}
+                  </span>
+                </div>
+              </div>
+            </button>
+          </div>
+
+          {/* Bottom-Right: Compact Floating Controls Dock */}
+          <div class="pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl border border-white/15 bg-slate-950/75 p-1.5 shadow-xl backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => setCameraPreset("perspective")}
+              class={[
+                "cursor-pointer rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition",
+                cameraPreset() === "perspective"
+                  ? "bg-violet-500/30 text-violet-200 ring-1 ring-violet-400/50"
+                  : "text-white/65 hover:bg-white/10 hover:text-white",
+              ]}
+            >
+              🎥 <span class="hidden sm:inline">Orbit</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCameraPreset("top")}
+              class={[
+                "cursor-pointer rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition",
+                cameraPreset() === "top"
+                  ? "bg-violet-500/30 text-violet-200 ring-1 ring-violet-400/50"
+                  : "text-white/65 hover:bg-white/10 hover:text-white",
+              ]}
+            >
+              📐 <span class="hidden sm:inline">Top</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCameraFlipped((v) => !v)}
+              title={locale() === "id" ? "Balik Papan" : "Flip Board"}
+              class="cursor-pointer rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-white/75 transition hover:bg-white/10 hover:text-white"
+            >
+              🔄
+            </button>
+            <button
+              type="button"
+              onClick={() => setResetCameraTrigger((n) => n + 1)}
+              title={locale() === "id" ? "Reset Kamera" : "Reset Camera"}
+              class="cursor-pointer rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-white/75 transition hover:bg-white/10 hover:text-white"
+            >
+              🧭
+            </button>
+
+            <div class="mx-1 h-5 w-px bg-white/15" />
+
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={history().length === 0 || isGameOver()}
+              class="cursor-pointer rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-white/85 transition hover:bg-white/10 disabled:opacity-35"
+            >
+              ↩️ <span class="hidden sm:inline">Undo</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => resetGame()}
+              class="cursor-pointer rounded-xl bg-linear-to-r from-accent to-cyan-neon px-3 py-1.5 text-[11px] font-bold text-ink-950 transition hover:opacity-95"
+            >
+              🔄 {locale() === "id" ? "Baru" : "New"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* In-Game Settings Drawer */}
+      <Chess3dSettingsDrawer
+        open={activePanel() === "settings"}
+        onClose={() => setActivePanel("none")}
+        locale={locale()}
+        mode={mode()}
+        onSelectMode={(next) => {
+          if (next === "online") {
+            if (mode() !== "online") {
+              updateWhiteScore(0)
+              updateBlackScore(0)
+            }
+            setMode("online")
+          } else {
+            const changed = mode() !== next
+            setMode(next)
+            resetGame({ nextMode: next, resetScores: changed })
+          }
         }}
+        playerColor={playerColor()}
+        onSelectPlayerColor={(color) => {
+          setPlayerColor(color)
+          resetGame({ nextColor: color })
+        }}
+        aiDiff={aiDiff()}
+        onSelectAiDiff={(diff) => {
+          setAiDiff(diff)
+          resetGame({ nextDiff: diff })
+        }}
+        autoFlipLocal={autoFlipLocal()}
+        onToggleAutoFlipLocal={() => setAutoFlipLocal((v) => !v)}
+        playerNameInput={playerNameInput()}
+        onPlayerNameInput={setPlayerNameInput}
+        preferredColor={preferredColor()}
+        onSelectPreferredColor={setPreferredColor}
+        inputRoom={inputRoom()}
+        onInputRoom={setInputRoom}
+        onJoinOnlineRoom={(code) => void joinOnlineRoom(code)}
+        onlineError={onlineError()}
+        isOnlineConnected={isOnlineConnected()}
+        roomCode={roomCode()}
+        myOnlineColor={myOnlineColor()}
+        onlinePlayers={onlinePlayers()}
+        onCopyRoomLink={handleCopyRoomLink}
+        theme3d={theme3d()}
+        onSelectTheme3d={(t) => {
+          setTheme3d(t)
+          persistChess3dSession()
+        }}
+        cameraPreset={cameraPreset()}
+        onSelectCameraPreset={(p) => {
+          setCameraPreset(p)
+          persistChess3dSession()
+        }}
+        onFlipBoard={() => setCameraFlipped((v) => !v)}
+        onResetCamera={() => setResetCameraTrigger((n) => n + 1)}
       />
+
+      {/* In-Game History Drawer */}
+      <Chess3dHistoryDrawer
+        open={activePanel() === "history"}
+        onClose={() => setActivePanel("none")}
+        locale={locale()}
+        history={history()}
+        fen={fen()}
+        isGameOver={isGameOver()}
+        onUndo={handleUndo}
+        onNewGame={() => resetGame()}
+      />
+
+      {/* In-Game How-To-Play Modal */}
+      <Show when={activePanel() === "guide"}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActivePanel("none")
+          }}
+        >
+          <div class="relative max-h-[88dvh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-white/15 bg-slate-950/95 p-4 shadow-2xl sm:p-6">
+            <button
+              type="button"
+              onClick={() => setActivePanel("none")}
+              class="sticky top-0 z-10 float-right grid h-9 w-9 cursor-pointer place-items-center rounded-xl border border-white/15 bg-slate-900/90 text-xs font-bold text-white/80 transition hover:bg-slate-800 hover:text-white"
+              aria-label="Close guide"
+            >
+              ✕
+            </button>
+            <div class="[&>section]:mt-0">
+              <GameHowToPlaySection gameId="chess3d" />
+            </div>
+          </div>
+        </div>
+      </Show>
+
+      {/* In-Game Comments Drawer */}
+      <Show when={activePanel() === "comments"}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          class="fixed inset-0 z-50 flex justify-end bg-slate-950/65 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActivePanel("none")
+          }}
+        >
+          <aside class="flex h-full w-full max-w-lg flex-col border-l border-white/15 bg-slate-950/95 shadow-2xl backdrop-blur-xl">
+            <div class="flex items-center justify-between border-b border-white/10 px-5 py-4">
+              <span class="font-display text-base font-bold text-white">
+                💬 {locale() === "id" ? "Komentar Pemain" : "Player Comments"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActivePanel("none")}
+                class="grid h-8 w-8 cursor-pointer place-items-center rounded-xl border border-white/10 bg-white/5 text-xs text-white/75 transition hover:bg-white/15 hover:text-white"
+                aria-label="Close comments"
+              >
+                ✕
+              </button>
+            </div>
+            <div class="flex-1 overflow-y-auto p-4 [&>section]:mt-0">
+              <GameCommentsSection gameSlug="chess3d" />
+            </div>
+          </aside>
+        </div>
+      </Show>
+
+      {/* In-Game Victory / Play-Again Modal (works in normal & native Fullscreen) */}
+      <Show when={playAgainOpen()}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+        >
+          <div class="w-full max-w-md rounded-2xl border border-amber-400/25 bg-slate-900/95 p-6 text-center text-slate-100 shadow-2xl">
+            <div class="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl border border-amber-400/35 bg-amber-400/15 text-3xl shadow-lg">
+              🏆
+            </div>
+            <h3 class="font-display text-xl font-bold text-white">
+              {victoryTitle()}
+            </h3>
+            <Show when={gameStatus()}>
+              <p class="mt-1 text-sm font-medium text-amber-200">
+                {gameStatus()}
+              </p>
+            </Show>
+            <p class="mt-1 text-sm text-slate-400">
+              {locale() === "id"
+                ? "Apakah Anda ingin bermain lagi?"
+                : "Would you like to play again?"}
+            </p>
+            <div class="mt-4 grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+              <div>
+                <div class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                  {locale() === "id" ? "Skor Putih" : "White Score"}
+                </div>
+                <div class="mt-0.5 font-mono text-base font-bold text-amber-300">
+                  {whiteScore()}
+                </div>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                  {locale() === "id" ? "Skor Hitam" : "Black Score"}
+                </div>
+                <div class="mt-0.5 font-mono text-base font-bold text-amber-300">
+                  {blackScore()}
+                </div>
+              </div>
+            </div>
+            <div class="mt-6 flex flex-wrap justify-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setPlayAgainOpen(false)}
+                class="border-white/15 bg-white/5 text-white hover:bg-white/10"
+              >
+                {locale() === "id" ? "Lihat Papan" : "View Board"}
+              </Button>
+              <Button
+                onClick={() => {
+                  setPlayAgainOpen(false)
+                  setShowFireworks(false)
+                  resetGame()
+                }}
+                class="bg-gradient-to-r from-accent to-cyan-neon font-bold text-ink-950 hover:opacity-95"
+              >
+                🔄 {locale() === "id" ? "Main Lagi" : "Play Again"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Show>
 
       <GameStartDialog
         open={startDialogOpen() && !isFullscreen()}
@@ -1914,8 +1774,6 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
           }
         }}
       />
-
-      <Footer profile={props.portfolio?.profile} />
     </div>
   )
 }
