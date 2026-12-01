@@ -13,6 +13,7 @@ import {
   getSavedGamePlayerName,
 } from "../components/GameStartDialog.tsx"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
+import { rtdb, ref, onValue, set, get, update as updateFirebase } from "../../../lib/firebase.ts"
 import { Chess2dBoard } from "./components/Chess2dBoard.tsx"
 
 interface GamesChessPageProps {
@@ -361,6 +362,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
     if (timerInterval) clearInterval(timerInterval)
     if (victoryDialogTimer) clearTimeout(victoryDialogTimer)
     if (wsClient) wsClient.close()
+    if (unsubscribeFirebase) unsubscribeFirebase()
   })
 
   // Format Timer mm:ss
@@ -542,18 +544,27 @@ export function GamesChessPage(props: GamesChessPageProps) {
           updateStatus()
 
           // Broadcast to Online WS
-          if (mode() === "online" && wsClient && wsClient.readyState === WebSocket.OPEN) {
-            wsClient.send(
-              JSON.stringify({
-                type: "move",
-                senderId: myPlayerId(),
-                from: moveRes.from,
-                to: moveRes.to,
-                promotion: moveRes.promotion,
-                fen: game.fen(),
-                history: game.history(),
-              })
-            )
+          if (mode() === "online" && roomCode()) {
+            updateFirebase(ref(rtdb, `chess_rooms/${roomCode()}`), {
+              fen: game.fen(),
+              history: game.history(),
+              lastMove: { from: moveRes.from, to: moveRes.to },
+              updatedAt: Date.now(),
+            }).catch(() => {})
+
+            if (wsClient && wsClient.readyState === WebSocket.OPEN) {
+              wsClient.send(
+                JSON.stringify({
+                  type: "move",
+                  senderId: myPlayerId(),
+                  from: moveRes.from,
+                  to: moveRes.to,
+                  promotion: moveRes.promotion,
+                  fen: game.fen(),
+                  history: game.history(),
+                })
+              )
+            }
           }
 
           // Trigger AI turn if in AI mode
@@ -578,7 +589,9 @@ export function GamesChessPage(props: GamesChessPageProps) {
     }
   }
 
-  // Setup Online Multiplayer WebSocket
+  let unsubscribeFirebase: (() => void) | null = null
+
+  // Setup Online Multiplayer WebSocket & Firebase RTDB
   const joinOnlineRoom = (codeToJoin: string) => {
     if (!codeToJoin.trim()) return
     const cleanCode = codeToJoin.trim().toLowerCase()
@@ -593,6 +606,56 @@ export function GamesChessPage(props: GamesChessPageProps) {
     } catch {
       // fallback
     }
+
+    const myId = myPlayerId() || Math.random().toString(36).substring(2, 9)
+    setMyPlayerId(myId)
+
+    // Firebase RTDB Room Sync
+    const roomRef = ref(rtdb, `chess_rooms/${cleanCode}`)
+
+    get(roomRef).then((snapshot) => {
+      const roomData = snapshot.val()
+      let assignedColor: "w" | "b" = preferredColor()
+
+      if (roomData && roomData.players) {
+        const existingPlayers = Object.values(roomData.players) as any[]
+        const meInRoom = existingPlayers.find((p: any) => p.id === myId)
+        if (meInRoom) {
+          assignedColor = meInRoom.color
+        } else if (existingPlayers.length >= 1) {
+          assignedColor = existingPlayers[0].color === "w" ? "b" : "w"
+        }
+      }
+
+      setMyOnlineColor(assignedColor)
+      setPlayerColor(assignedColor)
+
+      set(ref(rtdb, `chess_rooms/${cleanCode}/players/${myId}`), {
+        id: myId,
+        name: playerNameInput().trim() || "Player",
+        color: assignedColor,
+      })
+    })
+
+    if (unsubscribeFirebase) unsubscribeFirebase()
+    unsubscribeFirebase = onValue(roomRef, (snapshot) => {
+      const roomData = snapshot.val()
+      if (roomData) {
+        setIsOnlineConnected(true)
+        if (roomData.players) {
+          setOnlinePlayers(Object.values(roomData.players) as any)
+        }
+        if (roomData.fen && roomData.fen !== game.fen()) {
+          try {
+            game.load(roomData.fen)
+            if (roomData.lastMove) setLastMove(roomData.lastMove)
+            updateStatus()
+          } catch {
+            // fallback
+          }
+        }
+      }
+    })
 
     if (wsClient) wsClient.close()
 
