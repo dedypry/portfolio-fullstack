@@ -291,10 +291,16 @@ export function GamesChessPage(props: GamesChessPageProps) {
       setBlackScore(newBlackScore)
     }
 
+    let myColor: "w" | "b" = myOnlineColor()
+    const myPlayerInList = onlinePlayers().find((p) => p.id === myPlayerId())
+    if (myPlayerInList) {
+      myColor = myPlayerInList.color
+    }
+
     const isPlayerVictory =
       mode() === "local" ||
       (mode() === "ai" && winnerColor === playerColor()) ||
-      (mode() === "online" && winnerColor === myOnlineColor())
+      (mode() === "online" && winnerColor === myColor)
 
     if (isPlayerVictory) {
       setShowFireworks(true)
@@ -769,7 +775,13 @@ export function GamesChessPage(props: GamesChessPageProps) {
       cleanCode,
       (roomData) => {
         if (roomData.players) {
-          setOnlinePlayers(Object.values(roomData.players))
+          const playersList = Object.values(roomData.players)
+          setOnlinePlayers(playersList)
+          const meInRoom = playersList.find((p) => p.id === myPlayerId())
+          if (meInRoom) {
+            setMyOnlineColor(meInRoom.color)
+            setPlayerColor(meInRoom.color)
+          }
         }
         if (typeof roomData.whiteScore === "number") {
           setWhiteScore((prev) => Math.max(prev, roomData.whiteScore!))
