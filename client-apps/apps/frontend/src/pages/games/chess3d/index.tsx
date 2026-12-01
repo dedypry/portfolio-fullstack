@@ -760,7 +760,7 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
 
           updateStatus()
 
-          if (mode() === "online" && roomCode()) {
+          if (mode() === "online" && roomCode() && !game.isGameOver()) {
             void updateFirebaseChessRoom(
               roomCode(),
               {
