@@ -358,6 +358,10 @@ export class FreeChessGame {
     return this.isKingInCheck(this.activeColor)
   }
 
+  isCheckmate(): boolean {
+    return this.inCheck() && this.moves().length === 0
+  }
+
   isInsufficientMaterial(): boolean {
     const pieces: BoardPiece[] = []
     for (let r = 0; r < 8; r++) {
