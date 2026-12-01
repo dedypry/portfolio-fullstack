@@ -913,8 +913,7 @@ export function Chess3dBoard(props: Chess3dBoardProps) {
       ] as const,
     ([orientation, preset]) => {
       animateCameraTo(orientation, preset)
-    },
-    { defer: true }
+    }
   )
 
   return (

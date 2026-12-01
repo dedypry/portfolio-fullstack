@@ -2,7 +2,9 @@ import path from "node:path"
 import { config as loadEnv } from "dotenv"
 import { cors } from "@elysiajs/cors"
 import { Elysia, t } from "elysia"
-import { checkDbConnection } from "./db"
+import { checkDbConnection, db } from "./db"
+import { gameRooms } from "./db/schema"
+import { eq } from "drizzle-orm"
 import { setWsServer } from "./utils/wsBroadcast"
 import { aiModule } from "./modules/ai"
 import { authModule } from "./modules/auth"
@@ -124,7 +126,7 @@ export const app = new Elysia()
       name: t.Optional(t.String()),
       color: t.Optional(t.String()),
     }),
-    open(ws) {
+    async open(ws) {
       const roomCode = ws.data.query.room?.trim().toLowerCase()
       if (!roomCode) return
 
@@ -135,11 +137,24 @@ export const app = new Elysia()
       let room = chessOnlineRooms.get(roomCode)
 
       if (!room) {
+        // Try loading persisted room state from PostgreSQL database
+        let initialFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        let initialHistory: string[] = []
+        try {
+          const [dbRoom] = await db.select().from(gameRooms).where(eq(gameRooms.code, roomCode))
+          if (dbRoom) {
+            initialFen = dbRoom.fen
+            initialHistory = (dbRoom.history as string[]) || []
+          }
+        } catch {
+          // fallback
+        }
+
         room = {
           code: roomCode,
           players: [],
-          fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-          history: [],
+          fen: initialFen,
+          history: initialHistory,
         }
         chessOnlineRooms.set(roomCode, room)
       }
@@ -172,7 +187,7 @@ export const app = new Elysia()
       room.players.push(newPlayer)
       ws.subscribe(`chess:${roomCode}`)
 
-      // Send welcome message to newly joined player
+      // Send welcome message to newly joined player with current FEN state
       ws.send(
         JSON.stringify({
           type: "welcome",
@@ -206,18 +221,14 @@ export const app = new Elysia()
         ws.unsubscribe(`chess:${roomCode}`)
         room.players = room.players.filter((p) => p.ws !== ws)
 
-        if (room.players.length === 0) {
-          chessOnlineRooms.delete(roomCode)
-          console.log(`[Elysia WS Chess] Room ${roomCode} closed (empty)`)
-        } else {
-          app.server?.publish(
-            `chess:${roomCode}`,
-            JSON.stringify({
-              type: "players_update",
-              players: getPublicPlayers(room),
-            })
-          )
-        }
+        // Keep room state in memory & DB so refreshing does NOT wipe game state!
+        app.server?.publish(
+          `chess:${roomCode}`,
+          JSON.stringify({
+            type: "players_update",
+            players: getPublicPlayers(room),
+          })
+        )
       }
     },
     message(ws, message) {
@@ -238,6 +249,24 @@ export const app = new Elysia()
             room.fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
             room.history = []
           }
+
+          // Persist room state to PostgreSQL database asynchronously
+          db.insert(gameRooms)
+            .values({
+              code: roomCode,
+              gameSlug: "chess",
+              fen: room.fen,
+              history: room.history,
+            })
+            .onConflictDoUpdate({
+              target: gameRooms.code,
+              set: {
+                fen: room.fen,
+                history: room.history,
+                updatedAt: new Date(),
+              },
+            })
+            .catch(() => {})
         }
       } catch {
         // ignore

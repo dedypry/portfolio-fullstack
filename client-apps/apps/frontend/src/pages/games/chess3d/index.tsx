@@ -701,7 +701,6 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
 
     wsClient.onopen = () => {
       setIsOnlineConnected(true)
-      resetGame()
     }
 
     wsClient.onmessage = (event) => {

@@ -613,7 +613,6 @@ export function GamesChessPage(props: GamesChessPageProps) {
 
     wsClient.onopen = () => {
       setIsOnlineConnected(true)
-      resetGame()
     }
 
     wsClient.onmessage = (event) => {
