@@ -26,6 +26,8 @@ export interface FirebaseChessRoom {
   whiteTime?: number
   blackTime?: number
   timeControl?: number
+  isGameOver?: boolean
+  winnerColor?: "w" | "b" | null
   players?: Record<string, FirebasePlayer>
   updatedAt?: number
 }

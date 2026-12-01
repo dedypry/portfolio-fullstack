@@ -274,21 +274,39 @@ export function GamesChessPage(props: GamesChessPageProps) {
   // Score & Celebration Fireworks
   const [whiteScore, setWhiteScore] = createSignal(0)
   const [blackScore, setBlackScore] = createSignal(0)
+  let whiteScoreRef = 0
+  let blackScoreRef = 0
+  let lastMoveRef: { from: Square; to: Square } | null = null
+  let pendingRoomScoreSync = false
+
+  const updateWhiteScore = (val: number) => {
+    whiteScoreRef = val
+    setWhiteScore(val)
+  }
+  const updateBlackScore = (val: number) => {
+    blackScoreRef = val
+    setBlackScore(val)
+  }
+  const updateLastMove = (mv: { from: Square; to: Square } | null) => {
+    lastMoveRef = mv
+    setLastMove(mv)
+  }
+
   const [showFireworks, setShowFireworks] = createSignal(false)
   const [playAgainOpen, setPlayAgainOpen] = createSignal(false)
   const [victoryTitle, setVictoryTitle] = createSignal("")
   let victoryDialogTimer: ReturnType<typeof setTimeout> | null = null
 
   const triggerVictory = (winnerColor: "w" | "b") => {
-    let newWhiteScore = whiteScore()
-    let newBlackScore = blackScore()
+    let newWhiteScore = whiteScoreRef
+    let newBlackScore = blackScoreRef
 
     if (winnerColor === "w") {
       newWhiteScore += 1
-      setWhiteScore(newWhiteScore)
+      updateWhiteScore(newWhiteScore)
     } else {
       newBlackScore += 1
-      setBlackScore(newBlackScore)
+      updateBlackScore(newBlackScore)
     }
 
     let myColor: "w" | "b" = myOnlineColor()
@@ -308,16 +326,22 @@ export function GamesChessPage(props: GamesChessPageProps) {
     }
 
     if (mode() === "online" && roomCode()) {
+      pendingRoomScoreSync = true
       void updateFirebaseChessRoom(
         roomCode(),
         {
+          fen: game.fen(),
+          history: game.history(),
+          lastMove: lastMoveRef,
           whiteScore: newWhiteScore,
           blackScore: newBlackScore,
           winnerColor,
           isGameOver: true,
-        } as any,
+        },
         "chess_rooms"
-      )
+      ).finally(() => {
+        pendingRoomScoreSync = false
+      })
     }
 
     persistChessSession()
@@ -376,22 +400,23 @@ export function GamesChessPage(props: GamesChessPageProps) {
   const [timeControl, setTimeControl] = createSignal<number>(0)
   const [whiteTime, setWhiteTime] = createSignal<number>(0)
   const [blackTime, setBlackTime] = createSignal<number>(0)
-  let timerInterval: ReturnType<typeof setInterval> | null = null
+  const timerInterval: ReturnType<typeof setInterval> | null = null
 
-  const persistChessSession = () => {
+  const persistChessSession = (overrideMode?: GameMode, overrideColor?: "w" | "b", overrideDiff?: AiDifficulty) => {
     if (isHydratingSession) return
+    const activeMode = overrideMode ?? mode()
     void saveFirebaseGameSession<ChessSavedSession>("chess", {
-      mode: mode(),
-      aiDiff: aiDiff(),
-      playerColor: playerColor(),
+      mode: activeMode,
+      aiDiff: overrideDiff ?? aiDiff(),
+      playerColor: overrideColor ?? playerColor(),
       timeControl: 0,
       fen: game.fen(),
-      history: history(),
-      lastMove: lastMove(),
+      history: game.history(),
+      lastMove: lastMoveRef,
       whiteTime: 0,
       blackTime: 0,
-      whiteScore: mode() === "online" ? 0 : whiteScore(),
-      blackScore: mode() === "online" ? 0 : blackScore(),
+      whiteScore: activeMode === "online" ? 0 : whiteScoreRef,
+      blackScore: activeMode === "online" ? 0 : blackScoreRef,
       roomCode: roomCode(),
     })
   }
@@ -492,12 +517,23 @@ export function GamesChessPage(props: GamesChessPageProps) {
         game.reset()
       }
     }
-    setLastMove(savedLastMove ?? null)
+    updateLastMove(savedLastMove ?? null)
     updateStatus(savedHistory, true)
   }
 
   // Reset Game
-  const resetGame = () => {
+  const resetGame = (opts?: {
+    nextMode?: GameMode
+    nextColor?: "w" | "b"
+    nextDiff?: AiDifficulty
+    resetScores?: boolean
+  }) => {
+    const activeMode = opts?.nextMode ?? mode()
+    const activeColor = opts?.nextColor ?? playerColor()
+    if (opts?.resetScores) {
+      updateWhiteScore(0)
+      updateBlackScore(0)
+    }
     if (victoryDialogTimer) {
       clearTimeout(victoryDialogTimer)
       victoryDialogTimer = null
@@ -506,7 +542,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
     game.reset()
     setSelectedSquare(null)
     setPossibleMoves([])
-    setLastMove(null)
+    updateLastMove(null)
     setIsGameOver(false)
     setGameStatus("")
     setWhiteTime(timeControl())
@@ -514,21 +550,21 @@ export function GamesChessPage(props: GamesChessPageProps) {
     updateStatus()
     startTimer()
 
-    if (mode() === "online" && roomCode()) {
+    if (activeMode === "online" && roomCode()) {
       void updateFirebaseChessRoom(roomCode(), {
         fen: game.fen(),
         history: [],
         lastMove: null,
-        whiteScore: whiteScore(),
-        blackScore: blackScore(),
+        whiteScore: whiteScoreRef,
+        blackScore: blackScoreRef,
         isGameOver: false,
         winnerColor: null,
-      } as any)
+      })
     }
-    persistChessSession()
+    persistChessSession(activeMode, activeColor, opts?.nextDiff)
 
     // If AI is White, trigger AI move
-    if (mode() === "ai" && playerColor() === "b") {
+    if (activeMode === "ai" && activeColor === "b") {
       makeAiMove()
     }
   }
@@ -575,7 +611,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
       setIsAiThinking(false)
 
       if (moveRes) {
-        setLastMove({ from: moveRes.from, to: moveRes.to })
+        updateLastMove({ from: moveRes.from, to: moveRes.to })
         if (moveRes.captured) playSound("capture")
         else playSound("move")
         updateStatus()
@@ -620,7 +656,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
         })
 
         if (moveRes) {
-          setLastMove({ from: moveRes.from, to: moveRes.to })
+          updateLastMove({ from: moveRes.from, to: moveRes.to })
           setSelectedSquare(null)
           setPossibleMoves([])
 
@@ -634,9 +670,9 @@ export function GamesChessPage(props: GamesChessPageProps) {
             void updateFirebaseChessRoom(roomCode(), {
               fen: game.fen(),
               history: game.history(),
-              lastMove: { from: moveRes.from, to: moveRes.to },
-              whiteScore: whiteScore(),
-              blackScore: blackScore(),
+              lastMove: lastMoveRef,
+              whiteScore: whiteScoreRef,
+              blackScore: blackScoreRef,
             })
           }
           persistChessSession()
@@ -707,8 +743,8 @@ export function GamesChessPage(props: GamesChessPageProps) {
       if (room.players) {
         setOnlinePlayers(Object.values(room.players))
       }
-      if (typeof room.whiteScore === "number") setWhiteScore(room.whiteScore)
-      if (typeof room.blackScore === "number") setBlackScore(room.blackScore)
+      if (typeof room.whiteScore === "number") updateWhiteScore(room.whiteScore)
+      if (typeof room.blackScore === "number") updateBlackScore(room.blackScore)
       if (room.fen) {
         restoreBoardState(
           room.fen,
@@ -724,7 +760,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
     }
 
     startTimer()
-    persistChessSession()
+    persistChessSession("online", assignedColor)
 
     if (unsubscribeFirebase) unsubscribeFirebase()
     unsubscribeFirebase = subscribeFirebaseChessRoom(
@@ -739,17 +775,49 @@ export function GamesChessPage(props: GamesChessPageProps) {
             setPlayerColor(meInRoom.color)
           }
         }
-        if (typeof roomData.whiteScore === "number") {
-          setWhiteScore(roomData.whiteScore)
+        if (!pendingRoomScoreSync) {
+          if (typeof roomData.whiteScore === "number") {
+            updateWhiteScore(roomData.whiteScore)
+          }
+          if (typeof roomData.blackScore === "number") {
+            updateBlackScore(roomData.blackScore)
+          }
         }
-        if (typeof roomData.blackScore === "number") {
-          setBlackScore(roomData.blackScore)
+        if (roomData.fen && roomData.fen !== game.fen()) {
+          restoreBoardState(
+            roomData.fen,
+            roomData.history,
+            roomData.lastMove
+              ? {
+                  from: roomData.lastMove.from as Square,
+                  to: roomData.lastMove.to as Square,
+                }
+              : null,
+          )
+          playSound("move")
         }
-        if ((roomData as any).isGameOver && (roomData as any).winnerColor) {
+        if (roomData.isGameOver && roomData.winnerColor) {
           setIsGameOver(true)
-          const wColor = (roomData as any).winnerColor
+          const wColor = roomData.winnerColor
+          const winnerLabel =
+            wColor === "w"
+              ? locale() === "id"
+                ? "Putih"
+                : "White"
+              : locale() === "id"
+                ? "Hitam"
+                : "Black"
+          setGameStatus(
+            locale() === "id"
+              ? `Skakmat! ${winnerLabel} Menang! 🎉`
+              : `Checkmate! ${winnerLabel} Wins! 🎉`
+          )
+
           let myColor: "w" | "b" = myOnlineColor()
-          const myPlayerInList = onlinePlayers().find((p) => p.id === myPlayerId())
+          const playersList = roomData.players
+            ? Object.values(roomData.players)
+            : onlinePlayers()
+          const myPlayerInList = playersList.find((p) => p.id === myPlayerId())
           if (myPlayerInList) {
             myColor = myPlayerInList.color
           }
@@ -785,22 +853,9 @@ export function GamesChessPage(props: GamesChessPageProps) {
             )
           }
           setPlayAgainOpen(true)
-        } else if ((roomData as any).isGameOver === false) {
+        } else if (roomData.isGameOver === false) {
           setIsGameOver(false)
           setPlayAgainOpen(false)
-        }
-        if (roomData.fen && roomData.fen !== game.fen()) {
-          restoreBoardState(
-            roomData.fen,
-            roomData.history,
-            roomData.lastMove
-              ? {
-                  from: roomData.lastMove.from as Square,
-                  to: roomData.lastMove.to as Square,
-                }
-              : null,
-          )
-          playSound("move")
         }
       },
       "chess_rooms",
@@ -861,48 +916,63 @@ export function GamesChessPage(props: GamesChessPageProps) {
 
       if (session) {
         hasRestoredSession = true
-        setMode(targetRoom ? "online" : session.mode)
+        const restoredMode: GameMode = targetRoom ? "online" : session.mode
+        const restoredColor: "w" | "b" = session.playerColor ?? "w"
+        setMode(restoredMode)
         setAiDiff(session.aiDiff ?? "medium")
-        setPlayerColor(session.playerColor ?? "w")
+        setPlayerColor(restoredColor)
         setTimeControl(session.timeControl ?? 300)
         setWhiteTime(session.whiteTime ?? session.timeControl ?? 300)
         setBlackTime(session.blackTime ?? session.timeControl ?? 300)
         if (!targetRoom) {
-          setWhiteScore(session.whiteScore ?? 0)
-          setBlackScore(session.blackScore ?? 0)
+          updateWhiteScore(session.whiteScore ?? 0)
+          updateBlackScore(session.blackScore ?? 0)
           if (session.fen) {
             restoreBoardState(session.fen, session.history, session.lastMove)
           }
         } else {
-          setWhiteScore(0)
-          setBlackScore(0)
+          updateWhiteScore(0)
+          updateBlackScore(0)
+        }
+        isHydratingSession = false
+
+        if ((autoStart || saved) && saved) {
+          setPlayerName(saved)
+          setPlayerNameInput(saved)
+          setHasStarted(true)
+          if (targetRoom) {
+            setMode("online")
+            setInputRoom(targetRoom)
+            await joinOnlineRoom(targetRoom)
+          } else if (
+            !game.isGameOver() &&
+            restoredMode === "ai" &&
+            game.turn() !== restoredColor
+          ) {
+            startTimer()
+            makeAiMove()
+          } else {
+            startTimer()
+          }
+          return
         }
       } else {
         updateStatus()
-      }
-      isHydratingSession = false
+        isHydratingSession = false
 
-      if ((autoStart || saved) && saved) {
-        setPlayerName(saved)
-        setPlayerNameInput(saved)
-        setHasStarted(true)
-        if (targetRoom) {
-          setMode("online")
-          setInputRoom(targetRoom)
-          await joinOnlineRoom(targetRoom)
-        } else if (hasRestoredSession) {
-          startTimer()
-          if (
-            !game.isGameOver() &&
-            mode() === "ai" &&
-            game.turn() !== playerColor()
-          ) {
-            makeAiMove()
+        if ((autoStart || saved) && saved) {
+          setPlayerName(saved)
+          setPlayerNameInput(saved)
+          setHasStarted(true)
+          if (targetRoom) {
+            setMode("online")
+            setInputRoom(targetRoom)
+            await joinOnlineRoom(targetRoom)
+          } else {
+            resetGame()
           }
-        } else {
-          resetGame()
+          return
         }
-        return
       }
 
       if (targetRoom) {
@@ -1065,8 +1135,9 @@ export function GamesChessPage(props: GamesChessPageProps) {
                 <button
                   type="button"
                   onClick={() => {
+                    const changed = mode() !== "ai"
                     setMode("ai")
-                    resetGame()
+                    resetGame({ nextMode: "ai", resetScores: changed })
                   }}
                   class={[
                     "rounded-xl border py-2 px-3 text-center text-xs font-bold transition",
@@ -1080,8 +1151,9 @@ export function GamesChessPage(props: GamesChessPageProps) {
                 <button
                   type="button"
                   onClick={() => {
+                    const changed = mode() !== "local"
                     setMode("local")
-                    resetGame()
+                    resetGame({ nextMode: "local", resetScores: changed })
                   }}
                   class={[
                     "rounded-xl border py-2 px-3 text-center text-xs font-bold transition",
@@ -1095,6 +1167,10 @@ export function GamesChessPage(props: GamesChessPageProps) {
                 <button
                   type="button"
                   onClick={() => {
+                    if (mode() !== "online") {
+                      updateWhiteScore(0)
+                      updateBlackScore(0)
+                    }
                     setMode("online")
                   }}
                   class={[
@@ -1120,7 +1196,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
                         type="button"
                         onClick={() => {
                           setPlayerColor("w")
-                          resetGame()
+                          resetGame({ nextColor: "w" })
                         }}
                         class={[
                           "rounded-lg border py-1.5 text-center text-[11px] font-semibold transition",
@@ -1135,7 +1211,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
                         type="button"
                         onClick={() => {
                           setPlayerColor("b")
-                          resetGame()
+                          resetGame({ nextColor: "b" })
                         }}
                         class={[
                           "rounded-lg border py-1.5 text-center text-[11px] font-semibold transition",
@@ -1160,7 +1236,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
                             type="button"
                             onClick={() => {
                               setAiDiff(diff)
-                              resetGame()
+                              resetGame({ nextDiff: diff })
                             }}
                             class={[
                               "rounded-lg border py-1.5 text-center text-[11px] font-semibold uppercase transition",
@@ -1280,7 +1356,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
             <div class="flex gap-2">
               <button
                 type="button"
-                onClick={resetGame}
+                onClick={() => resetGame()}
                 class="flex-1 rounded-2xl bg-gradient-to-r from-accent to-cyan-neon py-3 px-4 text-center text-xs font-bold text-ink-950 shadow-lg transition hover:opacity-95"
               >
                 🔄 {locale() === "id" ? "Game Baru" : "New Game"}
@@ -1293,7 +1369,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
                     if (mode() === "ai") game.undo()
                     setSelectedSquare(null)
                     setPossibleMoves([])
-                    setLastMove(null)
+                    updateLastMove(null)
                     updateStatus()
                     persistChessSession()
                   }

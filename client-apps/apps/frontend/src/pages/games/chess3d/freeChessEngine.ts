@@ -358,8 +358,27 @@ export class FreeChessGame {
     return this.isKingInCheck(this.activeColor)
   }
 
+  hasEscapeFromCheck(): boolean {
+    const defender = this.activeColor
+    const currentlyInCheck = this.isKingInCheck(defender)
+    const candidates = this.moves()
+    for (const m of candidates) {
+      if (m.isCastling && currentlyInCheck) continue
+      const moved = this.move(m)
+      if (!moved) continue
+      const stillInCheck = this.isKingInCheck(defender)
+      this.undo()
+      if (!stillInCheck) {
+        return true
+      }
+    }
+    return false
+  }
+
   isCheckmate(): boolean {
-    return this.inCheck() && this.moves().length === 0
+    if (this.kingCapturedWinner() !== null) return false
+    if (!this.inCheck()) return false
+    return !this.hasEscapeFromCheck()
   }
 
   isInsufficientMaterial(): boolean {
@@ -388,7 +407,11 @@ export class FreeChessGame {
   }
 
   isGameOver(): boolean {
-    return this.kingCapturedWinner() !== null || this.isDraw()
+    return (
+      this.kingCapturedWinner() !== null ||
+      this.isCheckmate() ||
+      this.isDraw()
+    )
   }
 
   private generatePieceMoves(r: number, c: number): FreeChessMove[] {
