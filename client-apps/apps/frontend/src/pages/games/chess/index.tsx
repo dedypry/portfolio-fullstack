@@ -418,6 +418,17 @@ export function GamesChessPage(props: GamesChessPageProps) {
       }
       if (tickCount % 5 === 0) {
         persistChessSession()
+        if (mode() === "online" && roomCode()) {
+          void updateFirebaseChessRoom(
+            roomCode(),
+            {
+              whiteTime: whiteTime(),
+              blackTime: blackTime(),
+              timeControl: timeControl(),
+            } as any,
+            "chess_rooms"
+          )
+        }
       }
     }, 1000)
   }
@@ -430,7 +441,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
 
   // Format Timer mm:ss
   const formatTime = (secs: number) => {
-    if (secs <= 0 && timeControl() <= 0) return "∞"
+    if (timeControl() <= 0 || secs <= 0) return "∞"
     const m = Math.floor(secs / 60)
     const s = secs % 60
     return `${m}:${s < 10 ? "0" : ""}${s}`
@@ -1240,7 +1251,7 @@ export function GamesChessPage(props: GamesChessPageProps) {
                   {locale() === "id" ? "Pengaturan Waktu (Waktu Catur):" : "Time Control:"}
                 </label>
                 <div class="grid grid-cols-4 gap-1.5">
-                  <For each={[{ l: "1m", s: 60 }, { l: "3m", s: 180 }, { l: "5m", s: 300 }, { l: "10m", s: 600 }]}>
+                  <For each={[{ l: "3m", s: 180 }, { l: "5m", s: 300 }, { l: "10m", s: 600 }, { l: "∞ Tanpa Waktu", s: 0 }]}>
                     {(tc) => (
                       <button
                         type="button"

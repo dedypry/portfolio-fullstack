@@ -485,6 +485,17 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
       }
       if (tickCount % 5 === 0) {
         persistChess3dSession()
+        if (mode() === "online" && roomCode()) {
+          void updateFirebaseChessRoom(
+            roomCode(),
+            {
+              whiteTime: whiteTime(),
+              blackTime: blackTime(),
+              timeControl: timeControl(),
+            } as any,
+            "chess3d_rooms"
+          )
+        }
       }
     }, 1000)
   }
@@ -496,7 +507,7 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
   })
 
   const formatTime = (secs: number) => {
-    if (secs <= 0 && timeControl() <= 0) return "∞"
+    if (timeControl() <= 0 || secs <= 0) return "∞"
     const m = Math.floor(secs / 60)
     const s = secs % 60
     return `${m}:${s < 10 ? "0" : ""}${s}`
@@ -1665,10 +1676,10 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
                 <div class="grid grid-cols-4 gap-1.5">
                   <For
                     each={[
-                      { l: "1m", s: 60 },
                       { l: "3m", s: 180 },
                       { l: "5m", s: 300 },
                       { l: "10m", s: 600 },
+                      { l: "∞ Tanpa Waktu", s: 0 },
                     ]}
                   >
                     {(tc) => (
