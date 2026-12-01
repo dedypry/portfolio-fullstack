@@ -489,3 +489,23 @@ export const gameComments = pgTable(
     index("game_comments_parent_idx").on(table.parentId),
   ]
 )
+
+/* ─── Game Rooms Table (Persisted across refreshes) ───────── */
+
+export const gameRooms = pgTable(
+  "game_rooms",
+  {
+    code: text("code").primaryKey(),
+    gameSlug: text("game_slug").notNull(),
+    fen: text("fen").notNull(),
+    history: jsonb("history").default([]).notNull(),
+    players: jsonb("players").default([]).notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("game_rooms_slug_updated_idx").on(table.gameSlug, table.updatedAt),
+  ]
+)
