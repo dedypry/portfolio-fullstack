@@ -408,6 +408,8 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
         {
           whiteScore: newWhiteScore,
           blackScore: newBlackScore,
+          winnerColor,
+          isGameOver: true,
         } as any,
         "chess3d_rooms"
       )
@@ -911,6 +913,12 @@ export function GamesChess3dPage(props: GamesChess3dPageProps) {
         }
         if (typeof roomData.blackScore === "number") {
           setBlackScore((prev) => Math.max(prev, roomData.blackScore!))
+        }
+        if ((roomData as any).isGameOver && (roomData as any).winnerColor) {
+          setIsGameOver(true)
+          if (!playAgainOpen()) {
+            triggerVictory((roomData as any).winnerColor)
+          }
         }
         if (roomData.fen && roomData.fen !== game.fen()) {
           restoreBoard3dState(
