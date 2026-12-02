@@ -6,7 +6,7 @@ export const FIREBASE_DB_URL =
 
 const PLAYER_ID_STORAGE_KEY = "dedypry:fb_player_id"
 
-export type GameSessionKey = "chess" | "chess3d" | "sudoku" | "quiz"
+export type GameSessionKey = "chess" | "chess3d" | "sudoku" | "quiz" | "uno"
 export type ChessRoomCollection = "chess_rooms" | "chess3d_rooms"
 
 export interface FirebasePlayer {
@@ -50,6 +50,15 @@ export interface FirebaseQuizRoom {
 
 function sanitizeForFirebase<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
+}
+
+export function generateOnlineRoomCode(length = 5): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+  let out = ""
+  for (let i = 0; i < length; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)]
+  }
+  return out
 }
 
 export function getOrCreateFirebasePlayerId(): string {
@@ -438,6 +447,170 @@ export function subscribeFirebaseQuizRoom(
   const roomRef = ref(rtdb, `quiz_rooms/${cleanCode}`)
   const unsub = onValue(roomRef, (snapshot) => {
     const val = snapshot.val() as FirebaseQuizRoom | null
+    if (val) onUpdate(val)
+  })
+  return () => unsub()
+}
+
+// ============================================================================
+// UNO Online Rooms (Firebase Realtime Database)
+// ============================================================================
+
+export interface FirebaseUnoLobbyPlayer {
+  id: string
+  name: string
+  joinedAt: number
+}
+
+export interface FirebaseUnoRoom {
+  code: string
+  hostId: string
+  status: "waiting" | "playing" | "finished"
+  stackingEnabled: boolean
+  stateJson?: string
+  players?: Record<string, FirebaseUnoLobbyPlayer>
+  updatedAt?: number
+}
+
+export async function getFirebaseUnoRoom(
+  roomCode: string,
+): Promise<FirebaseUnoRoom | null> {
+  const cleanCode = roomCode.trim().toLowerCase()
+  if (!cleanCode) return null
+
+  try {
+    const res = await fetch(`${FIREBASE_DB_URL}/uno_rooms/${cleanCode}.json`)
+    if (res.ok) {
+      return (await res.json()) as FirebaseUnoRoom | null
+    }
+  } catch {
+    // fallback to SDK
+  }
+
+  try {
+    const snap = await get(ref(rtdb, `uno_rooms/${cleanCode}`))
+    if (snap.exists()) return snap.val() as FirebaseUnoRoom
+  } catch {
+    // ignore
+  }
+  return null
+}
+
+export async function joinOrCreateFirebaseUnoRoom(
+  roomCode: string,
+  myPlayerId: string,
+  playerName: string,
+  stackingEnabled = true,
+): Promise<{ room: FirebaseUnoRoom; error?: string }> {
+  const cleanCode = roomCode.trim().toLowerCase()
+  const existing = await getFirebaseUnoRoom(cleanCode)
+  const cleanName = playerName.trim() || "Player"
+
+  if (!existing) {
+    const created: FirebaseUnoRoom = {
+      code: cleanCode,
+      hostId: myPlayerId,
+      status: "waiting",
+      stackingEnabled,
+      players: {
+        [myPlayerId]: {
+          id: myPlayerId,
+          name: cleanName,
+          joinedAt: Date.now(),
+        },
+      },
+      updatedAt: Date.now(),
+    }
+
+    try {
+      await set(ref(rtdb, `uno_rooms/${cleanCode}`), sanitizeForFirebase(created))
+    } catch {
+      await fetch(`${FIREBASE_DB_URL}/uno_rooms/${cleanCode}.json`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sanitizeForFirebase(created)),
+      }).catch(() => {})
+    }
+    return { room: created }
+  }
+
+  const existingPlayers = existing.players ?? {}
+  const alreadyJoined = Boolean(existingPlayers[myPlayerId])
+  const playerCount = Object.keys(existingPlayers).length
+
+  if (!alreadyJoined && playerCount >= 4) {
+    return {
+      room: existing,
+      error: "Room penuh (maksimal 4 pemain).",
+    }
+  }
+
+  const entry: FirebaseUnoLobbyPlayer = {
+    id: myPlayerId,
+    name: cleanName,
+    joinedAt: existingPlayers[myPlayerId]?.joinedAt ?? Date.now(),
+  }
+
+  const playerPath = `uno_rooms/${cleanCode}/players/${myPlayerId}`
+  try {
+    await set(ref(rtdb, playerPath), sanitizeForFirebase(entry))
+  } catch {
+    await fetch(`${FIREBASE_DB_URL}/${playerPath}.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(sanitizeForFirebase(entry)),
+    }).catch(() => {})
+  }
+
+  return {
+    room: {
+      ...existing,
+      players: {
+        ...existingPlayers,
+        [myPlayerId]: entry,
+      },
+    },
+  }
+}
+
+export async function updateFirebaseUnoRoom(
+  roomCode: string,
+  patch: Partial<FirebaseUnoRoom>,
+): Promise<void> {
+  const cleanCode = roomCode.trim().toLowerCase()
+  if (!cleanCode) return
+
+  const payload = sanitizeForFirebase({
+    ...patch,
+    updatedAt: Date.now(),
+  })
+
+  try {
+    await update(ref(rtdb, `uno_rooms/${cleanCode}`), payload)
+    return
+  } catch {
+    // fallback to REST PATCH
+  }
+
+  try {
+    await fetch(`${FIREBASE_DB_URL}/uno_rooms/${cleanCode}.json`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+  } catch {
+    // ignore
+  }
+}
+
+export function subscribeFirebaseUnoRoom(
+  roomCode: string,
+  onUpdate: (room: FirebaseUnoRoom) => void,
+): () => void {
+  const cleanCode = roomCode.trim().toLowerCase()
+  const roomRef = ref(rtdb, `uno_rooms/${cleanCode}`)
+  const unsub = onValue(roomRef, (snapshot) => {
+    const val = snapshot.val() as FirebaseUnoRoom | null
     if (val) onUpdate(val)
   })
   return () => unsub()

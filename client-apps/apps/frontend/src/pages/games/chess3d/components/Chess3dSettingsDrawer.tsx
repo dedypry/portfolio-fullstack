@@ -1,7 +1,10 @@
 import { For, Show } from "solid-js"
 import { Link } from "@repo/libs"
 import type { Language } from "@repo/libs/api"
-import type { FirebasePlayer } from "../../../../lib/firebaseService.ts"
+import {
+  generateOnlineRoomCode,
+  type FirebasePlayer,
+} from "../../../../lib/firebaseService.ts"
 import type { BoardTheme3d, CameraPreset3d } from "./Chess3dBoard.tsx"
 
 export type Chess3dGameMode = "ai" | "local" | "online"
@@ -255,27 +258,62 @@ export function Chess3dSettingsDrawer(props: Chess3dSettingsDrawerProps) {
                   </div>
                 </div>
 
-                <div>
-                  <label class="mb-1 block text-[11px] font-medium text-slate-400">
-                    {props.locale === "id" ? "Kode Room:" : "Room Code:"}
-                  </label>
-                  <div class="flex items-center gap-2">
-                    <input
-                      type="text"
-                      placeholder="misal: catur3d"
-                      value={props.inputRoom}
-                      onInput={(e) => props.onInputRoom(e.currentTarget.value)}
-                      class="flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-white focus:border-accent focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => props.onJoinOnlineRoom(props.inputRoom)}
-                      class="cursor-pointer rounded-xl bg-accent px-4 py-2 text-xs font-bold text-ink-950 transition hover:opacity-95"
-                    >
-                      {props.locale === "id" ? "Masuk" : "Join"}
-                    </button>
-                  </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const code = generateOnlineRoomCode()
+                    props.onInputRoom(code)
+                    props.onJoinOnlineRoom(code)
+                  }}
+                  class="w-full cursor-pointer rounded-xl bg-linear-to-r from-violet-400 via-cyan-400 to-emerald-400 py-2.5 text-xs font-extrabold text-slate-950 shadow-lg transition hover:opacity-95"
+                >
+                  ✨{" "}
+                  {props.locale === "id"
+                    ? "Buat Room Baru"
+                    : "Create New Room"}
+                </button>
+
+                <div class="flex items-center gap-2 text-[10px] text-white/40">
+                  <div class="h-px flex-1 bg-white/10" />
+                  <span>
+                    {props.locale === "id"
+                      ? "atau gabung kode room"
+                      : "or join room code"}
+                  </span>
+                  <div class="h-px flex-1 bg-white/10" />
                 </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (props.inputRoom.trim()) {
+                      props.onJoinOnlineRoom(props.inputRoom)
+                    }
+                  }}
+                  class="flex items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    maxlength={16}
+                    placeholder={
+                      props.locale === "id"
+                        ? "Kode room (misal: CH3SS)"
+                        : "Room code (e.g. CH3SS)"
+                    }
+                    value={props.inputRoom}
+                    onInput={(e) =>
+                      props.onInputRoom(e.currentTarget.value.toUpperCase())
+                    }
+                    class="flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 font-mono text-xs font-bold tracking-wider text-white uppercase focus:border-accent focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!props.inputRoom.trim()}
+                    class="cursor-pointer rounded-xl bg-accent px-4 py-2 text-xs font-bold text-ink-950 transition hover:opacity-95 disabled:opacity-40"
+                  >
+                    {props.locale === "id" ? "Gabung" : "Join"}
+                  </button>
+                </form>
 
                 <Show when={props.onlineError}>
                   {(err) => (

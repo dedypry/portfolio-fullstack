@@ -35,12 +35,12 @@ export function GamesIndexPage(props: GamesIndexPageProps) {
       category: locale() === "id" ? "Strategi & AI" : "Strategy & AI",
       description:
         locale() === "id"
-          ? "Permainan catur interaktif lengkap dengan mode Tanding vs AI (Stockfish Engine), Pass & Play (2 Pemain LOKAL), dan Online Multiplayer Real-time menggunakan Firebase Realtime Database."
-          : "Interactive chess game featuring Singleplayer vs AI (Stockfish), Pass & Play (Local 2P), and Real-time Online Multiplayer powered by Firebase Realtime Database.",
+          ? "Permainan catur interaktif lengkap dengan mode Tanding vs AI (Stockfish Engine), Pass & Play (2 Pemain LOKAL), dan Online Multiplayer Real-time."
+          : "Interactive chess game featuring Singleplayer vs AI (Stockfish), Pass & Play (Local 2P), and Real-time Online Multiplayer.",
       tags: [
         "Singleplayer vs AI",
         "Pass & Play 2P",
-        "Firebase Realtime",
+        "Online Multiplayer",
         "Chess Clock",
         "Evaluation Bar",
       ],
@@ -62,7 +62,7 @@ export function GamesIndexPage(props: GamesIndexPageProps) {
         "Babylon.js 3D",
         "360° Orbit Camera",
         "VS AI",
-        "Firebase Realtime",
+        "Online Multiplayer",
         "3D Themes",
       ],
       icon: "👑",
@@ -83,6 +83,28 @@ export function GamesIndexPage(props: GamesIndexPageProps) {
       tags: ["3D Babylon.js", "Logic Puzzle", "Hint Assist"],
       icon: "🧩",
       accent: "from-sky-500/20 via-indigo-500/10 to-transparent",
+      disabled: false,
+    },
+    {
+      id: "uno",
+      title: locale() === "id" ? "UNO Card Arena" : "UNO Card Arena",
+      slug: "uno",
+      href: "/games/uno",
+      badge: "NEW",
+      category: locale() === "id" ? "Kartu & Multiplayer" : "Cards & Multiplayer",
+      description:
+        locale() === "id"
+          ? "Permainan kartu UNO 2–4 pemain mode fullscreen imersif: Solo VS AI Bot (Easy–Hard), Online Multiplayer Real-time, aturan stacking +2/+4, dan Live Chat."
+          : "Immersive fullscreen 2–4 player UNO card game featuring Solo VS AI Bots (Easy–Hard), Real-time Online Multiplayer, +2/+4 stacking, and Live Chat.",
+      tags: [
+        "2–4 Players",
+        "VS AI Bot",
+        "Online Multiplayer",
+        "+2/+4 Stacking",
+        "Live Chat",
+      ],
+      icon: "🃏",
+      accent: "from-rose-500/25 via-amber-500/12 to-transparent",
       disabled: false,
     },
     {

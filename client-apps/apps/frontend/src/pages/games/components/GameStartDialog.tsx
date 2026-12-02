@@ -13,7 +13,7 @@ import {
 } from "@repo/ui"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
 
-export type GameThemeId = "chess" | "chess3d" | "quiz" | "sudoku"
+export type GameThemeId = "chess" | "chess3d" | "quiz" | "sudoku" | "uno"
 
 export interface GameStartDialogProps {
   open: boolean
@@ -128,6 +128,16 @@ const GAME_THEME_STYLES: Record<GameThemeId, ThemeStyle> = {
     badgeClass: "border-sky-400/40 bg-sky-400/15 text-sky-300",
     buttonClass:
       "bg-linear-to-r from-sky-400 to-indigo-400 text-slate-950 font-bold hover:opacity-95",
+  },
+  uno: {
+    icon: "🃏",
+    badge: "UNO CARD ARENA",
+    border: "border-rose-400/40",
+    glow: "from-rose-500/25 via-amber-500/12 to-transparent",
+    iconBox: "border-rose-400/40 bg-rose-500/15 text-rose-300",
+    badgeClass: "border-amber-400/40 bg-amber-400/15 text-amber-300",
+    buttonClass:
+      "bg-linear-to-r from-rose-500 via-amber-400 to-sky-500 text-slate-950 font-bold hover:opacity-95",
   },
 }
 

@@ -901,3 +901,77 @@ html.theme-light::-webkit-scrollbar-thumb {
     border-radius: 999px;
   }
 }
+
+/* UNO Game Animations */
+@keyframes uno-card-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(1.16) rotate(-10deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(2px) scale(0.98) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes uno-spin-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes uno-spin-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.uno-card-drop {
+  animation: uno-card-drop 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.uno-spin-cw {
+  animation: uno-spin-cw 14s linear infinite;
+}
+
+.uno-spin-ccw {
+  animation: uno-spin-ccw 14s linear infinite;
+}
+
+@keyframes uno-card-throw {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.06) rotate(0deg);
+  }
+  45% {
+    opacity: 1;
+    transform: translate3d(
+        calc(var(--throw-dx, 0px) * 0.55),
+        calc(var(--throw-dy, -160px) * 0.55 - 38px),
+        0
+      )
+      scale(1.16)
+      rotate(calc(var(--throw-rot, 8deg) * 1.4));
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(var(--throw-dx, 0px), var(--throw-dy, -160px), 0)
+      scale(1)
+      rotate(var(--throw-rot, 4deg));
+  }
+}
+
+.uno-card-throw {
+  animation: uno-card-throw 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform;
+}

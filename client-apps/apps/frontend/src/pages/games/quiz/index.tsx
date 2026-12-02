@@ -13,6 +13,7 @@ import {
 } from "../components/GameStartDialog.tsx"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
 import {
+  generateOnlineRoomCode,
   getOrCreateFirebasePlayerId,
   joinOrCreateFirebaseQuizRoom,
   loadFirebaseGameSession,
@@ -659,7 +660,7 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
                 >
                   <span class="text-2xl mb-1">🌐</span>
                   <span class="text-xs font-bold">Online Duel</span>
-                  <span class="text-[10px] text-white/50 mt-1">Firebase Realtime</span>
+                  <span class="text-[10px] text-white/50 mt-1">Realtime Multiplayer</span>
                 </button>
               </div>
             </div>
@@ -700,31 +701,72 @@ export function GamesQuizPage(props: GamesQuizPageProps) {
             {/* Online Room Section */}
             <Show when={mode() === "multiplayer"}>
               <div class="mt-6 pt-5 border-t border-white/10 space-y-3">
-                <div class="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label class="text-[11px] font-medium text-slate-400 block mb-1">
-                      {locale() === "id" ? "Nama Anda:" : "Your Name:"}
-                    </label>
-                    <input
-                      type="text"
-                      value={playerNameInput()}
-                      onInput={(e) => setPlayerNameInput(e.currentTarget.value)}
-                      class="w-full rounded-xl border border-white/10 bg-white/4 px-3 py-2 text-xs text-white focus:border-accent focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label class="text-[11px] font-medium text-slate-400 block mb-1">
-                      {locale() === "id" ? "Kode Room Duel:" : "Duel Room Code:"}
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="misal: quiz123"
-                      value={inputRoom()}
-                      onInput={(e) => setInputRoom(e.currentTarget.value)}
-                      class="w-full rounded-xl border border-white/10 bg-white/4 px-3 py-2 text-xs text-white focus:border-accent focus:outline-none"
-                    />
-                  </div>
+                <div>
+                  <label class="text-[11px] font-medium text-slate-400 block mb-1">
+                    {locale() === "id" ? "Nama Anda:" : "Your Name:"}
+                  </label>
+                  <input
+                    type="text"
+                    value={playerNameInput()}
+                    onInput={(e) => setPlayerNameInput(e.currentTarget.value)}
+                    class="w-full rounded-xl border border-white/10 bg-white/4 px-3 py-2 text-xs text-white focus:border-accent focus:outline-none"
+                  />
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const code = generateOnlineRoomCode()
+                    setInputRoom(code)
+                    void joinQuizRoom(code)
+                  }}
+                  class="w-full cursor-pointer rounded-xl bg-linear-to-r from-cyan-400 via-teal-400 to-emerald-400 py-2.5 text-xs font-extrabold text-slate-950 shadow-lg transition hover:opacity-95"
+                >
+                  ✨{" "}
+                  {locale() === "id" ? "Buat Room Baru" : "Create New Room"}
+                </button>
+
+                <div class="flex items-center gap-2 text-[10px] text-white/40">
+                  <div class="h-px flex-1 bg-white/10" />
+                  <span>
+                    {locale() === "id"
+                      ? "atau gabung kode room"
+                      : "or join room code"}
+                  </span>
+                  <div class="h-px flex-1 bg-white/10" />
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (inputRoom().trim()) {
+                      void joinQuizRoom(inputRoom())
+                    }
+                  }}
+                  class="flex items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    maxlength={16}
+                    placeholder={
+                      locale() === "id"
+                        ? "Kode room (misal: QUIZ9)"
+                        : "Room code (e.g. QUIZ9)"
+                    }
+                    value={inputRoom()}
+                    onInput={(e) =>
+                      setInputRoom(e.currentTarget.value.toUpperCase())
+                    }
+                    class="flex-1 rounded-xl border border-white/10 bg-white/4 px-3 py-2 font-mono text-xs font-bold tracking-wider text-white uppercase focus:border-accent focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!inputRoom().trim()}
+                    class="cursor-pointer rounded-xl bg-accent px-4 py-2 text-xs font-bold text-ink-950 transition hover:opacity-95 disabled:opacity-40"
+                  >
+                    {locale() === "id" ? "Gabung" : "Join"}
+                  </button>
+                </form>
               </div>
             </Show>
 

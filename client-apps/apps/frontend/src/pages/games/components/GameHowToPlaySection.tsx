@@ -425,6 +425,104 @@ const GAME_GUIDES: Record<GameThemeId, GameGuideConfig> = {
       },
     ],
   },
+  uno: {
+    badge: "UNO GUIDE",
+    icon: "🃏",
+    borderAccent: "border-rose-400/25",
+    badgeClass: "border-rose-400/35 bg-rose-500/15 text-rose-300",
+    stepBadgeClass: "border-amber-400/35 bg-amber-400/15 text-amber-300",
+    glowClass: "from-rose-500/12 via-transparent to-transparent",
+    title: {
+      id: "Tata Cara Bermain UNO Card Arena",
+      en: "How to Play UNO Card Arena",
+    },
+    objective: {
+      id: "Jadilah pemain pertama yang menghabiskan seluruh kartu di tangan dengan mencocokkan warna atau angka/simbol di meja.",
+      en: "Be the first player to play all cards from your hand by matching the color or number/symbol on the discard pile.",
+    },
+    steps: [
+      {
+        step: "01",
+        icon: "🎴",
+        title: {
+          id: "Cocokkan Warna atau Simbol",
+          en: "Match Color or Symbol",
+        },
+        desc: {
+          id: "Kartu yang bisa dimainkan otomatis menyala dan terangkat. Klik kartu untuk menurunkannya ke meja.",
+          en: "Playable cards automatically glow and lift. Click a valid card to play it onto the discard pile.",
+        },
+      },
+      {
+        step: "02",
+        icon: "⚡",
+        title: {
+          id: "Gunakan Kartu Aksi & Wild",
+          en: "Use Action & Wild Cards",
+        },
+        desc: {
+          id: "Manfaatkan Skip, Reverse, +2, Wild, dan Wild +4 untuk mengganti warna atau menahan lawan.",
+          en: "Play Skip, Reverse, +2, Wild, and Wild +4 to shift the active color or disrupt opponents.",
+        },
+      },
+      {
+        step: "03",
+        icon: "🔥",
+        title: {
+          id: "Teriak UNO & Tangkap Lawan",
+          en: "Shout UNO & Catch Opponents",
+        },
+        desc: {
+          id: "Saat tersisa 1–2 kartu, tekan tombol UNO! Jika lawan lupa tekan UNO saat sisa 1 kartu, klik Tangkap UNO (+2).",
+          en: "When down to 1–2 cards, press UNO! If an opponent forgets with 1 card left, click Catch UNO (+2).",
+        },
+      },
+      {
+        step: "04",
+        icon: "🌐",
+        title: {
+          id: "Solo VS Bot atau Online Room",
+          en: "Solo VS Bots or Online Room",
+        },
+        desc: {
+          id: "Main sendiri melawan 1–3 Bot (Easy–Hard) atau buat Room Online real-time untuk 2–4 pemain.",
+          en: "Play solo against 1–3 AI Bots (Easy–Hard) or host a real-time Online Room for 2–4 players.",
+        },
+      },
+    ],
+    rules: {
+      id: [
+        "Setiap pemain dibagikan 7 kartu awal dari deck 108 kartu UNO standar.",
+        "Jika tidak ada kartu cocok, klik Draw Pile untuk menarik 1 kartu.",
+        "Aturan stacking +2 / +4 dapat diaktifkan atau dimatikan lewat menu Pengaturan.",
+        "Pemenang ronde mendapat poin dari total sisa kartu di tangan semua lawan.",
+      ],
+      en: [
+        "Each player is dealt 7 starting cards from a standard 108-card UNO deck.",
+        "If no card matches, click the Draw Pile to draw 1 card.",
+        "+2 / +4 stacking rules can be toggled anytime in Settings.",
+        "The round winner scores points equal to all remaining cards in opponents' hands.",
+      ],
+    },
+    controls: [
+      {
+        action: { id: "Mainkan Kartu", en: "Play Card" },
+        shortcut: { id: "Klik Kartu Menyala", en: "Click Glowing Card" },
+      },
+      {
+        action: { id: "Ambil Kartu", en: "Draw Card" },
+        shortcut: { id: "Klik Draw Pile", en: "Click Draw Pile" },
+      },
+      {
+        action: { id: "Buka Live Chat", en: "Toggle Live Chat" },
+        shortcut: { id: "Tombol 💬 Chat", en: "💬 Chat Button" },
+      },
+      {
+        action: { id: "Tutup Panel / Modal", en: "Close Panel / Modal" },
+        shortcut: { id: "Tombol Esc", en: "Esc Key" },
+      },
+    ],
+  },
 }
 
 export function GameHowToPlaySection(props: GameHowToPlaySectionProps) {

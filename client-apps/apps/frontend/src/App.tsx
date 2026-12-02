@@ -33,6 +33,7 @@ import { HomePage } from "./pages/home/index.tsx"
 
 const GamesChess3dPage = lazy(() => import("./pages/games/chess3d/index.tsx"))
 const GamesSudokuPage = lazy(() => import("./pages/games/sodoku/index.tsx"))
+const GamesUnoPage = lazy(() => import("./pages/games/uno/index.tsx"))
 
 function FrontendRoutes() {
   const router = useRouter()
@@ -146,9 +147,18 @@ function FrontendRoutes() {
     )
   })
 
+  const isUnoGame = createMemo(() => {
+    const p = pathname()
+    return (
+      p === "/games/uno" ||
+      p === "/en/games/uno" ||
+      p === "/id/games/uno"
+    )
+  })
+
   return (
     <>
-      <Show when={!isChess3dGame()}>
+      <Show when={!isChess3dGame() && !isUnoGame()}>
         <ScrollProgress />
         <BackToTopFab />
       </Show>
@@ -239,6 +249,20 @@ function FrontendRoutes() {
             }
           >
             <GamesSudokuPage
+              portfolio={portfolio()}
+              onOpenCommand={() => setCommandOpen(true)}
+            />
+          </Loading>
+        </Match>
+        <Match when={isUnoGame()}>
+          <Loading
+            fallback={
+              <main class="container-x flex min-h-screen items-center justify-center font-mono text-sm text-white/60">
+                Loading UNO Arena...
+              </main>
+            }
+          >
+            <GamesUnoPage
               portfolio={portfolio()}
               onOpenCommand={() => setCommandOpen(true)}
             />

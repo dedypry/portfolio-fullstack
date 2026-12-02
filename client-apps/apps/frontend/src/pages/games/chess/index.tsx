@@ -14,6 +14,7 @@ import {
 } from "../components/GameStartDialog.tsx"
 import { useFrontendI18n } from "../../../i18n/context.tsx"
 import {
+  generateOnlineRoomCode,
   getOrCreateFirebasePlayerId,
   loadFirebaseGameSession,
   registerFirebaseChessPlayer,
@@ -1302,27 +1303,60 @@ export function GamesChessPage(props: GamesChessPageProps) {
                     </div>
                   </div>
 
-                  <div>
-                    <label class="text-[11px] font-medium text-slate-400 block mb-1">
-                      {locale() === "id" ? "Kode Room:" : "Room Code:"}
-                    </label>
-                    <div class="flex items-center gap-2">
-                      <input
-                        type="text"
-                        placeholder="misal: catur123"
-                        value={inputRoom()}
-                        onInput={(e) => setInputRoom(e.currentTarget.value)}
-                        class="flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-white focus:border-accent focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => joinOnlineRoom(inputRoom())}
-                        class="rounded-xl bg-accent px-4 py-2 text-xs font-bold text-ink-950 hover:opacity-95"
-                      >
-                        {locale() === "id" ? "Masuk Room" : "Join Room"}
-                      </button>
-                    </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const code = generateOnlineRoomCode()
+                      setInputRoom(code)
+                      void joinOnlineRoom(code)
+                    }}
+                    class="w-full cursor-pointer rounded-xl bg-linear-to-r from-amber-400 via-orange-400 to-rose-400 py-2.5 text-xs font-extrabold text-slate-950 shadow-lg transition hover:opacity-95"
+                  >
+                    ✨{" "}
+                    {locale() === "id" ? "Buat Room Baru" : "Create New Room"}
+                  </button>
+
+                  <div class="flex items-center gap-2 text-[10px] text-white/40">
+                    <div class="h-px flex-1 bg-white/10" />
+                    <span>
+                      {locale() === "id"
+                        ? "atau gabung kode room"
+                        : "or join room code"}
+                    </span>
+                    <div class="h-px flex-1 bg-white/10" />
                   </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      if (inputRoom().trim()) {
+                        void joinOnlineRoom(inputRoom())
+                      }
+                    }}
+                    class="flex items-center gap-2"
+                  >
+                    <input
+                      type="text"
+                      maxlength={16}
+                      placeholder={
+                        locale() === "id"
+                          ? "Kode room (misal: CHESS)"
+                          : "Room code (e.g. CHESS)"
+                      }
+                      value={inputRoom()}
+                      onInput={(e) =>
+                        setInputRoom(e.currentTarget.value.toUpperCase())
+                      }
+                      class="flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 font-mono text-xs font-bold tracking-wider text-white uppercase focus:border-accent focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!inputRoom().trim()}
+                      class="cursor-pointer rounded-xl bg-accent px-4 py-2 text-xs font-bold text-ink-950 hover:opacity-95 disabled:opacity-40"
+                    >
+                      {locale() === "id" ? "Gabung" : "Join"}
+                    </button>
+                  </form>
 
                   <Show when={onlineError()}>
                     {(err) => (
