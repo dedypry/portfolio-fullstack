@@ -845,18 +845,20 @@ export function Chess3dBoard(props: Chess3dBoardProps) {
       scene.render()
     })
 
-    const onResize = () => {
+    const handleResize = () => {
+      if (canvasEl.clientWidth === 0 || canvasEl.clientHeight === 0) return
       engine.resize()
+      scene.render()
     }
-    window.addEventListener("resize", onResize)
+    window.addEventListener("resize", handleResize)
 
     const resizeObserver = new ResizeObserver(() => {
-      engine.resize()
+      handleResize()
     })
     resizeObserver.observe(canvasEl)
 
     return () => {
-      window.removeEventListener("resize", onResize)
+      window.removeEventListener("resize", handleResize)
       resizeObserver.disconnect()
       scene.dispose()
       engine.dispose()

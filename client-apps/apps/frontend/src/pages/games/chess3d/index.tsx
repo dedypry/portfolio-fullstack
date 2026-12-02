@@ -10,6 +10,7 @@ import {
   type CameraPreset3d,
 } from "./components/Chess3dBoard.tsx"
 import { Chess3dHistoryDrawer } from "./components/Chess3dHistoryDrawer.tsx"
+import { Chess3dLiveChatPanel } from "./components/Chess3dLiveChatPanel.tsx"
 import { Chess3dSettingsDrawer } from "./components/Chess3dSettingsDrawer.tsx"
 import { FreeChessGame } from "./freeChessEngine.ts"
 import {
@@ -39,7 +40,6 @@ interface Chess3dSavedSession {
   cameraPreset?: CameraPreset3d
   roomCode?: string
 }
-import { GameCommentsSection } from "../components/GameCommentsSection.tsx"
 import { GameHowToPlaySection } from "../components/GameHowToPlaySection.tsx"
 import {
   GameStartDialog,
@@ -294,8 +294,10 @@ export function GamesChess3dPage(_props: GamesChess3dPageProps) {
   const [resetCameraTrigger, setResetCameraTrigger] = createSignal(0)
   const [isFullscreen, setIsFullscreen] = createSignal(false)
   const [activePanel, setActivePanel] = createSignal<
-    "none" | "settings" | "history" | "guide" | "comments"
+    "none" | "settings" | "history" | "guide"
   >("none")
+  const [chatOpen, setChatOpen] = createSignal(false)
+  const [unreadChatCount, setUnreadChatCount] = createSignal(0)
   let arenaContainerRef!: HTMLDivElement
 
   const toggleFullscreen = async () => {
@@ -1137,6 +1139,10 @@ export function GamesChess3dPage(_props: GamesChess3dPageProps) {
           setActivePanel("none")
           return
         }
+        if (chatOpen()) {
+          setChatOpen(false)
+          return
+        }
         if (isFullscreen() && !document.fullscreenElement) {
           setIsFullscreen(false)
         }
@@ -1178,6 +1184,20 @@ export function GamesChess3dPage(_props: GamesChess3dPageProps) {
   const isBottomPlayerTurn = () =>
     cameraOrientation() === "w" ? activeTurn() === "w" : activeTurn() === "b"
 
+  const chatChannelPath = createMemo(() =>
+    mode() === "online" && roomCode()
+      ? `chess3d_rooms/${roomCode()}/chat`
+      : "game_chat/chess3d_global",
+  )
+
+  const chatChannelLabel = createMemo(() =>
+    mode() === "online" && roomCode()
+      ? `Room ${roomCode()}`
+      : locale() === "id"
+        ? "Lobby Catur 3D"
+        : "3D Chess Lobby",
+  )
+
   return (
     <div
       ref={(el) => {
@@ -1187,7 +1207,7 @@ export function GamesChess3dPage(_props: GamesChess3dPageProps) {
         background:
           "radial-gradient(ellipse at 50% 52%, #58585e 0%, #323237 54%, #141417 100%)",
       }}
-      class="fixed inset-0 h-dvh w-screen overflow-hidden select-none text-slate-100"
+      class="fixed inset-0 flex h-dvh w-screen overflow-hidden select-none text-slate-100"
     >
       <MetaSEO
         title={
@@ -1198,27 +1218,29 @@ export function GamesChess3dPage(_props: GamesChess3dPageProps) {
         description="Main catur 3D interaktif berbasis Babylon.js WebGL — Kamera orbit 360°, bayangan real-time, tanding lawan AI, 2P lokal, atau online multiplayer Firebase Realtime Database."
       />
 
-      {/* Full-Viewport 3D Babylon.js Canvas */}
-      <div class="absolute inset-0 h-full w-full">
-        <Chess3dBoard
-          fen={fen()}
-          selectedSquare={selectedSquare()}
-          possibleMoves={possibleMoves()}
-          lastMove={lastMove()}
-          checkedKingSquare={checkedKingSquare()}
-          cameraOrientation={cameraOrientation()}
-          cameraPreset={cameraPreset()}
-          theme={theme3d()}
-          resetCameraTrigger={resetCameraTrigger()}
-          onSquareClick={handleSquareClick}
-        />
-      </div>
+      {/* Left Split Pane: Unblurred 3D Chess Arena + Floating HUD */}
+      <div class="relative h-full min-w-0 flex-1 overflow-hidden">
+        {/* Full-Viewport 3D Babylon.js Canvas */}
+        <div class="absolute inset-0 h-full w-full">
+          <Chess3dBoard
+            fen={fen()}
+            selectedSquare={selectedSquare()}
+            possibleMoves={possibleMoves()}
+            lastMove={lastMove()}
+            checkedKingSquare={checkedKingSquare()}
+            cameraOrientation={cameraOrientation()}
+            cameraPreset={cameraPreset()}
+            theme={theme3d()}
+            resetCameraTrigger={resetCameraTrigger()}
+            onSquareClick={handleSquareClick}
+          />
+        </div>
 
-      {/* Victory Fireworks */}
-      <FireworksCanvas active={showFireworks()} />
+        {/* Victory Fireworks */}
+        <FireworksCanvas active={showFireworks()} />
 
-      {/* Floating In-Game HUD Overlay */}
-      <div class="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-3 sm:p-4">
+        {/* Floating In-Game HUD Overlay */}
+        <div class="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-3 sm:p-4">
         {/* Top Row: Exit + Opponent Pill | Center Status | In-Game Menu Icons */}
         <div class="flex items-start justify-between gap-2">
           {/* Top-Left: Back to Arcade + Opponent Capsule */}
@@ -1352,18 +1374,22 @@ export function GamesChess3dPage(_props: GamesChess3dPageProps) {
 
             <button
               type="button"
-              onClick={() =>
-                setActivePanel((p) => (p === "comments" ? "none" : "comments"))
-              }
-              title={locale() === "id" ? "Komentar Pemain" : "Player Comments"}
+              onClick={() => setChatOpen((v) => !v)}
+              title="Live Chat"
               class={[
-                "grid h-10 w-10 cursor-pointer place-items-center rounded-2xl border text-sm shadow-xl backdrop-blur-md transition",
-                activePanel() === "comments"
+                "relative flex h-10 cursor-pointer items-center gap-1.5 rounded-2xl border px-2.5 text-xs font-semibold shadow-xl backdrop-blur-md transition sm:px-3",
+                chatOpen()
                   ? "border-cyan-400 bg-cyan-500/25 text-cyan-200"
                   : "border-white/15 bg-slate-950/70 text-white/85 hover:bg-slate-800/90 hover:text-white",
               ]}
             >
-              💬
+              <span>💬</span>
+              <span class="hidden lg:inline">Chat</span>
+              <Show when={unreadChatCount() > 0 && !chatOpen()}>
+                <span class="absolute -top-1 -right-1 grid min-w-[18px] h-[18px] place-items-center rounded-full bg-rose-500 px-1 font-mono text-[10px] font-bold text-white shadow-md">
+                  {unreadChatCount() > 9 ? "9+" : unreadChatCount()}
+                </span>
+              </Show>
             </button>
 
             <button
@@ -1556,6 +1582,19 @@ export function GamesChess3dPage(_props: GamesChess3dPageProps) {
           </div>
         </div>
       </div>
+      </div>
+
+      {/* Right Split Pane: Animated macOS Genie Live Chat (no blur, game stays playable on left) */}
+      <Chess3dLiveChatPanel
+        open={chatOpen()}
+        onClose={() => setChatOpen(false)}
+        locale={locale()}
+        channelPath={chatChannelPath()}
+        channelLabel={chatChannelLabel()}
+        myPlayerId={myPlayerId()}
+        myPlayerName={playerName() || playerNameInput() || "Player"}
+        onUnreadCountChange={setUnreadChatCount}
+      />
 
       {/* In-Game Settings Drawer */}
       <Chess3dSettingsDrawer
@@ -1650,37 +1689,6 @@ export function GamesChess3dPage(_props: GamesChess3dPageProps) {
               <GameHowToPlaySection gameId="chess3d" />
             </div>
           </div>
-        </div>
-      </Show>
-
-      {/* In-Game Comments Drawer */}
-      <Show when={activePanel() === "comments"}>
-        <div
-          role="dialog"
-          aria-modal="true"
-          class="fixed inset-0 z-50 flex justify-end bg-slate-950/65 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setActivePanel("none")
-          }}
-        >
-          <aside class="flex h-full w-full max-w-lg flex-col border-l border-white/15 bg-slate-950/95 shadow-2xl backdrop-blur-xl">
-            <div class="flex items-center justify-between border-b border-white/10 px-5 py-4">
-              <span class="font-display text-base font-bold text-white">
-                💬 {locale() === "id" ? "Komentar Pemain" : "Player Comments"}
-              </span>
-              <button
-                type="button"
-                onClick={() => setActivePanel("none")}
-                class="grid h-8 w-8 cursor-pointer place-items-center rounded-xl border border-white/10 bg-white/5 text-xs text-white/75 transition hover:bg-white/15 hover:text-white"
-                aria-label="Close comments"
-              >
-                ✕
-              </button>
-            </div>
-            <div class="flex-1 overflow-y-auto p-4 [&>section]:mt-0">
-              <GameCommentsSection gameSlug="chess3d" />
-            </div>
-          </aside>
         </div>
       </Show>
 
