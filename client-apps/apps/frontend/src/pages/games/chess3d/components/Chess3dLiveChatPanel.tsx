@@ -18,6 +18,14 @@ interface RawLiveChatMessage {
   createdAt?: number
 }
 
+interface LiveChatGroup {
+  id: string
+  senderId: string
+  senderName: string
+  timeLabel: string
+  messages: LiveChatMessage[]
+}
+
 export interface Chess3dLiveChatPanelProps {
   open: boolean
   onClose: () => void
@@ -186,6 +194,31 @@ export function Chess3dLiveChatPanel(props: Chess3dLiveChatPanelProps) {
 
   const isVisible = createMemo(() => animPhase() !== "hidden")
 
+  const groupedMessages = createMemo<LiveChatGroup[]>(() => {
+    const groups: LiveChatGroup[] = []
+    for (const msg of messages()) {
+      const timeLabel = formatChatTime(msg.createdAt)
+      const lastGroup = groups[groups.length - 1]
+      const sameSender =
+        Boolean(lastGroup) &&
+        (lastGroup.senderId && msg.senderId
+          ? lastGroup.senderId === msg.senderId
+          : lastGroup.senderName === msg.senderName)
+      if (lastGroup && sameSender && lastGroup.timeLabel === timeLabel) {
+        lastGroup.messages.push(msg)
+      } else {
+        groups.push({
+          id: msg.id,
+          senderId: msg.senderId,
+          senderName: msg.senderName,
+          timeLabel,
+          messages: [msg],
+        })
+      }
+    }
+    return groups
+  })
+
   return (
     <div
       class={[
@@ -244,7 +277,7 @@ export function Chess3dLiveChatPanel(props: Chess3dLiveChatPanelProps) {
             ref={(el) => {
               listContainerRef = el
             }}
-            class="flex-1 space-y-3 overflow-y-auto px-4 py-4"
+            class="chat-scrollbar flex-1 space-y-3 overflow-y-auto px-4 py-4"
           >
             <Show
               when={messages().length > 0}
@@ -266,10 +299,10 @@ export function Chess3dLiveChatPanel(props: Chess3dLiveChatPanelProps) {
                 </div>
               }
             >
-              <For each={messages()}>
-                {(msg) => {
+              <For each={groupedMessages()}>
+                {(group) => {
                   const isMine = () =>
-                    Boolean(props.myPlayerId) && msg.senderId === props.myPlayerId
+                    Boolean(props.myPlayerId) && group.senderId === props.myPlayerId
 
                   return (
                     <div
@@ -289,22 +322,39 @@ export function Chess3dLiveChatPanel(props: Chess3dLiveChatPanelProps) {
                             ? props.locale === "id"
                               ? "Anda"
                               : "You"
-                            : msg.senderName}
+                            : group.senderName}
                         </span>
                         <span class="font-mono text-[9px] text-white/40">
-                          {formatChatTime(msg.createdAt)}
+                          {group.timeLabel}
                         </span>
                       </div>
 
                       <div
                         class={[
-                          "max-w-[85%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed break-words shadow-md",
-                          isMine()
-                            ? "rounded-tr-sm bg-linear-to-br from-violet-500/90 to-cyan-500/85 font-medium text-white"
-                            : "rounded-tl-sm border border-white/10 bg-white/[0.07] text-slate-100",
+                          "flex max-w-[85%] flex-col gap-1",
+                          isMine() ? "items-end" : "items-start",
                         ]}
                       >
-                        {msg.body}
+                        <For each={group.messages}>
+                          {(msg, idx) => (
+                            <div
+                              class={[
+                                "rounded-2xl px-3.5 py-2 text-xs leading-relaxed break-words shadow-md",
+                                isMine()
+                                  ? [
+                                      "bg-linear-to-br from-violet-500/90 to-cyan-500/85 font-medium text-white",
+                                      idx() === 0 ? "rounded-tr-sm" : "",
+                                    ]
+                                  : [
+                                      "border border-white/10 bg-white/[0.07] text-slate-100",
+                                      idx() === 0 ? "rounded-tl-sm" : "",
+                                    ],
+                              ]}
+                            >
+                              {msg.body}
+                            </div>
+                          )}
+                        </For>
                       </div>
                     </div>
                   )
@@ -314,7 +364,7 @@ export function Chess3dLiveChatPanel(props: Chess3dLiveChatPanelProps) {
           </div>
 
           {/* Quick Reactions */}
-          <div class="flex items-center gap-1.5 overflow-x-auto border-t border-white/8 bg-white/[0.02] px-3 py-2">
+          <div class="chat-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-white/8 bg-white/[0.02] px-3 py-2">
             <For each={QUICK_REACTIONS}>
               {(emoji) => (
                 <button
