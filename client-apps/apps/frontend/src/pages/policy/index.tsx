@@ -48,28 +48,67 @@ export function PrivacyPolicyPage(props: PolicyPageProps) {
             </p>
           </section>
 
+          {/* Section 2: Data Collection */}
           <section class="space-y-4 text-sm leading-relaxed text-slate-300">
-            <h2 class="text-xl font-bold text-white">2. Informasi yang Kami Kumpulkan (Data Collection)</h2>
-            <p>Kami mengumpulkan data untuk memberikan layanan yang aman, responsif, dan fungsional kepada pengguna:</p>
+            <h2 class="text-xl font-bold text-white">2. Informasi & Data Google Pengguna yang Diakses (Google User Data Access)</h2>
+            <p>
+              Aplikasi kami (<strong>Clip Hunter / dedypry.site</strong>) mengakses data pengguna Google secara terbatas berdasarkan izin (scopes) yang diberikan oleh pengguna:
+            </p>
             <ul class="list-disc space-y-2 pl-6 text-slate-300">
               <li>
-                <strong>Informasi yang Anda Berikan Secara Langsung:</strong> Nama, alamat email, nomor telepon, dan isi pesan saat Anda mengisi formulir kontak atau berinteraksi dengan layanan kami.
+                <strong>Cakupan Data Google yang Diakses:</strong> Kami mengakses izin pengunggahan video channel YouTube pengguna via YouTube Data API v3 (Scope: <code>https://www.googleapis.com/auth/youtube.upload</code>, <code>https://www.googleapis.com/auth/youtube</code>, dan <code>https://www.googleapis.com/auth/youtube.force-ssl</code>) serta informasi profil dasar Google.
               </li>
               <li>
-                <strong>Data Game & Aktivitas Real-Time:</strong> Nama tampilan pemain (display name), ID unik perangkat, status papan catur (FEN), dan perolehan skor pertandingan real-time yang dikelola via Firebase Realtime Database.
+                <strong>Data Kontak & Formulir:</strong> Nama, alamat email, dan isi pesan yang Anda kirimkan secara sukarela melalui formulir kontak.
               </li>
               <li>
-                <strong>Data Penggunaan Google / YouTube API:</strong> Saat Anda menghubungkan akun Google Anda untuk fitur otorisasi upload YouTube Shorts (Clip Hunter), kami mengunduh token otorisasi OAuth 2.0 minimum (refresh token) yang disimpan secara terbatas dan terenkripsi di server kami.
+                <strong>Data Aktivitas Game:</strong> Nama tampilan (display name), ID unik sesi game, dan perolehan skor pertandingan catur 2D/3D yang dikelola via Firebase Realtime Database.
               </li>
             </ul>
           </section>
 
+          {/* Section 3: How Data is Used & AI Prohibition */}
           <section class="space-y-4 text-sm leading-relaxed text-slate-300">
-            <h2 class="text-xl font-bold text-white">3. Pengungkapan Kepatuhan Google API (Google API Limited Use Disclosure)</h2>
-            <div class="rounded-2xl border border-cyan-400/40 bg-cyan-400/10 p-6 text-cyan-100 font-medium space-y-3">
-              <p class="font-bold text-white text-base">Google API Services User Data Policy Statement:</p>
+            <h2 class="text-xl font-bold text-white">3. Cara Penggunaan Data Google Pengguna (How We Use Google User Data)</h2>
+            <p>
+              Aplikasi kami menggunakan data pengguna Google <strong>hanya untuk menyediakan dan meningkatkan fitur utama yang berhadapan langsung dengan pengguna (user-facing features)</strong>, khususnya untuk mengunggah klip video (YouTube Shorts) yang dipilih oleh pengguna ke channel YouTube pengguna sesuai tindakan eksplisit pengguna.
+            </p>
+            <div class="rounded-2xl border border-amber-400/40 bg-amber-400/10 p-5 text-amber-200 font-medium space-y-2">
+              <p class="font-bold text-white text-base">Pernyataan Larangan Pelatihan AI / ML (AI/ML Model Training Prohibition):</p>
               <p class="text-xs leading-relaxed text-slate-200">
-                Penggunaan dan pengalihan informasi yang diterima oleh aplikasi <strong>dedypry.site (Clip Hunter)</strong> dari Google API ke aplikasi lain akan sepenuhnya mematuhi 
+                Kami secara tegas menyatakan bahwa data pengguna Google dan Google Workspace API <strong>TIDAK PERNAH digunakan untuk mengembangkan, meningkatkan, atau melatih model Kecerdasan Buatan (AI) atau Machine Learning (ML) yang tidak dipersonalisasi.</strong>
+              </p>
+              <p class="text-xs leading-relaxed text-slate-300 italic">
+                "We explicitly affirm that Google user data and Google Workspace APIs are not used to develop, improve, or train non-personalized AI and/or ML models."
+              </p>
+            </div>
+          </section>
+
+          {/* Section 4: Data Sharing & Third-Party Restrictions */}
+          <section class="space-y-4 text-sm leading-relaxed text-slate-300">
+            <h2 class="text-xl font-bold text-white">4. Pengungkapan & Larangan Membagikan Data ke Pihak Ketiga (Data Sharing & Transfers)</h2>
+            <p>
+              Kami tidak memindahkan, membagikan, menyewakan, atau mengungkapkan data pengguna Anda kepada pihak ketiga untuk tujuan apa pun di luar fungsi yang dijelaskan.
+            </p>
+            <div class="rounded-2xl border border-rose-400/40 bg-rose-400/10 p-5 text-rose-200 font-medium space-y-2">
+              <p class="font-bold text-white text-base">Pernyataan Larangan Pihak Ketiga (Third-Party Transfer Disclaimer):</p>
+              <p class="text-xs leading-relaxed text-slate-200">
+                <em>"We do not transfer or disclose your information to third parties for purposes other than the ones explicitly provided."</em>
+              </p>
+            </div>
+            <ul class="list-disc space-y-2 pl-6 text-slate-300">
+              <li>Kami <strong>TIDAK PERNAH</strong> menjual atau membagikan data pengguna Google kepada broker data, reseller informasi, lembaga pemeringkat kredit, atau penyedia pinjaman.</li>
+              <li>Kami <strong>TIDAK PERNAH</strong> menggunakan data pengguna Google untuk periklanan bertarget (targeted advertising), iklan yang dipersonalisasi (personalized ads), retargeting, atau iklan berbasis minat.</li>
+            </ul>
+          </section>
+
+          {/* Section 5: Google API Limited Use Disclosure */}
+          <section class="space-y-4 text-sm leading-relaxed text-slate-300">
+            <h2 class="text-xl font-bold text-white">5. Pengungkapan Kepatuhan Google API (Google API Limited Use Disclosure)</h2>
+            <div class="rounded-2xl border border-cyan-400/40 bg-cyan-400/10 p-6 text-cyan-100 font-medium space-y-3">
+              <p class="font-bold text-white text-base">Google API Services User Data Policy Compliance Statement:</p>
+              <p class="text-xs leading-relaxed text-slate-200">
+                Penggunaan dan pengalihan informasi yang diterima oleh aplikasi <strong>Clip Hunter / dedypry.site</strong> dari Google API ke aplikasi lain akan sepenuhnya mematuhi 
                 <a 
                   href="https://developers.google.com/terms/api-services-user-data-policy" 
                   target="_blank" 
@@ -79,25 +118,41 @@ export function PrivacyPolicyPage(props: PolicyPageProps) {
                   Google API Services User Data Policy
                 </a>, termasuk persyaratan <strong>Limited Use (Penggunaan Terbatas)</strong>.
               </p>
-              <p class="text-xs leading-relaxed text-slate-200">
-                <em>"Clip Hunter's use and transfer to any other app of information received from Google APIs will adhere to Google API Services User Data Policy, including the Limited Use requirements."</em>
+              <p class="text-xs font-mono leading-relaxed text-cyan-300">
+                "Clip Hunter's use and transfer to any other app of information received from Google APIs will adhere to Google API Services User Data Policy, including the Limited Use requirements."
               </p>
             </div>
+          </section>
+
+          {/* Section 6: Data Security & Protection Mechanisms */}
+          <section class="space-y-4 text-sm leading-relaxed text-slate-300">
+            <h2 class="text-xl font-bold text-white">6. Keamanan Data & Mekanisme Perlindungan (Data Protection & Encryption)</h2>
+            <p>
+              Prosedur keamanan diterapkan secara ketat untuk melindungi kerahasiaan dan integritas data pengguna Anda:
+            </p>
             <ul class="list-disc space-y-2 pl-6 text-slate-300">
-              <li>Kami <strong>TIDAK PERNAH</strong> menjual, menyewakan, membagikan, atau memperdagangkan data pengguna yang diperoleh melalui Google API kepada pihak ketiga mana pun.</li>
-              <li>Data otorisasi Google API hanya digunakan secara khusus untuk memfasilitasi pengunggahan konten video/Shorts yang telah disetujui secara eksplisit oleh pemilik akun.</li>
-              <li>Kami tidak menggunakan data Google API untuk keperluan periklanan, pemasaran, profil perilaku pengguna, atau pelatihan model AI/machine learning pihak ketiga.</li>
+              <li><em>"Security procedures are in place to protect the confidentiality of your data."</em></li>
+              <li><em>"We use encryption (HTTPS/TLS v1.3 network protocol and encrypted server-side OAuth token storage) to protect your information."</em></li>
             </ul>
           </section>
 
+          {/* Section 7: Data Retention & Deletion Policy */}
           <section class="space-y-4 text-sm leading-relaxed text-slate-300">
-            <h2 class="text-xl font-bold text-white">4. Penyimpanan & Penghapusan Data (Data Retention & Deletion)</h2>
+            <h2 class="text-xl font-bold text-white">7. Penyimpanan & Penghapusan Data (Data Retention & Deletion Policy)</h2>
             <p>
-              Kami menyimpan data pribadi pengguna hanya selama diperlukan untuk menjalankan fungsi layanan. Pengguna berhak meminta penghapusan penuh atas data pribadi atau token otorisasi mereka kapan saja.
+              Kami menyimpan token otorisasi Google OAuth hanya selama diperlukan untuk mengunggah konten video yang disetujui oleh pengguna. Pengguna dapat mencabut otorisasi Google OAuth kapan saja melalui 
+              <a 
+                href="https://myaccount.google.com/permissions" 
+                target="_blank" 
+                rel="noopener noreferrer" 
+                class="font-bold text-cyan-400 underline ml-1"
+              >
+                Google Account Permissions Manager
+              </a>.
             </p>
             <p>
-              Untuk mengajukan permintaan penghapusan data (Data Deletion Request) atau mencabut otorisasi Google OAuth, Anda dapat mengirimkan email langsung ke 
-              <a href="mailto:dedypry@gmail.com" class="font-bold text-cyan-400 underline ml-1">dedypry@gmail.com</a>. Permintaan akan diproses dalam waktu maksimal 1x24 jam.
+              Untuk mengajukan permintaan penghapusan data pribadi (Data Deletion Request) secara menyeluruh dari server kami, Anda dapat mengirimkan email ke 
+              <a href="mailto:dedypry@gmail.com" class="font-bold text-cyan-400 underline ml-1">dedypry@gmail.com</a>. Permintaan penghapusan akan diproses dalam waktu 1x24 jam.
             </p>
           </section>
 
