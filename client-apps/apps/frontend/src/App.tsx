@@ -30,6 +30,8 @@ import { GamesIndexPage } from "./pages/games/index.tsx"
 import { GamesChessPage } from "./pages/games/chess/index.tsx"
 import { GamesQuizPage } from "./pages/games/quiz/index.tsx"
 import { HomePage } from "./pages/home/index.tsx"
+import { PrivacyPolicyPage } from "./pages/policy/index.tsx"
+import { TermsOfServicePage } from "./pages/terms/index.tsx"
 
 const GamesChess3dPage = lazy(() => import("./pages/games/chess3d/index.tsx"))
 const GamesSudokuPage = lazy(() => import("./pages/games/sodoku/index.tsx"))
@@ -156,6 +158,33 @@ function FrontendRoutes() {
     )
   })
 
+  const isPolicy = createMemo(() => {
+    const p = pathname()
+    return (
+      p === "/policy" ||
+      p === "/privacy" ||
+      p === "/en/policy" ||
+      p === "/id/policy" ||
+      p === "/en/privacy" ||
+      p === "/id/privacy"
+    )
+  })
+
+  const isTerms = createMemo(() => {
+    const p = pathname()
+    return (
+      p === "/term" ||
+      p === "/terms" ||
+      p === "/terms-of-service" ||
+      p === "/en/term" ||
+      p === "/id/term" ||
+      p === "/en/terms" ||
+      p === "/id/terms" ||
+      p === "/en/terms-of-service" ||
+      p === "/id/terms-of-service"
+    )
+  })
+
   return (
     <>
       <Show when={!isChess3dGame() && !isUnoGame()}>
@@ -204,6 +233,18 @@ function FrontendRoutes() {
         </Match>
         <Match when={isContact()}>
           <ContactPage
+            portfolio={portfolio()}
+            onOpenCommand={() => setCommandOpen(true)}
+          />
+        </Match>
+        <Match when={isPolicy()}>
+          <PrivacyPolicyPage
+            portfolio={portfolio()}
+            onOpenCommand={() => setCommandOpen(true)}
+          />
+        </Match>
+        <Match when={isTerms()}>
+          <TermsOfServicePage
             portfolio={portfolio()}
             onOpenCommand={() => setCommandOpen(true)}
           />
