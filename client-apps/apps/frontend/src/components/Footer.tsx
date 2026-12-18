@@ -36,7 +36,7 @@ function FooterLink(props: { href: string; label: string; external?: boolean }) 
 }
 
 export function Footer(props: FooterProps) {
-  const { dict } = useFrontendI18n()
+  const { dict, locale } = useFrontendI18n()
   const year = new Date().getFullYear()
   const displayName = () => props.profile?.name ?? props.name ?? "Dedy Priyatna"
   const avatarSrc = () =>
@@ -196,6 +196,15 @@ export function Footer(props: FooterProps) {
           <p>
             © {year} {displayName()}. {dict().footer.rights}
           </p>
+          <div class="flex items-center gap-4 text-white/50">
+            <Link href="/policy" class="hover:text-cyan-300 transition">
+              {locale() === "id" ? "Kebijakan Privasi" : "Privacy Policy"}
+            </Link>
+            <span>•</span>
+            <Link href="/terms" class="hover:text-cyan-300 transition">
+              {locale() === "id" ? "Syarat & Ketentuan" : "Terms of Service"}
+            </Link>
+          </div>
           <p class="text-white/35">{dict().footer.crafted}</p>
         </div>
       </div>

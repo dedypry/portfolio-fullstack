@@ -316,6 +316,48 @@ export const app = new Elysia()
       }
     },
   })
+  .get("/api/youtube/oauth/callback", async ({ query, set }) => {
+    const code = query.code
+    if (!code) {
+      set.headers["content-type"] = "text/html; charset=utf-8"
+      return `<div style="font-family:sans-serif;padding:40px;text-align:center;background:#0f172a;color:#fff;"><h2>❌ Kode Otorisasi Tidak Ditemukan</h2></div>`
+    }
+    try {
+      const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code: String(code),
+          client_id: process.env.YOUTUBE_CLIENT_ID || "",
+          client_secret: process.env.YOUTUBE_CLIENT_SECRET || "",
+          redirect_uri: "https://dedypry.site/api/youtube/oauth/callback",
+          grant_type: "authorization_code",
+        }),
+      })
+      const tokenData = (await tokenRes.json()) as Record<string, unknown>
+      if (tokenData && tokenData.access_token) {
+        await Bun.write(
+          "/root/clip-hunter-cli/token.json",
+          JSON.stringify(tokenData, null, 2)
+        )
+        set.headers["content-type"] = "text/html; charset=utf-8"
+        return `
+          <div style="font-family:sans-serif;padding:40px;text-align:center;background:#0f172a;color:#fff;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+            <div style="font-size:64px;margin-bottom:16px;">🎉</div>
+            <h1 style="color:#34d399;margin-bottom:8px;">Otorisasi YouTube Berhasil!</h1>
+            <p style="color:#94a3b8;max-width:500px;line-height:1.6;">
+              Token otorisasi berhasil dibuat dan disimpan ke <code>token.json</code> di Clip Hunter. Anda dapat menutup halaman ini.
+            </p>
+          </div>
+        `
+      }
+      set.headers["content-type"] = "text/html; charset=utf-8"
+      return `<div style="font-family:sans-serif;padding:40px;text-align:center;background:#0f172a;color:#fff;"><h2>❌ Gagal Menukar Token: ${JSON.stringify(tokenData)}</h2></div>`
+    } catch (err) {
+      set.headers["content-type"] = "text/html; charset=utf-8"
+      return `<div style="font-family:sans-serif;padding:40px;text-align:center;"><h2>❌ Error: ${String(err)}</h2></div>`
+    }
+  })
   .use(authModule)
   .use(portfolioModule)
   .use(blogModule)
