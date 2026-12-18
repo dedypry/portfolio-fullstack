@@ -66,24 +66,27 @@ export function PrivacyPolicyPage(props: PolicyPageProps) {
 
           <section class="space-y-4 text-sm leading-relaxed text-slate-300">
             <h2 class="text-xl font-bold text-white">3. Pengungkapan Kepatuhan Google API (Google API Limited Use Disclosure)</h2>
-            <div class="rounded-2xl border border-cyan-400/30 bg-cyan-400/10 p-5 text-cyan-200 font-medium">
-              <p class="mb-2 font-bold text-white">Google API Services User Data Policy Compliance:</p>
-              <p class="text-xs leading-normal">
-                Penggunaan dan pengalihan informasi yang diterima dari Google API oleh aplikasi <strong>dedypry.site (Clip Hunter)</strong> ke aplikasi lain akan sepenuhnya mematuhi 
+            <div class="rounded-2xl border border-cyan-400/40 bg-cyan-400/10 p-6 text-cyan-100 font-medium space-y-3">
+              <p class="font-bold text-white text-base">Google API Services User Data Policy Statement:</p>
+              <p class="text-xs leading-relaxed text-slate-200">
+                Penggunaan dan pengalihan informasi yang diterima oleh aplikasi <strong>dedypry.site (Clip Hunter)</strong> dari Google API ke aplikasi lain akan sepenuhnya mematuhi 
                 <a 
                   href="https://developers.google.com/terms/api-services-user-data-policy" 
                   target="_blank" 
                   rel="noopener noreferrer" 
-                  class="font-bold underline text-cyan-300 hover:text-white"
+                  class="font-bold underline text-cyan-300 hover:text-white ml-1"
                 >
                   Google API Services User Data Policy
                 </a>, termasuk persyaratan <strong>Limited Use (Penggunaan Terbatas)</strong>.
               </p>
+              <p class="text-xs leading-relaxed text-slate-200">
+                <em>"Clip Hunter's use and transfer to any other app of information received from Google APIs will adhere to Google API Services User Data Policy, including the Limited Use requirements."</em>
+              </p>
             </div>
             <ul class="list-disc space-y-2 pl-6 text-slate-300">
-              <li>Kami <strong>TIDAK PERNAH</strong> menjual, menyewakan, atau memperdagangkan data pengguna yang diperoleh melalui Google API kepada pihak ketiga mana pun.</li>
+              <li>Kami <strong>TIDAK PERNAH</strong> menjual, menyewakan, membagikan, atau memperdagangkan data pengguna yang diperoleh melalui Google API kepada pihak ketiga mana pun.</li>
               <li>Data otorisasi Google API hanya digunakan secara khusus untuk memfasilitasi pengunggahan konten video/Shorts yang telah disetujui secara eksplisit oleh pemilik akun.</li>
-              <li>Kami tidak menggunakan data Google API untuk keperluan periklanan, pemasaran, profil perilaku pengguna, atau pelatihan model AI pihak ketiga.</li>
+              <li>Kami tidak menggunakan data Google API untuk keperluan periklanan, pemasaran, profil perilaku pengguna, atau pelatihan model AI/machine learning pihak ketiga.</li>
             </ul>
           </section>
 
